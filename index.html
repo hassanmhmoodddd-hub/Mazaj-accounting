@@ -1,1 +1,80 @@
 
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مزاج | النظام المحاسبي</title>
+<style>
+:root{--teal:#176f69;--dark:#123c3b;--mint:#eaf4f1;--bg:#f4f7f6;--line:#dce7e4;--text:#203432}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif}
+header{background:linear-gradient(115deg,var(--dark),#19877e);color:white;padding:19px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-size:25px;font-weight:bold}.sub{font-size:12px;color:#d4ebe6;margin-top:5px}
+.layout{display:grid;grid-template-columns:230px 1fr;min-height:calc(100vh - 78px)}
+nav{background:#fff;border-left:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:6px}
+nav button{background:transparent;text-align:right;color:#35514d;border-radius:9px;padding:12px;font-weight:bold;border:0;cursor:pointer}nav button.active,nav button:hover{background:var(--mint);color:var(--teal)}
+main{padding:22px;max-width:1300px;width:100%;margin:auto}.view{display:none}.view.active{display:block}
+h1{font-size:22px;color:var(--dark);margin:0 0 16px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+.card,.box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}.card small{color:#71827e}.card strong{display:block;font-size:20px;margin-top:8px;color:var(--dark)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+label{display:block;font-size:13px;font-weight:bold;margin:8px 0 6px}input,select,textarea{width:100%;padding:11px;border:1px solid #cbdad6;border-radius:9px;font:inherit;background:white}
+button.action{background:var(--teal);color:white;border:0;padding:11px 16px;border-radius:9px;font-weight:bold;cursor:pointer;margin-top:12px}
+button.light{background:var(--mint);color:var(--dark);border:0;padding:9px 12px;border-radius:8px;cursor:pointer}
+.tablewrap{overflow:auto;background:white;border:1px solid var(--line);border-radius:12px;margin-top:14px}table{width:100%;border-collapse:collapse;min-width:650px}th,td{padding:11px;border-bottom:1px solid var(--line);text-align:right;font-size:13px}th{background:#eff6f4;color:#31514c}
+.muted{color:#71827e;font-size:13px}.notice{background:#fff7e5;border:1px solid #f0dfb5;color:#755817;padding:12px;border-radius:10px;margin:12px 0}.success{background:var(--mint);color:#175e55;padding:10px;border-radius:9px;margin-top:10px}
+.topline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.tag{font-size:12px;background:#fff2d6;color:#805d12;border-radius:30px;padding:6px 10px}
+@media(max-width:720px){.layout{grid-template-columns:1fr}nav{border-left:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(2,1fr)}main{padding:14px}header{padding:16px}}
+</style></head><body>
+<header><div><div class="brand">مزاج</div><div class="sub">نظام محاسبة المحمصة وإدارة المبيعات والمخزون</div></div><div class="tag">نسخة دمج أولية — بيانات محلية</div></header>
+<div class="layout"><nav id="nav">
+<button class="active" data-view="home">لوحة التحكم</button><button data-view="sales">المبيعات</button><button data-view="purchases">المشتريات</button><button data-view="people">الزبائن والموردون</button><button data-view="items">الأصناف والمخزون</button><button data-view="production">التحميص والإنتاج</button><button data-view="expenses">المصروفات</button><button data-view="cash">حركة الصندوق</button><button data-view="settings">الإعدادات</button>
+</nav><main>
+<section id="home" class="view active"><div class="topline"><h1>لوحة التحكم</h1><span class="muted">ملخص السجلات المحفوظة على هذا الجهاز</span></div>
+<div class="cards"><div class="card"><small>فواتير المبيعات</small><strong id="salesCount">0</strong></div><div class="card"><small>فواتير المشتريات</small><strong id="purchaseCount">0</strong></div><div class="card"><small>الأصناف المسجلة</small><strong id="itemCount">0</strong></div><div class="card"><small>حركات الصندوق</small><strong id="cashCount">0</strong></div></div>
+<div class="box"><h3>نظرة عامة</h3><p class="muted">أدخل بياناتك من الأقسام الجانبية. ستظهر السجلات هنا بعد الحفظ.</p><div id="recent" class="muted">لا توجد حركات مسجلة بعد.</div></div>
+<div class="notice">تنبيه: لا تدخل أرصدة حقيقية قبل إعداد النسخ الاحتياطي وربط قاعدة Supabase. هذه النسخة تحفظ البيانات محلياً في المتصفح فقط.</div></section>
+
+<section id="sales" class="view"><h1>تسجيل فاتورة مبيعات</h1><div class="box"><div class="grid">
+<div><label>التاريخ</label><input id="sDate" type="date"></div><div><label>رقم الفاتورة</label><input id="sNo" placeholder="يُدخل يدوياً"></div><div><label>الزبون</label><input id="sPerson" placeholder="اسم الزبون"></div><div><label>الصنف</label><input id="sItem" placeholder="اسم الصنف"></div>
+<div><label>نوع البيع</label><select id="sType"><option>مفرق</option><option>جملة</option></select></div><div><label>الكمية</label><input id="sQty" type="number" min="0" step="0.001"></div><div><label>الوحدة</label><select id="sUnit"><option>كغ</option><option>غرام</option><option>قطعة</option><option>كرتونة</option></select></div><div><label>سعر الوحدة</label><input id="sPrice" type="number" min="0" step="0.01"></div>
+<div><label>العملة</label><select id="sCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div><div><label>المقبوض</label><input id="sPaid" type="number" min="0" step="0.01" value="0"></div><div><label>ملاحظات</label><input id="sNote"></div></div><button class="action" onclick="addSale()">حفظ فاتورة البيع</button><div id="sMsg"></div></div><div id="salesTable"></div></section>
+
+<section id="purchases" class="view"><h1>تسجيل فاتورة مشتريات</h1><div class="box"><div class="grid">
+<div><label>التاريخ</label><input id="pDate" type="date"></div><div><label>رقم الفاتورة</label><input id="pNo"></div><div><label>المورد</label><input id="pPerson"></div><div><label>الصنف</label><input id="pItem"></div><div><label>الكمية</label><input id="pQty" type="number" min="0" step="0.001"></div><div><label>الوحدة</label><select id="pUnit"><option>كغ</option><option>غرام</option><option>قطعة</option><option>كرتونة</option></select></div><div><label>سعر الوحدة</label><input id="pPrice" type="number" min="0" step="0.01"></div><div><label>العملة</label><select id="pCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div><div><label>المدفوع</label><input id="pPaid" type="number" min="0" value="0"></div></div><button class="action" onclick="addPurchase()">حفظ فاتورة الشراء</button><div id="pMsg"></div></div><div id="purchasesTable"></div></section>
+
+<section id="people" class="view"><h1>الزبائن والموردون</h1><div class="box"><div class="grid"><div><label>الاسم</label><input id="personName"></div><div><label>النوع</label><select id="personType"><option>زبون</option><option>مورد</option><option>زبون ومورد</option></select></div><div><label>رقم الهاتف</label><input id="personPhone"></div><div><label>ملاحظات</label><input id="personNote"></div></div><button class="action" onclick="addPerson()">إضافة</button></div><div id="peopleTable"></div></section>
+
+<section id="items" class="view"><h1>الأصناف والمخزون</h1><div class="box"><div class="grid"><div><label>اسم الصنف</label><input id="itemName"></div><div><label>التصنيف</label><select id="itemCat"><option>مكسرات</option><option>بزر وتسالي</option><option>قهوة</option><option>بهارات</option><option>مواد تعبئة</option><option>أخرى</option></select></div><div><label>وحدة القياس</label><select id="itemUnit"><option>كغ</option><option>غرام</option><option>قطعة</option><option>كرتونة</option></select></div><div><label>حد التنبيه</label><input id="itemMin" type="number" min="0" value="5"></div></div><button class="action" onclick="addItem()">إضافة صنف</button></div><div id="itemsTable"></div></section>
+
+<section id="production" class="view"><h1>التحميص والإنتاج والتعبئة</h1><div class="box"><div class="grid"><div><label>التاريخ</label><input id="rDate" type="date"></div><div><label>رقم التشغيلة</label><input id="rNo"></div><div><label>الصنف الخام</label><input id="rRaw"></div><div><label>وزن قبل التحميص (كغ)</label><input id="rBefore" type="number" min="0" step=".001"></div><div><label>وزن بعد التحميص (كغ)</label><input id="rAfter" type="number" min="0" step=".001"></div><div><label>تكلفة الخام</label><input id="rCost" type="number" min="0"></div><div><label>تكلفة التشغيل</label><input id="rOps" type="number" min="0"></div><div><label>الصنف الناتج</label><input id="rOutput"></div></div><button class="action" onclick="addProduction()">حفظ التشغيلة</button></div><div id="productionTable"></div></section>
+
+<section id="expenses" class="view"><h1>المصروفات</h1><div class="box"><div class="grid"><div><label>التاريخ</label><input id="eDate" type="date"></div><div><label>نوع المصروف</label><input id="eType" placeholder="كهرباء، أجور، نقل..."></div><div><label>المبلغ</label><input id="eAmount" type="number" min="0"></div><div><label>العملة</label><select id="eCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div><div><label>ملاحظات</label><input id="eNote"></div></div><button class="action" onclick="addExpense()">حفظ المصروف</button></div><div id="expensesTable"></div></section>
+
+<section id="cash" class="view"><h1>حركة الصندوق</h1><div class="box"><div class="grid"><div><label>التاريخ</label><input id="cDate" type="date"></div><div><label>نوع الحركة</label><select id="cType"><option>قبض</option><option>دفع</option><option>تحويل بين الصندوقين</option></select></div><div><label>البيان</label><input id="cDesc"></div><div><label>المبلغ</label><input id="cAmount" type="number" min="0"></div><div><label>العملة</label><select id="cCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div></div><button class="action" onclick="addCash()">حفظ الحركة</button></div><div id="cashTable"></div></section>
+
+<section id="settings" class="view"><h1>إعدادات النظام</h1><div class="box"><div class="grid"><div><label>اسم النشاط</label><input id="businessName" value="محمصة مزاج"></div><div><label>العملة الأولى</label><input value="الليرة السورية" disabled></div><div><label>العملة الثانية</label><input value="الدولار الأمريكي" disabled></div><div><label>سعر الدولار المرجعي بالليرة</label><input id="exchange" type="number" min="0" value="0"></div></div><button class="action" onclick="saveSettings()">حفظ الإعدادات</button><button class="light" onclick="downloadBackup()">تنزيل نسخة احتياطية</button><div id="settingsMsg"></div></div><div class="notice">النسخة الحالية نموذج دمج محلي للتجربة. لم يتم ربط Supabase بعد، ولا توجد مزامنة بين الأجهزة أو ضمان نسخ احتياطي سحابي.</div></section>
+</main></div>
+<script>
+const keys=['sales','purchases','people','items','production','expenses','cash'];let db={};keys.forEach(k=>{try{db[k]=JSON.parse(localStorage.getItem('mazaj_'+k)||'[]')}catch{db[k]=[]}});
+const $=id=>document.getElementById(id),v=id=>$(id).value.trim(),num=id=>Number($(id).value||0);
+function persist(k){localStorage.setItem('mazaj_'+k,JSON.stringify(db[k]));renderAll()}
+function msg(id,t){$(id).innerHTML='<div class="success">'+t+'</div>'}
+function add(k,obj,id){db[k].push(obj);persist(k);if(id)msg(id,'تم الحفظ على هذا الجهاز.')}
+function addSale(){let q=num('sQty'),p=num('sPrice'),paid=num('sPaid');if(!v('sPerson')||!v('sItem')||q<=0||p<0)return msg('sMsg','أدخل الزبون والصنف والكمية والسعر بشكل صحيح.');add('sales',{date:v('sDate'),no:v('sNo'),person:v('sPerson'),item:v('sItem'),type:v('sType'),qty:q,unit:v('sUnit'),price:p,currency:v('sCurrency'),total:q*p,paid,remaining:q*p-paid,note:v('sNote')},'sMsg')}
+function addPurchase(){let q=num('pQty'),p=num('pPrice'),paid=num('pPaid');if(!v('pPerson')||!v('pItem')||q<=0)return msg('pMsg','أدخل المورد والصنف والكمية.');add('purchases',{date:v('pDate'),no:v('pNo'),person:v('pPerson'),item:v('pItem'),qty:q,unit:v('pUnit'),total:q*p,currency:v('pCurrency'),paid,remaining:q*p-paid},'pMsg')}
+function addPerson(){if(!v('personName'))return;add('people',{name:v('personName'),type:v('personType'),phone:v('personPhone'),note:v('personNote')})}
+function addItem(){if(!v('itemName'))return;add('items',{name:v('itemName'),category:v('itemCat'),unit:v('itemUnit'),min:num('itemMin')})}
+function addProduction(){add('production',{date:v('rDate'),no:v('rNo'),raw:v('rRaw'),before:num('rBefore'),after:num('rAfter'),waste:num('rBefore')-num('rAfter'),cost:num('rCost'),ops:num('rOps'),output:v('rOutput')},null)}
+function addExpense(){if(num('eAmount')<=0)return;add('expenses',{date:v('eDate'),type:v('eType'),amount:num('eAmount'),currency:v('eCurrency'),note:v('eNote')})}
+function addCash(){if(num('cAmount')<=0)return;add('cash',{date:v('cDate'),type:v('cType'),desc:v('cDesc'),amount:num('cAmount'),currency:v('cCurrency')})}
+function table(k,cols){let rows=db[k];if(!rows.length)return '<p class="muted">لا توجد سجلات بعد.</p>';return '<div class="tablewrap"><table><thead><tr>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr></thead><tbody>'+rows.slice().reverse().map(r=>'<tr>'+cols.map(c=>'<td>'+((r[c[0]]??'')+'').replace(/[<>&]/g,'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
+function renderAll(){$('salesCount').textContent=db.sales.length;$('purchaseCount').textContent=db.purchases.length;$('itemCount').textContent=db.items.length;$('cashCount').textContent=db.cash.length;
+$('salesTable').innerHTML=table('sales',[['date','التاريخ'],['no','الفاتورة'],['person','الزبون'],['item','الصنف'],['type','البيع'],['qty','الكمية'],['total','الإجمالي'],['currency','العملة'],['remaining','المتبقي']]);
+$('purchasesTable').innerHTML=table('purchases',[['date','التاريخ'],['no','الفاتورة'],['person','المورد'],['item','الصنف'],['qty','الكمية'],['total','الإجمالي'],['currency','العملة'],['remaining','المتبقي']]);
+$('peopleTable').innerHTML=table('people',[['name','الاسم'],['type','النوع'],['phone','الهاتف'],['note','ملاحظات']]);
+$('itemsTable').innerHTML=table('items',[['name','الصنف'],['category','التصنيف'],['unit','الوحدة'],['min','حد التنبيه']]);
+$('productionTable').innerHTML=table('production',[['date','التاريخ'],['no','التشغيلة'],['raw','الخام'],['before','قبل كغ'],['after','بعد كغ'],['waste','الهدر كغ'],['output','الناتج']]);
+$('expensesTable').innerHTML=table('expenses',[['date','التاريخ'],['type','البيان'],['amount','المبلغ'],['currency','العملة']]);
+$('cashTable').innerHTML=table('cash',[['date','التاريخ'],['type','الحركة'],['desc','البيان'],['amount','المبلغ'],['currency','العملة']]);
+let all=[...db.sales.map(x=>({d:x.date,t:'بيع: '+x.person+' — '+x.total+' '+x.currency})),...db.purchases.map(x=>({d:x.date,t:'شراء: '+x.person+' — '+x.total+' '+x.currency}))].slice(-6).reverse();$('recent').innerHTML=all.length?all.map(x=>'<div style="padding:8px;border-bottom:1px solid #eee">'+(x.d||'')+' — '+x.t+'</div>').join(''):'لا توجد حركات مسجلة بعد.'}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));b.classList.add('active');$(b.dataset.view).classList.add('active')});
+function saveSettings(){localStorage.setItem('mazaj_business',v('businessName'));localStorage.setItem('mazaj_exchange',v('exchange'));msg('settingsMsg','تم حفظ الإعدادات محلياً.')}
+function downloadBackup(){let blob=new Blob([JSON.stringify({app:'Mazaj',version:1,db,settings:{business:v('businessName'),exchange:v('exchange')}},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mazaj-local-backup.json';a.click();URL.revokeObjectURL(a.href)}
+renderAll();
+</script></body></html>
