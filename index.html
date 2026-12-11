@@ -39,7 +39,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <body>
 <header>
  <div><div class="brand">مزاج</div><div class="sub">نظام محاسبة المحمصة وإدارة المبيعات والمخزون</div></div>
- <div><span class="tag">نسخة تجريبية — الحفظ المحلي</span> <button class="light" id="logoutBtn" style="display:none" onclick="logoutMazaj()">تسجيل الخروج</button></div>
+ <div><span class="tag">الزبائن والأصناف: حفظ سحابي</span> <button class="light" id="logoutBtn" style="display:none" onclick="logoutMazaj()">تسجيل الخروج</button></div>
 </header>
 
 <div id="loginPanel">
@@ -67,7 +67,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
  <div class="card"><small>حركات الصندوق</small><strong id="cashCount">0</strong></div>
  </div>
  <div class="box"><h3>نظرة عامة</h3><div id="recent" class="muted">لا توجد حركات مسجلة بعد.</div></div>
- <div class="notice">تنبيه: البيانات في هذه النسخة تحفظ محلياً في المتصفح فقط. لم يتم بعد ربط عمليات المحاسبة بقاعدة البيانات السحابية.</div>
+ <div class="notice">مزامنة سحابية مفعّلة للزبائن والموردين والأصناف. المبيعات والمشتريات والمصروفات والصندوق والإنتاج ما زالت محلية مؤقتاً، وسنربطها تباعاً.</div>
 </section>
 <section id="sales" class="view"><h1>تسجيل فاتورة مبيعات</h1><div class="box"><div class="grid">
 <div><label>التاريخ</label><input id="sDate" type="date"></div><div><label>رقم الفاتورة</label><input id="sNo"></div>
@@ -93,13 +93,13 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>الاسم</label><input id="personName"></div>
 <div><label>النوع</label><select id="personType"><option>زبون</option><option>مورد</option><option>زبون ومورد</option></select></div>
 <div><label>رقم الهاتف</label><input id="personPhone"></div><div><label>ملاحظات</label><input id="personNote"></div></div>
-<button class="action" onclick="addPerson()">إضافة</button></div><div id="peopleTable"></div></section>
+<button class="action" onclick="addPerson()">إضافة</button><div id="peopleMsg" class="muted"></div></div><div id="peopleTable"></div></section>
 <section id="items" class="view"><h1>الأصناف والمخزون</h1><div class="box"><div class="grid">
 <div><label>اسم الصنف</label><input id="itemName"></div>
 <div><label>التصنيف</label><select id="itemCat"><option>مكسرات</option><option>بزر وتسالي</option><option>قهوة</option><option>بهارات</option><option>مواد تعبئة</option><option>أخرى</option></select></div>
 <div><label>وحدة القياس</label><select id="itemUnit"><option>كغ</option><option>غرام</option><option>قطعة</option><option>كرتونة</option></select></div>
 <div><label>حد التنبيه</label><input id="itemMin" type="number" min="0" value="5"></div></div>
-<button class="action" onclick="addItem()">إضافة صنف</button></div><div id="itemsTable"></div></section>
+<button class="action" onclick="addItem()">إضافة صنف</button><div id="itemsMsg" class="muted"></div></div><div id="itemsTable"></div></section>
 <section id="production" class="view"><h1>التحميص والإنتاج والتعبئة</h1><div class="box"><div class="grid">
 <div><label>التاريخ</label><input id="rDate" type="date"></div><div><label>رقم التشغيلة</label><input id="rNo"></div>
 <div><label>الصنف الخام</label><input id="rRaw"></div><div><label>وزن قبل التحميص (كغ)</label><input id="rBefore" type="number" min="0" step=".001"></div>
@@ -126,7 +126,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>سعر الدولار المرجعي بالليرة</label><input id="exchange" type="number" min="0" value="0"></div></div>
 <button class="action" onclick="saveSettings()">حفظ الإعدادات</button>
 <button class="light" onclick="downloadBackup()">تنزيل نسخة احتياطية</button><div id="settingsMsg"></div></div>
-<div class="notice">النسخة الحالية تحفظ البيانات محلياً. ربط قاعدة Supabase ومزامنة الأجهزة مرحلة لاحقة.</div></section>
+<div class="notice">الزبائن والموردون والأصناف مرتبطة بقاعدة Supabase. بقية الأقسام ستُربط على مراحل.</div></section>
 </main></div>
 
 <script>
@@ -159,7 +159,36 @@ async function logoutMazaj(){
  try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;$('loginPassword').value='';}
  catch(error){alert('تعذر تسجيل الخروج. تحقق من الإنترنت.');}
 }
-supabaseClient.auth.onAuthStateChange((_event,session)=>showApp(!!session));
+let cloudPeople=[],cloudItems=[],cloudLoadInProgress=false;
+async function loadCloudData(){
+ if(cloudLoadInProgress)return;
+ cloudLoadInProgress=true;
+ try{
+  const {data:customers,error:customerError}=await supabaseClient.from('customers').select('id,name,phone,address,notes,created_at').order('created_at',{ascending:false});
+  if(customerError)throw customerError;
+  const {data:suppliers,error:supplierError}=await supabaseClient.from('suppliers').select('id,name,phone,address,notes,created_at').order('created_at',{ascending:false});
+  if(supplierError)throw supplierError;
+  const {data:products,error:productError}=await supabaseClient.from('products').select('id,name,category,unit,purchase_price,sale_price,created_at').order('created_at',{ascending:false});
+  if(productError)throw productError;
+  cloudPeople=[
+   ...(customers||[]).map(x=>({...x,type:'زبون',cloud:true})),
+   ...(suppliers||[]).map(x=>({...x,type:'مورد',cloud:true}))
+  ];
+  cloudItems=(products||[]).map(x=>({...x,cloud:true}));
+  renderAll();
+  msg('peopleMsg','تم تحميل الزبائن والموردين من السحابة.');
+  msg('itemsMsg','تم تحميل الأصناف من السحابة.');
+ }catch(error){
+  console.error('Mazaj cloud load error:',error);
+  msg('peopleMsg','تعذر تحميل بيانات السحابة: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
+  msg('itemsMsg','تعذر تحميل الأصناف من السحابة.');
+ }finally{cloudLoadInProgress=false;}
+}
+supabaseClient.auth.onAuthStateChange((_event,session)=>{
+ showApp(!!session);
+ if(session)loadCloudData();
+ else{cloudPeople=[];cloudItems=[];renderAll();}
+});
 
 const keys=['sales','purchases','people','items','production','expenses','cash'];
 let db={};
@@ -180,14 +209,50 @@ function addPurchase(){
  if(!v('pPerson')||!v('pItem')||q<=0||p<0||paid<0||paid>total){msg('pMsg','تحقق من المورد والصنف والكمية والسعر والمدفوع.');return;}
  add('purchases',{date:v('pDate'),no:v('pNo'),person:v('pPerson'),item:v('pItem'),qty:q,unit:v('pUnit'),total,currency:v('pCurrency'),paid,remaining:total-paid},'pMsg');
 }
-function addPerson(){if(!v('personName')){alert('أدخل الاسم أولاً.');return;}add('people',{name:v('personName'),type:v('personType'),phone:v('personPhone'),note:v('personNote')});}
-function addItem(){if(!v('itemName')){alert('أدخل اسم الصنف أولاً.');return;}add('items',{name:v('itemName'),category:v('itemCat'),unit:v('itemUnit'),min:num('itemMin')});}
+async function addPerson(){
+ const name=v('personName'),type=v('personType'),phone=v('personPhone'),notes=v('personNote');
+ if(!name){msg('peopleMsg','أدخل الاسم أولاً.');return;}
+ msg('peopleMsg','جارٍ حفظ بيانات الشخص في السحابة...');
+ try{
+  const rows=[];
+  if(type==='زبون'||type==='زبون ومورد')rows.push({name,phone,notes});
+  if(type==='مورد'||type==='زبون ومورد')rows.push({name,phone,notes});
+  for(let i=0;i<rows.length;i++){
+   const tableName=(type==='مورد'||(type==='زبون ومورد'&&i===1))?'suppliers':'customers';
+   const {error}=await supabaseClient.from(tableName).insert(rows[i]);
+   if(error)throw error;
+  }
+  $('personName').value='';$('personPhone').value='';$('personNote').value='';
+  await loadCloudData();
+  msg('peopleMsg','تم حفظ '+name+' بنجاح في قاعدة البيانات السحابية.');
+ }catch(error){
+  console.error('Mazaj save person error:',error);
+  msg('peopleMsg','لم يتم الحفظ: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
+ }
+}
+async function addItem(){
+ const name=v('itemName');
+ if(!name){msg('itemsMsg','أدخل اسم الصنف أولاً.');return;}
+ msg('itemsMsg','جارٍ حفظ الصنف في السحابة...');
+ try{
+  const {error}=await supabaseClient.from('products').insert({
+   name,category:v('itemCat'),unit:v('itemUnit'),purchase_price:0,sale_price:0
+  });
+  if(error)throw error;
+  $('itemName').value='';
+  await loadCloudData();
+  msg('itemsMsg','تم حفظ الصنف '+name+' في قاعدة البيانات السحابية.');
+ }catch(error){
+  console.error('Mazaj save item error:',error);
+  msg('itemsMsg','لم يتم الحفظ: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
+ }
+}
 function addProduction(){const before=num('rBefore'),after=num('rAfter');if(before<=0||after<0||after>before){alert('تحقق من الأوزان.');return;}add('production',{date:v('rDate'),no:v('rNo'),raw:v('rRaw'),before,after,waste:before-after,cost:num('rCost'),ops:num('rOps'),output:v('rOutput')});}
 function addExpense(){if(num('eAmount')<=0){alert('أدخل مبلغاً صحيحاً.');return;}add('expenses',{date:v('eDate'),type:v('eType'),amount:num('eAmount'),currency:v('eCurrency'),note:v('eNote')});}
 function addCash(){if(num('cAmount')<=0){alert('أدخل مبلغاً صحيحاً.');return;}add('cash',{date:v('cDate'),type:v('cType'),desc:v('cDesc'),amount:num('cAmount'),currency:v('cCurrency')});}
 function esc(x){return String(x??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));}
-function table(k,cols){
- const rows=db[k];if(!rows.length)return '<p class="muted">لا توجد سجلات بعد.</p>';
+function table(k,cols,rows=db[k]){
+ if(!rows.length)return '<p class="muted">لا توجد سجلات بعد.</p>';
  return '<div class="tablewrap"><table><thead><tr>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr></thead><tbody>'+
  rows.slice().reverse().map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 }
@@ -195,8 +260,12 @@ function renderAll(){
  $('salesCount').textContent=db.sales.length;$('purchaseCount').textContent=db.purchases.length;$('itemCount').textContent=db.items.length;$('cashCount').textContent=db.cash.length;
  $('salesTable').innerHTML=table('sales',[['date','التاريخ'],['no','الفاتورة'],['person','الزبون'],['item','الصنف'],['type','البيع'],['qty','الكمية'],['total','الإجمالي'],['currency','العملة'],['remaining','المتبقي']]);
  $('purchasesTable').innerHTML=table('purchases',[['date','التاريخ'],['no','الفاتورة'],['person','المورد'],['item','الصنف'],['qty','الكمية'],['total','الإجمالي'],['currency','العملة'],['remaining','المتبقي']]);
- $('peopleTable').innerHTML=table('people',[['name','الاسم'],['type','النوع'],['phone','الهاتف'],['note','ملاحظات']]);
- $('itemsTable').innerHTML=table('items',[['name','الصنف'],['category','التصنيف'],['unit','الوحدة'],['min','حد التنبيه']]);
+ $('peopleTable').innerHTML=table('people',[['name','الاسم'],['type','النوع'],['phone','الهاتف'],['notes','ملاحظات']],[
+  ...db.people.map(x=>({...x,notes:x.note||x.notes||''})),...cloudPeople
+ ]);
+ $('itemsTable').innerHTML=table('items',[['name','الصنف'],['category','التصنيف'],['unit','الوحدة'],['min','حد التنبيه']],[
+  ...db.items,...cloudItems.map(x=>({...x,min:'—'}))
+ ]);
  $('productionTable').innerHTML=table('production',[['date','التاريخ'],['no','التشغيلة'],['raw','الخام'],['before','قبل كغ'],['after','بعد كغ'],['waste','الهدر كغ'],['output','الناتج']]);
  $('expensesTable').innerHTML=table('expenses',[['date','التاريخ'],['type','البيان'],['amount','المبلغ'],['currency','العملة']]);
  $('cashTable').innerHTML=table('cash',[['date','التاريخ'],['type','الحركة'],['desc','البيان'],['amount','المبلغ'],['currency','العملة']]);
