@@ -154,6 +154,8 @@ function showApp(isLoggedIn){
  $('loginPanel').style.display=isLoggedIn?'none':'block';
  $('appLayout').style.display=isLoggedIn?'grid':'none';
  $('logoutBtn').style.display=isLoggedIn?'inline-block':'none';
+ if(isLoggedIn){loadCloudData();}
+ else{cloudPeople=[];cloudItems=[];}
 }
 async function logoutMazaj(){
  try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;$('loginPassword').value='';}
@@ -257,7 +259,7 @@ function table(k,cols,rows=db[k]){
  rows.slice().reverse().map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 }
 function renderAll(){
- $('salesCount').textContent=db.sales.length;$('purchaseCount').textContent=db.purchases.length;$('itemCount').textContent=db.items.length;$('cashCount').textContent=db.cash.length;
+ $('salesCount').textContent=db.sales.length;$('purchaseCount').textContent=db.purchases.length;$('itemCount').textContent=db.items.length+cloudItems.length;$('cashCount').textContent=db.cash.length;
  $('salesTable').innerHTML=table('sales',[['date','التاريخ'],['no','الفاتورة'],['person','الزبون'],['item','الصنف'],['type','البيع'],['qty','الكمية'],['total','الإجمالي'],['currency','العملة'],['remaining','المتبقي']]);
  $('purchasesTable').innerHTML=table('purchases',[['date','التاريخ'],['no','الفاتورة'],['person','المورد'],['item','الصنف'],['qty','الكمية'],['total','الإجمالي'],['currency','العملة'],['remaining','المتبقي']]);
  $('peopleTable').innerHTML=table('people',[['name','الاسم'],['type','النوع'],['phone','الهاتف'],['notes','ملاحظات']],[
