@@ -217,29 +217,34 @@ async function addSale(){
   const salePayload={
    customer_id:customers[0].id,
    invoice_date:v('sDate')||new Date().toISOString().slice(0,10),
-   total,notes:v('sNote'),currency:v('sCurrency'),invoice_no:v('sNo')||null,sale_type:v('sType'),
-   sale_items:[{product_id:products[0].id,quantity:q,unit_price:p,total}]
+   total,notes:v('sNote'),currency:v('sCurrency'),invoice_no:v('sNo')||null,sale_type:v('sType')
   };
   const {data:saleData,error:saleError}=await supabaseClient.from('sales').insert(salePayload).select('id').single();
   if(saleError)throw saleError;
   savedSaleId=saleData.id;
+  const {error:itemError}=await supabaseClient.from('sale_items').insert({
+   sale_id:savedSaleId,product_id:products[0].id,quantity:q,unit_price:p,total
+  });
+  if(itemError){
+   msg('sMsg','تم إنشاء سجل الفاتورة، لكن لم تُحفظ تفاصيل الصنف: '+itemError.message+' — لا تعِد حفظ الفاتورة. أخبرني بالخطأ.');
+   return;
+  }
   if(paid>0){
    const {error:paymentError}=await supabaseClient.from('customer_payments').insert({
     customer_id:customers[0].id,amount:paid,payment_date:v('sDate')||new Date().toISOString().slice(0,10),
     notes:'دفعة على فاتورة '+(v('sNo')||''),currency:v('sCurrency')
    });
    if(paymentError){
-    msg('sMsg','تم حفظ الفاتورة، لكن لم تُسجّل الدفعة: '+paymentError.message+' — لا تعِد حفظ الفاتورة.');
-    await loadCloudData();
+    msg('sMsg','تم حفظ الفاتورة وتفاصيلها، لكن لم تُسجّل الدفعة: '+paymentError.message+' — لا تعِد حفظ الفاتورة.');
     return;
    }
   }
   db.sales.push({date:v('sDate'),no:v('sNo'),person:customerName,item:productName,type:v('sType'),qty:q,unit:v('sUnit'),price:p,currency:v('sCurrency'),total,paid,remaining:total-paid,note:v('sNote'),cloud:true});
   renderAll();
-  msg('sMsg','تم حفظ فاتورة البيع ومزامنتها سحابياً بنجاح.');
+  msg('sMsg','تم حفظ فاتورة البيع وتفاصيلها في السحابة بنجاح.');
  }catch(error){
   console.error('Mazaj save sale error:',error);
-  msg('sMsg',(savedSaleId?'تم حفظ الفاتورة لكن حدث خطأ لاحق: ':'لم يتم حفظ الفاتورة: ')+(error.message||'تحقق من الاتصال والصلاحيات.'));
+  msg('sMsg',(savedSaleId?'تم إنشاء سجل الفاتورة لكن حدث خطأ لاحق: ':'لم يتم حفظ الفاتورة: ')+(error.message||'تحقق من الاتصال والصلاحيات.'));
  }
 }
 function addPurchase(){
