@@ -264,8 +264,11 @@ async function addSale(){
    return;
   }
   if(paid>0){
+   const {data:authData,error:authError}=await supabaseClient.auth.getUser();
+   if(authError)throw authError;
+   if(!authData?.user?.id)throw new Error('انتهت جلسة الدخول؛ سجّل الدخول من جديد.');
    const {error:paymentError}=await supabaseClient.from('customer_payments').insert({
-    customer_id:customers[0].id,amount:paid,payment_date:v('sDate')||new Date().toISOString().slice(0,10),
+    customer_id:customers[0].id,user_id:authData.user.id,amount:paid,payment_date:v('sDate')||new Date().toISOString().slice(0,10),
     notes:'دفعة على فاتورة '+(v('sNo')||''),currency:v('sCurrency')
    });
    if(paymentError){
@@ -290,7 +293,10 @@ async function addCloudPayment(){
   const {data:people,error:peopleError}=await supabaseClient.from(tableName).select('id,name').eq('name',name);
   if(peopleError)throw peopleError;
   if(!people||people.length!==1)throw new Error(people&&people.length?'يوجد أكثر من شخص بهذا الاسم.':'الاسم غير موجود في القائمة.');
-  const payload={[idColumn]:people[0].id,amount,payment_date:date,notes,currency};
+  const {data:authData,error:authError}=await supabaseClient.auth.getUser();
+  if(authError)throw authError;
+  if(!authData?.user?.id)throw new Error('انتهت جلسة الدخول؛ سجّل الدخول من جديد.');
+  const payload={[idColumn]:people[0].id,user_id:authData.user.id,amount,payment_date:date,notes,currency};
   const {error}=await supabaseClient.from(paymentTable).insert(payload);
   if(error)throw error;
   $('payPerson').value='';$('payAmount').value='';$('payNote').value='';
