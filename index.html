@@ -533,11 +533,12 @@ function renderBalances(){
  $('supplierBalancesTable').innerHTML=renderBalanceRows(aggregate(cloudPeople.filter(x=>x.type==='مورد'),cloudPurchaseInvoices,cloudSupplierPayments,'supplier_id'));
 }
 function legacyPurchaseValue(r){
- const direct=[r.total,r.amount,r.grandTotal,r.invoiceTotal,r.subtotal].find(x=>x!==undefined&&x!==null&&x!=='');
- if(direct!==undefined){const n=Number(direct);if(Number.isFinite(n))return n;}
+ const direct=[r.total,r.amount,r.grandTotal,r.invoiceTotal,r.totalAmount,r.total_price,r.subtotal].find(x=>x!==undefined&&x!==null&&x!=='');
+ const n=direct===undefined?NaN:Number(direct);
  const q=Number(r.qty??r.quantity??r.weight??0);
  const p=Number(r.unitPrice??r.unit_price??r.price??r.purchasePrice??0);
- return Number.isFinite(q*p)?Number((q*p).toFixed(2)):0;
+ const calculated=Number.isFinite(q*p)?Number((q*p).toFixed(2)):0;
+ return Number.isFinite(n)&&n!==0?n:(calculated|| (Number.isFinite(n)?n:0));
 }
 function legacyPurchaseField(r,names,fallback=''){
  for(const name of names)if(r[name]!==undefined&&r[name]!==null&&r[name]!=='')return r[name];
