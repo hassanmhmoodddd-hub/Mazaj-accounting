@@ -52,7 +52,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div id="appLayout">
 <nav id="nav">
 <button class="active" data-view="home">لوحة التحكم</button>
-<button data-view="sales">المبيعات</button><button data-view="purchases">المشتريات</button>
+<button data-view="sales">المبيعات</button><button data-view="purchases">المشتريات</button><button data-view="payments">الدفعات</button>
 <button data-view="people">الزبائن والموردون</button><button data-view="items">الأصناف والمخزون</button>
 <button data-view="production">التحميص والإنتاج</button><button data-view="expenses">المصروفات</button>
 <button data-view="cash">حركة الصندوق</button><button data-view="settings">الإعدادات</button>
@@ -89,6 +89,18 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>العملة</label><select id="pCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div>
 <div><label>المدفوع</label><input id="pPaid" type="number" min="0" value="0"></div></div>
 <button class="action" onclick="addPurchase()">حفظ فاتورة الشراء</button><div id="pMsg"></div></div><div id="purchasesTable"></div></section>
+<section id="payments" class="view"><h1>دفعات الزبائن والموردين</h1>
+<div class="box"><div class="grid">
+<div><label>نوع الدفعة</label><select id="payKind"><option value="customer">قبض من زبون</option><option value="supplier">دفع لمورد</option></select></div>
+<div><label>اسم الزبون أو المورد</label><input id="payPerson" placeholder="اكتب الاسم كما هو مسجل"></div>
+<div><label>التاريخ</label><input id="payDate" type="date"></div>
+<div><label>المبلغ</label><input id="payAmount" type="number" min="0.01" step="0.01"></div>
+<div><label>العملة</label><select id="payCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div>
+<div><label>ملاحظات</label><input id="payNote"></div></div>
+<button class="action" onclick="addCloudPayment()">حفظ الدفعة</button><div id="payMsg" class="muted"></div></div>
+<h3>دفعات الزبائن</h3><div id="customerPaymentsTable"></div>
+<h3>دفعات الموردين</h3><div id="supplierPaymentsTable"></div>
+</section>
 <section id="people" class="view"><h1>الزبائن والموردون</h1><div class="box"><div class="grid">
 <div><label>الاسم</label><input id="personName"></div>
 <div><label>النوع</label><select id="personType"><option>زبون</option><option>مورد</option><option>زبون ومورد</option></select></div>
@@ -161,7 +173,7 @@ async function logoutMazaj(){
  try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;$('loginPassword').value='';}
  catch(error){alert('تعذر تسجيل الخروج. تحقق من الإنترنت.');}
 }
-let cloudPeople=[],cloudItems=[],cloudSales=[],cloudLoadInProgress=false;
+let cloudPeople=[],cloudItems=[],cloudSales=[],cloudCustomerPayments=[],cloudSupplierPayments=[],cloudLoadInProgress=false;
 async function loadCloudData(){
  if(cloudLoadInProgress)return;
  cloudLoadInProgress=true;
@@ -184,6 +196,12 @@ async function loadCloudData(){
   const {data:saleItems,error:saleItemsError}=await supabaseClient.from('sale_items')
    .select('sale_id,product_id,quantity,unit_price,total');
   if(saleItemsError)throw saleItemsError;
+  const {data:customerPayments,error:customerPaymentsError}=await supabaseClient.from('customer_payments').select('id,customer_id,amount,payment_date,notes,currency').order('payment_date',{ascending:false});
+  if(customerPaymentsError)throw customerPaymentsError;
+  const {data:supplierPayments,error:supplierPaymentsError}=await supabaseClient.from('supplier_payments').select('id,supplier_id,amount,payment_date,notes,currency').order('payment_date',{ascending:false});
+  if(supplierPaymentsError)throw supplierPaymentsError;
+  cloudCustomerPayments=(customerPayments||[]).map(p=>({...p,person:(customers||[]).find(x=>x.id===p.customer_id)?.name||'—',kind:'customer'}));
+  cloudSupplierPayments=(supplierPayments||[]).map(p=>({...p,person:(suppliers||[]).find(x=>x.id===p.supplier_id)?.name||'—',kind:'supplier'}));
   cloudSales=(salesData||[]).flatMap(sale=>{
    const customer=(customers||[]).find(x=>x.id===sale.customer_id);
    const items=(saleItems||[]).filter(x=>x.sale_id===sale.id);
@@ -262,6 +280,48 @@ async function addSale(){
   console.error('Mazaj save sale error:',error);
   msg('sMsg',(savedSaleId?'تم إنشاء سجل الفاتورة لكن حدث خطأ لاحق: ':'لم يتم حفظ الفاتورة: ')+(error.message||'تحقق من الاتصال والصلاحيات.'));
  }
+}
+async function addCloudPayment(){
+ const kind=v('payKind'),name=v('payPerson'),amount=num('payAmount'),date=v('payDate')||new Date().toISOString().slice(0,10),currency=v('payCurrency'),notes=v('payNote');
+ if(!name||amount<=0){msg('payMsg','أدخل الاسم والمبلغ بشكل صحيح.');return;}
+ const tableName=kind==='customer'?'customers':'suppliers',idColumn=kind==='customer'?'customer_id':'supplier_id',paymentTable=kind==='customer'?'customer_payments':'supplier_payments';
+ msg('payMsg','جارٍ حفظ الدفعة في السحابة...');
+ try{
+  const {data:people,error:peopleError}=await supabaseClient.from(tableName).select('id,name').eq('name',name);
+  if(peopleError)throw peopleError;
+  if(!people||people.length!==1)throw new Error(people&&people.length?'يوجد أكثر من شخص بهذا الاسم.':'الاسم غير موجود في القائمة.');
+  const payload={[idColumn]:people[0].id,amount,payment_date:date,notes,currency};
+  const {error}=await supabaseClient.from(paymentTable).insert(payload);
+  if(error)throw error;
+  $('payPerson').value='';$('payAmount').value='';$('payNote').value='';
+  await loadCloudData();
+  msg('payMsg','تم حفظ الدفعة في السحابة بنجاح.');
+ }catch(error){msg('payMsg','لم يتم حفظ الدفعة: '+(error.message||'تحقق من الصلاحيات.'));}
+}
+async function editCloudPayment(kind,id){
+ const rows=kind==='customer'?cloudCustomerPayments:cloudSupplierPayments,p=rows.find(x=>String(x.id)===String(id));
+ if(!p){alert('لم يتم العثور على الدفعة.');return;}
+ const date=prompt('تاريخ الدفعة (YYYY-MM-DD):',p.payment_date||'');if(date===null)return;
+ const amountText=prompt('المبلغ:',String(p.amount));if(amountText===null)return;
+ const amount=Number(amountText);if(!Number.isFinite(amount)||amount<=0){alert('المبلغ غير صحيح.');return;}
+ const currency=prompt('العملة:',p.currency||'ليرة سورية');if(currency===null)return;
+ const notes=prompt('ملاحظات الدفعة:',p.notes||'');if(notes===null)return;
+ if(!confirm('تأكيد حفظ تعديل الدفعة؟'))return;
+ const tableName=kind==='customer'?'customer_payments':'supplier_payments';
+ try{
+  const {error}=await supabaseClient.from(tableName).update({payment_date:date,amount,currency,notes}).eq('id',id);
+  if(error)throw error;
+  await loadCloudData();msg('payMsg','تم تعديل الدفعة وتحديث البيانات.');
+ }catch(error){msg('payMsg','تعذر تعديل الدفعة: '+(error.message||'تحقق من الصلاحيات.'));}
+}
+async function deleteCloudPayment(kind,id){
+ if(!confirm('هل أنت متأكد من حذف هذه الدفعة؟ سيتم تحديث الرصيد بعد إعادة تحميل البيانات.'))return;
+ const tableName=kind==='customer'?'customer_payments':'supplier_payments';
+ try{
+  const {error}=await supabaseClient.from(tableName).delete().eq('id',id);
+  if(error)throw error;
+  await loadCloudData();msg('payMsg','تم حذف الدفعة وتحديث البيانات.');
+ }catch(error){msg('payMsg','تعذر حذف الدفعة: '+(error.message||'تحقق من الصلاحيات.'));}
 }
 async function editCloudSale(id){
  const sale=cloudSales.find(x=>x.id===id);
@@ -346,11 +406,19 @@ function table(k,cols,rows=db[k]){
  return '<div class="tablewrap"><table><thead><tr>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr></thead><tbody>'+
  rows.slice().reverse().map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 }
+function renderPayments(rows,kind){
+ if(!rows.length)return '<p class="muted">لا توجد دفعات مسجلة.</p>';
+ return '<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الاسم</th><th>المبلغ</th><th>العملة</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+
+ rows.map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.person)+'</td><td>'+esc(p.amount)+'</td><td>'+esc(p.currency||'')+'</td><td>'+esc(p.notes||'')+'</td><td><button class="light" onclick="editCloudPayment(\''+kind+'\',\''+p.id+'\')">تعديل</button> <button class="light" onclick="deleteCloudPayment(\''+kind+'\',\''+p.id+'\')">حذف</button></td></tr>').join('')+
+ '</tbody></table></div>';
+}
 function renderAll(){
  $('salesCount').textContent=cloudSales.length?new Set(cloudSales.map(x=>x.no+'|'+x.date+'|'+x.person+'|'+x.total)).size:db.sales.length;$('purchaseCount').textContent=db.purchases.length;$('itemCount').textContent=db.items.length+cloudItems.length;$('cashCount').textContent=db.cash.length;
  const saleCols=[['date','التاريخ'],['no','الفاتورة'],['person','الزبون'],['item','الصنف'],['type','البيع'],['qty','الكمية'],['total','الإجمالي'],['currency','العملة'],['remaining','المتبقي']];
  const saleRows=[...db.sales,...cloudSales];
  $('salesTable').innerHTML=!saleRows.length?'<p class="muted">لا توجد سجلات بعد.</p>':'<div class="tablewrap"><table><thead><tr>'+saleCols.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>إجراء</th></tr></thead><tbody>'+saleRows.slice().reverse().map(r=>'<tr>'+saleCols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'<td>'+(r.cloud&&r.id?'<button class="action" onclick="editCloudSale(\''+r.id+'\')">تعديل</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
+ $('customerPaymentsTable').innerHTML=renderPayments(cloudCustomerPayments,'customer');
+ $('supplierPaymentsTable').innerHTML=renderPayments(cloudSupplierPayments,'supplier');
  $('purchasesTable').innerHTML=table('purchases',[['date','التاريخ'],['no','الفاتورة'],['person','المورد'],['item','الصنف'],['qty','الكمية'],['total','الإجمالي'],['currency','العملة'],['remaining','المتبقي']]);
  $('peopleTable').innerHTML=table('people',[['name','الاسم'],['type','النوع'],['phone','الهاتف'],['notes','ملاحظات']],[
   ...db.people.map(x=>({...x,notes:x.note||x.notes||''})),...cloudPeople
