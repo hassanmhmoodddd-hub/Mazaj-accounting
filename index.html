@@ -397,6 +397,28 @@ async function editCloudPurchase(id){
   await loadCloudData();msg('pMsg','تم تعديل فاتورة الشراء وحفظ التغييرات في السحابة.');
  }catch(error){console.error('Mazaj edit purchase error:',error);msg('pMsg','تعذر تعديل الفاتورة: '+(error.message||'تحقق من الصلاحيات.'));}
 }
+
+async function deleteCloudPurchase(id){
+ const invoice=cloudPurchaseInvoices.find(x=>String(x.id)===String(id));
+ if(!invoice){alert('لم يتم العثور على فاتورة الشراء.');return;}
+ const rows=cloudPurchases.filter(x=>String(x.id)===String(id));
+ const hasPayment=(cloudSupplierPayments||[]).some(p=>String(p.supplier_id)===String(invoice.supplier_id)&&p.notes&&p.notes.includes('دفعة على فاتورة '+(invoice.invoice_no||'')));
+ const warning=hasPayment?'\\n\\nتنبيه: توجد دفعة مرتبطة بالمورد قد تكون مسجلة على هذه الفاتورة. حذف الفاتورة لن يحذف الدفعة تلقائياً، وستبقى ضمن حساب المورد.':'';
+ if(!confirm('هل أنت متأكد من حذف فاتورة الشراء '+(invoice.invoice_no||'بدون رقم')+'؟ سيتم حذف تفاصيل أصنافها أيضاً.'+warning+'\\nلا يمكن التراجع عن الحذف.'))return;
+ try{
+  msg('pMsg','جارٍ حذف فاتورة الشراء...');
+  const {error:itemError}=await supabaseClient.from('purchase_items').delete().eq('purchase_id',id);
+  if(itemError)throw itemError;
+  const {error:purchaseError}=await supabaseClient.from('purchases').delete().eq('id',id);
+  if(purchaseError)throw purchaseError;
+  await loadCloudData();
+  msg('pMsg','تم حذف فاتورة الشراء وتفاصيل أصنافها من السحابة.');
+ }catch(error){
+  console.error('Mazaj delete purchase error:',error);
+  msg('pMsg','تعذر حذف الفاتورة: '+(error.message||'تحقق من صلاحيات الحذف.'));
+ }
+}
+
 async function addPurchase(){
  const supplierName=v('pPerson').trim(),productName=v('pItem').trim(),q=num('pQty'),p=num('pPrice'),paid=num('pPaid'),total=Number((q*p).toFixed(2));
  if(!supplierName||!productName||q<=0||p<0||paid<0||paid>total){msg('pMsg','تحقق من المورد والصنف والكمية والسعر والمدفوع.');return;}
@@ -519,7 +541,7 @@ function renderAll(){
  $('supplierPaymentsTable').innerHTML=renderPayments(cloudSupplierPayments,'supplier');
  renderPaymentAccounts();
   renderBalances();
- $('purchasesTable').innerHTML=!cloudPurchases.length&&!db.purchases.length?'<p class="muted">لا توجد سجلات بعد.</p>':'<div class="tablewrap"><table><thead><tr>'+['التاريخ','الفاتورة','المورد','الصنف','الكمية','الإجمالي','العملة','إجراء'].map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+[...db.purchases,...cloudPurchases].slice().reverse().map(r=>'<tr>'+['date','no','person','item','qty','total','currency'].map(k=>'<td>'+esc(r[k]??'')+'</td>').join('')+'<td>'+(r.cloud&&r.id?'<button class="light" onclick="editCloudPurchase(\''+r.id+'\')">تعديل</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
+ $('purchasesTable').innerHTML=!cloudPurchases.length&&!db.purchases.length?'<p class="muted">لا توجد سجلات بعد.</p>':'<div class="tablewrap"><table><thead><tr>'+['التاريخ','الفاتورة','المورد','الصنف','الكمية','الإجمالي','العملة','إجراء'].map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+[...db.purchases,...cloudPurchases].slice().reverse().map(r=>'<tr>'+['date','no','person','item','qty','total','currency'].map(k=>'<td>'+esc(r[k]??'')+'</td>').join('')+'<td>'+(r.cloud&&r.id?'<button class="light" onclick="editCloudPurchase(\''+r.id+'\')">تعديل</button> <button class="danger" onclick="deleteCloudPurchase(\''+r.id+'\')">حذف</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
  $('peopleTable').innerHTML=table('people',[['name','الاسم'],['type','النوع'],['phone','الهاتف'],['notes','ملاحظات']],[
   ...db.people.map(x=>({...x,notes:x.note||x.notes||''})),...cloudPeople
  ]);
