@@ -161,7 +161,7 @@ async function logoutMazaj(){
  try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;$('loginPassword').value='';}
  catch(error){alert('تعذر تسجيل الخروج. تحقق من الإنترنت.');}
 }
-let cloudPeople=[],cloudItems=[],cloudLoadInProgress=false;
+let cloudPeople=[],cloudItems=[],cloudSales=[],cloudLoadInProgress=false;
 async function loadCloudData(){
  if(cloudLoadInProgress)return;
  cloudLoadInProgress=true;
@@ -177,6 +177,15 @@ async function loadCloudData(){
    ...(suppliers||[]).map(x=>({...x,type:'مورد',cloud:true}))
   ];
   cloudItems=(products||[]).map(x=>({...x,cloud:true}));
+  const {data:salesData,error:salesError}=await supabaseClient.from('sales')
+   .select('id,invoice_date,invoice_no,total,currency,sale_type,customers(name),sale_items(quantity,unit_price,total,products(name))')
+   .order('invoice_date',{ascending:false});
+  if(salesError)throw salesError;
+  cloudSales=(salesData||[]).flatMap(sale=>{
+   const items=sale.sale_items||[];
+   if(!items.length)return [{date:sale.invoice_date,no:sale.invoice_no||'',person:sale.customers?.name||'—',item:'—',type:sale.sale_type||'',qty:'—',total:sale.total,currency:sale.currency,remaining:'—',cloud:true}];
+   return items.map(item=>({date:sale.invoice_date,no:sale.invoice_no||'',person:sale.customers?.name||'—',item:item.products?.name||'—',type:sale.sale_type||'',qty:item.quantity,total:sale.total,currency:sale.currency,remaining:'—',cloud:true}));
+  });
   renderAll();
   msg('peopleMsg','تم تحميل الزبائن والموردين من السحابة.');
   msg('itemsMsg','تم تحميل الأصناف من السحابة.');
@@ -239,8 +248,8 @@ async function addSale(){
     return;
    }
   }
-  db.sales.push({date:v('sDate'),no:v('sNo'),person:customerName,item:productName,type:v('sType'),qty:q,unit:v('sUnit'),price:p,currency:v('sCurrency'),total,paid,remaining:total-paid,note:v('sNote'),cloud:true});
-  renderAll();
+  await loadCloudData();
+  $('sPerson').value='';$('sItem').value='';$('sQty').value='';$('sPrice').value='';$('sPaid').value='0';
   msg('sMsg','تم حفظ فاتورة البيع وتفاصيلها في السحابة بنجاح.');
  }catch(error){
   console.error('Mazaj save sale error:',error);
@@ -300,8 +309,8 @@ function table(k,cols,rows=db[k]){
  rows.slice().reverse().map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 }
 function renderAll(){
- $('salesCount').textContent=db.sales.length;$('purchaseCount').textContent=db.purchases.length;$('itemCount').textContent=db.items.length+cloudItems.length;$('cashCount').textContent=db.cash.length;
- $('salesTable').innerHTML=table('sales',[['date','التاريخ'],['no','الفاتورة'],['person','الزبون'],['item','الصنف'],['type','البيع'],['qty','الكمية'],['total','الإجمالي'],['currency','العملة'],['remaining','المتبقي']]);
+ $('salesCount').textContent=cloudSales.length?new Set(cloudSales.map(x=>x.no+'|'+x.date+'|'+x.person+'|'+x.total)).size:db.sales.length;$('purchaseCount').textContent=db.purchases.length;$('itemCount').textContent=db.items.length+cloudItems.length;$('cashCount').textContent=db.cash.length;
+ $('salesTable').innerHTML=table('sales',[['date','التاريخ'],['no','الفاتورة'],['person','الزبون'],['item','الصنف'],['type','البيع'],['qty','الكمية'],['total','الإجمالي'],['currency','العملة'],['remaining','المتبقي']],[...db.sales,...cloudSales]);
  $('purchasesTable').innerHTML=table('purchases',[['date','التاريخ'],['no','الفاتورة'],['person','المورد'],['item','الصنف'],['qty','الكمية'],['total','الإجمالي'],['currency','العملة'],['remaining','المتبقي']]);
  $('peopleTable').innerHTML=table('people',[['name','الاسم'],['type','النوع'],['phone','الهاتف'],['notes','ملاحظات']],[
   ...db.people.map(x=>({...x,notes:x.note||x.notes||''})),...cloudPeople
