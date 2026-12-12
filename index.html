@@ -178,13 +178,20 @@ async function loadCloudData(){
   ];
   cloudItems=(products||[]).map(x=>({...x,cloud:true}));
   const {data:salesData,error:salesError}=await supabaseClient.from('sales')
-   .select('id,invoice_date,invoice_no,total,currency,sale_type,customers(name),sale_items(quantity,unit_price,total,products(name))')
+   .select('id,customer_id,invoice_date,invoice_no,total,currency,sale_type')
    .order('invoice_date',{ascending:false});
   if(salesError)throw salesError;
+  const {data:saleItems,error:saleItemsError}=await supabaseClient.from('sale_items')
+   .select('sale_id,product_id,quantity,unit_price,total');
+  if(saleItemsError)throw saleItemsError;
   cloudSales=(salesData||[]).flatMap(sale=>{
-   const items=sale.sale_items||[];
-   if(!items.length)return [{date:sale.invoice_date,no:sale.invoice_no||'',person:sale.customers?.name||'—',item:'—',type:sale.sale_type||'',qty:'—',total:sale.total,currency:sale.currency,remaining:'—',cloud:true}];
-   return items.map(item=>({date:sale.invoice_date,no:sale.invoice_no||'',person:sale.customers?.name||'—',item:item.products?.name||'—',type:sale.sale_type||'',qty:item.quantity,total:sale.total,currency:sale.currency,remaining:'—',cloud:true}));
+   const customer=(customers||[]).find(x=>x.id===sale.customer_id);
+   const items=(saleItems||[]).filter(x=>x.sale_id===sale.id);
+   if(!items.length)return [{date:sale.invoice_date,no:sale.invoice_no||'',person:customer?.name||'—',item:'—',type:sale.sale_type||'',qty:'—',total:sale.total,currency:sale.currency,remaining:'—',cloud:true}];
+   return items.map(item=>{
+    const product=(products||[]).find(x=>x.id===item.product_id);
+    return {date:sale.invoice_date,no:sale.invoice_no||'',person:customer?.name||'—',item:product?.name||'—',type:sale.sale_type||'',qty:item.quantity,total:sale.total,currency:sale.currency,remaining:'—',cloud:true};
+   });
   });
   renderAll();
   msg('peopleMsg','تم تحميل الزبائن والموردين من السحابة.');
