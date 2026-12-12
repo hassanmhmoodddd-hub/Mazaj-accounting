@@ -474,14 +474,22 @@ function renderBalanceRows(rows){
 }
 function renderPaymentAccounts(){
  const map=new Map();
- const add=(kind,id,name,currency,field,amount)=>{if(!id)return;currency=currency||'غير محددة';const key=kind+'|'+id+'|'+currency;if(!map.has(key))map.set(key,{kind,name:name||'—',currency,invoices:0,paid:0});map.get(key)[field]+=Number(amount||0);};
+ const add=(kind,id,name,currency,field,amount)=>{
+  if(!id)return;
+  const key=kind+'|'+id;
+  if(!map.has(key))map.set(key,{kind,id,name:name||'—',sypInvoices:0,sypPaid:0,usdInvoices:0,usdPaid:0});
+  const row=map.get(key),isUsd=String(currency||'').includes('دولار')||String(currency||'').toUpperCase()==='USD';
+  row[(isUsd?'usd':'syp')+(field==='invoices'?'Invoices':'Paid')]+=Number(amount||0);
+ };
  cloudSalesInvoices.forEach(x=>add('زبون',x.customer_id,cloudPeople.find(p=>p.type==='زبون'&&p.id===x.customer_id)?.name,x.currency,'invoices',x.total));
  cloudCustomerPayments.forEach(x=>add('زبون',x.customer_id,x.person,x.currency,'paid',x.amount));
  cloudPurchaseInvoices.forEach(x=>add('مورد',x.supplier_id,cloudPeople.find(p=>p.type==='مورد'&&p.id===x.supplier_id)?.name,x.currency,'invoices',x.total));
  cloudSupplierPayments.forEach(x=>add('مورد',x.supplier_id,x.person,x.currency,'paid',x.amount));
- const rows=[...map.values()].map(x=>({...x,balance:x.invoices-x.paid})).sort((a,b)=>a.name.localeCompare(b.name,'ar')||a.currency.localeCompare(b.currency,'ar'));
+ const rows=[...map.values()].sort((a,b)=>a.name.localeCompare(b.name,'ar'));
  if(!rows.length){$('paymentAccountsTable').innerHTML='<p class="muted">لا توجد حسابات مسجلة بعد.</p>';return;}
- $('paymentAccountsTable').innerHTML='<div class="tablewrap"><table><thead><tr><th>النوع</th><th>الاسم</th><th>العملة</th><th>إجمالي الفواتير</th><th>مجموع الدفعات</th><th>الرصيد المتبقي</th><th>الحساب</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+x.kind+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.currency)+'</td><td>'+formatMoney(x.invoices)+'</td><td>'+formatMoney(x.paid)+'</td><td><strong>'+formatMoney(Math.abs(x.balance))+'</strong></td><td>'+(x.kind==='زبون'?(x.balance>0?'باقي إلك':x.balance<0?'إلك عنده زيادة':'مسدد'):(x.balance>0?'باقي للمورد':x.balance<0?'دافع زيادة':'مسدد'))+'</td></tr>').join('')+'</tbody></table></div>';
+ const cell=(n)=>formatMoney(Math.abs(n));
+ const status=(kind,n)=>kind==='زبون'?(n>0?'باقي إلك':n<0?'إلك عنده زيادة':'مسدد'):(n>0?'باقي للمورد':n<0?'دافع زيادة':'مسدد');
+ $('paymentAccountsTable').innerHTML='<div class="tablewrap"><table><thead><tr><th rowspan="2">النوع</th><th rowspan="2">الاسم</th><th colspan="3">الليرة السورية</th><th colspan="3">الدولار الأمريكي</th></tr><tr><th>الفواتير</th><th>الدفعات</th><th>الباقي</th><th>الفواتير</th><th>الدفعات</th><th>الباقي</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+x.kind+'</td><td>'+esc(x.name)+'</td><td>'+cell(x.sypInvoices)+'</td><td>'+cell(x.sypPaid)+'</td><td><strong>'+cell(x.sypInvoices-x.sypPaid)+'</strong><br><small>'+status(x.kind,x.sypInvoices-x.sypPaid)+'</small></td><td>'+cell(x.usdInvoices)+'</td><td>'+cell(x.usdPaid)+'</td><td><strong>'+cell(x.usdInvoices-x.usdPaid)+'</strong><br><small>'+status(x.kind,x.usdInvoices-x.usdPaid)+'</small></td></tr>').join('')+'</tbody></table></div>';
 }
 function renderBalances(){
  const currencyOf=x=>x.currency||'غير محددة';
