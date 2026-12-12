@@ -201,10 +201,46 @@ const num=id=>Number($(id).value||0);
 function msg(id,t){$(id).textContent=t;}
 function persist(k){try{localStorage.setItem('mazaj_'+k,JSON.stringify(db[k]));renderAll();}catch(error){alert('تعذر الحفظ على هذا الجهاز. قد تكون مساحة التخزين ممتلئة.');}}
 function add(k,obj,id){db[k].push(obj);persist(k);if(id)msg(id,'تم الحفظ على هذا الجهاز فقط.');}
-function addSale(){
- const q=num('sQty'),p=num('sPrice'),paid=num('sPaid'),total=q*p;
- if(!v('sPerson')||!v('sItem')||q<=0||p<0||paid<0||paid>total){msg('sMsg','تحقق من الزبون والصنف والكمية والسعر والمقبوض.');return;}
- add('sales',{date:v('sDate'),no:v('sNo'),person:v('sPerson'),item:v('sItem'),type:v('sType'),qty:q,unit:v('sUnit'),price:p,currency:v('sCurrency'),total,paid,remaining:total-paid,note:v('sNote')},'sMsg');
+async function addSale(){
+ const customerName=v('sPerson'),productName=v('sItem');
+ const q=num('sQty'),p=num('sPrice'),paid=num('sPaid'),total=Number((q*p).toFixed(2));
+ if(!customerName||!productName||q<=0||p<0||paid<0||paid>total){msg('sMsg','تحقق من الزبون والصنف والكمية والسعر والمقبوض.');return;}
+ msg('sMsg','جارٍ حفظ فاتورة البيع في السحابة...');
+ let savedSaleId=null;
+ try{
+  const {data:customers,error:customerError}=await supabaseClient.from('customers').select('id,name').eq('name',customerName);
+  if(customerError)throw customerError;
+  if(!customers||customers.length!==1)throw new Error(customers&&customers.length?'يوجد أكثر من زبون بهذا الاسم؛ يرجى تمييز الاسم.':'الزبون غير موجود في قائمة الزبائن.');
+  const {data:products,error:productError}=await supabaseClient.from('products').select('id,name').eq('name',productName);
+  if(productError)throw productError;
+  if(!products||products.length!==1)throw new Error(products&&products.length?'يوجد أكثر من صنف بهذا الاسم؛ يرجى تمييز الاسم.':'الصنف غير موجود في قائمة الأصناف.');
+  const salePayload={
+   customer_id:customers[0].id,
+   invoice_date:v('sDate')||new Date().toISOString().slice(0,10),
+   total,notes:v('sNote'),currency:v('sCurrency'),invoice_no:v('sNo')||null,sale_type:v('sType'),
+   sale_items:[{product_id:products[0].id,quantity:q,unit_price:p,total}]
+  };
+  const {data:saleData,error:saleError}=await supabaseClient.from('sales').insert(salePayload).select('id').single();
+  if(saleError)throw saleError;
+  savedSaleId=saleData.id;
+  if(paid>0){
+   const {error:paymentError}=await supabaseClient.from('customer_payments').insert({
+    customer_id:customers[0].id,amount:paid,payment_date:v('sDate')||new Date().toISOString().slice(0,10),
+    notes:'دفعة على فاتورة '+(v('sNo')||''),currency:v('sCurrency')
+   });
+   if(paymentError){
+    msg('sMsg','تم حفظ الفاتورة، لكن لم تُسجّل الدفعة: '+paymentError.message+' — لا تعِد حفظ الفاتورة.');
+    await loadCloudData();
+    return;
+   }
+  }
+  db.sales.push({date:v('sDate'),no:v('sNo'),person:customerName,item:productName,type:v('sType'),qty:q,unit:v('sUnit'),price:p,currency:v('sCurrency'),total,paid,remaining:total-paid,note:v('sNote'),cloud:true});
+  renderAll();
+  msg('sMsg','تم حفظ فاتورة البيع ومزامنتها سحابياً بنجاح.');
+ }catch(error){
+  console.error('Mazaj save sale error:',error);
+  msg('sMsg',(savedSaleId?'تم حفظ الفاتورة لكن حدث خطأ لاحق: ':'لم يتم حفظ الفاتورة: ')+(error.message||'تحقق من الاتصال والصلاحيات.'));
+ }
 }
 function addPurchase(){
  const q=num('pQty'),p=num('pPrice'),paid=num('pPaid'),total=q*p;
