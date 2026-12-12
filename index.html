@@ -532,6 +532,50 @@ function renderBalances(){
  $('customerBalancesTable').innerHTML=renderBalanceRows(aggregate(cloudPeople.filter(x=>x.type==='زبون'),cloudSalesInvoices,cloudCustomerPayments,'customer_id'));
  $('supplierBalancesTable').innerHTML=renderBalanceRows(aggregate(cloudPeople.filter(x=>x.type==='مورد'),cloudPurchaseInvoices,cloudSupplierPayments,'supplier_id'));
 }
+function legacyPurchaseValue(r){
+ const direct=[r.total,r.amount,r.grandTotal,r.invoiceTotal,r.subtotal].find(x=>x!==undefined&&x!==null&&x!=='');
+ if(direct!==undefined){const n=Number(direct);if(Number.isFinite(n))return n;}
+ const q=Number(r.qty??r.quantity??r.weight??0);
+ const p=Number(r.unitPrice??r.unit_price??r.price??r.purchasePrice??0);
+ return Number.isFinite(q*p)?Number((q*p).toFixed(2)):0;
+}
+function legacyPurchaseField(r,names,fallback=''){
+ for(const name of names)if(r[name]!==undefined&&r[name]!==null&&r[name]!=='')return r[name];
+ return fallback;
+}
+function setLegacyPurchaseField(r,names,value,preferred){
+ const key=names.find(k=>Object.prototype.hasOwnProperty.call(r,k))||preferred;
+ r[key]=value;
+}
+function editLocalPurchase(index){
+ const row=db.purchases[index];if(!row)return;
+ const date=prompt('تاريخ الفاتورة:',legacyPurchaseField(row,['date','invoice_date']));if(date===null)return;
+ const no=prompt('رقم الفاتورة:',legacyPurchaseField(row,['no','invoice_no','number']));if(no===null)return;
+ const person=prompt('اسم المورد:',legacyPurchaseField(row,['person','supplier','supplierName','name']));if(person===null)return;
+ const item=prompt('اسم الصنف:',legacyPurchaseField(row,['item','product','productName']));if(item===null)return;
+ const qtyText=prompt('الكمية:',legacyPurchaseField(row,['qty','quantity','weight'],'0'));if(qtyText===null)return;
+ const qty=Number(qtyText);if(!Number.isFinite(qty)||qty<0){alert('الكمية غير صحيحة.');return;}
+ const priceText=prompt('سعر الوحدة:',legacyPurchaseField(row,['unitPrice','unit_price','price','purchasePrice'],'0'));if(priceText===null)return;
+ const price=Number(priceText);if(!Number.isFinite(price)||price<0){alert('سعر الوحدة غير صحيح.');return;}
+ const totalText=prompt('إجمالي الفاتورة:',String(legacyPurchaseValue(row)||Number((qty*price).toFixed(2))));if(totalText===null)return;
+ const total=Number(totalText);if(!Number.isFinite(total)||total<0){alert('الإجمالي غير صحيح.');return;}
+ const currency=prompt('العملة:',legacyPurchaseField(row,['currency'],'ليرة سورية'));if(currency===null)return;
+ if(!confirm('حفظ تعديل الفاتورة القديمة على هذا الجهاز؟'))return;
+ setLegacyPurchaseField(row,['date','invoice_date'],date,'date');
+ setLegacyPurchaseField(row,['no','invoice_no','number'],no,'no');
+ setLegacyPurchaseField(row,['person','supplier','supplierName','name'],person,'person');
+ setLegacyPurchaseField(row,['item','product','productName'],item,'item');
+ setLegacyPurchaseField(row,['qty','quantity','weight'],qty,'qty');
+ setLegacyPurchaseField(row,['unitPrice','unit_price','price','purchasePrice'],price,'unitPrice');
+ setLegacyPurchaseField(row,['total','amount','grandTotal','invoiceTotal','subtotal'],total,'total');
+ row.currency=currency;persist('purchases');msg('pMsg','تم تعديل الفاتورة القديمة على هذا الجهاز فقط.');
+}
+function deleteLocalPurchase(index){
+ if(index<0||index>=db.purchases.length)return;
+ const row=db.purchases[index];
+ if(!confirm('حذف الفاتورة القديمة '+(legacyPurchaseField(row,['no','invoice_no','number'],'')||'بدون رقم')+' من هذا الجهاز فقط؟ لا يمكن التراجع.'))return;
+ db.purchases.splice(index,1);persist('purchases');msg('pMsg','تم حذف الفاتورة القديمة من هذا الجهاز فقط.');
+}
 function renderAll(){
  $('salesCount').textContent=cloudSales.length?new Set(cloudSales.map(x=>x.no+'|'+x.date+'|'+x.person+'|'+x.total)).size:db.sales.length;$('purchaseCount').textContent=cloudPurchaseInvoices.length||db.purchases.length;$('itemCount').textContent=db.items.length+cloudItems.length;$('cashCount').textContent=db.cash.length;
  const saleCols=[['date','التاريخ'],['no','الفاتورة'],['person','الزبون'],['item','الصنف'],['type','البيع'],['qty','الكمية'],['total','الإجمالي'],['currency','العملة'],['remaining','المتبقي']];
@@ -541,7 +585,9 @@ function renderAll(){
  $('supplierPaymentsTable').innerHTML=renderPayments(cloudSupplierPayments,'supplier');
  renderPaymentAccounts();
   renderBalances();
- $('purchasesTable').innerHTML=!cloudPurchases.length&&!db.purchases.length?'<p class="muted">لا توجد سجلات بعد.</p>':'<div class="tablewrap"><table><thead><tr>'+['التاريخ','الفاتورة','المورد','الصنف','الكمية','الإجمالي','العملة','إجراء'].map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+[...db.purchases,...cloudPurchases].slice().reverse().map(r=>'<tr>'+['date','no','person','item','qty','total','currency'].map(k=>'<td>'+esc(r[k]??'')+'</td>').join('')+'<td>'+(r.cloud&&r.id?'<button class="light" onclick="editCloudPurchase(\''+r.id+'\')">تعديل</button> <button class="danger" onclick="deleteCloudPurchase(\''+r.id+'\')">حذف</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
+ const localPurchaseRows=db.purchases.map((r,index)=>({...r,_localPurchaseIndex:index,_localPurchase:true,total:legacyPurchaseValue(r),date:legacyPurchaseField(r,['date','invoice_date']),no:legacyPurchaseField(r,['no','invoice_no','number']),person:legacyPurchaseField(r,['person','supplier','supplierName','name']),item:legacyPurchaseField(r,['item','product','productName']),qty:legacyPurchaseField(r,['qty','quantity','weight']),currency:legacyPurchaseField(r,['currency'])}));
+ const allPurchaseRows=[...localPurchaseRows,...cloudPurchases];
+ $('purchasesTable').innerHTML=!allPurchaseRows.length?'<p class="muted">لا توجد سجلات بعد.</p>':'<div class="tablewrap"><table><thead><tr>'+['التاريخ','الفاتورة','المورد','الصنف','الكمية','الإجمالي','العملة','إجراء'].map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+allPurchaseRows.slice().reverse().map(r=>'<tr>'+['date','no','person','item','qty','total','currency'].map(k=>'<td>'+esc(r[k]??'')+'</td>').join('')+'<td>'+(r.cloud&&r.id?'<button class="light" onclick="editCloudPurchase(\''+r.id+'\')">تعديل</button> <button class="danger" onclick="deleteCloudPurchase(\''+r.id+'\')">حذف</button>':r._localPurchase?'<button class="light" onclick="editLocalPurchase('+r._localPurchaseIndex+')">تعديل</button> <button class="danger" onclick="deleteLocalPurchase('+r._localPurchaseIndex+')">حذف</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
  $('peopleTable').innerHTML=table('people',[['name','الاسم'],['type','النوع'],['phone','الهاتف'],['notes','ملاحظات']],[
   ...db.people.map(x=>({...x,notes:x.note||x.notes||''})),...cloudPeople
  ]);
