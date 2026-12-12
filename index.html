@@ -98,8 +98,8 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>العملة</label><select id="payCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div>
 <div><label>ملاحظات</label><input id="payNote"></div></div>
 <button class="action" onclick="addCloudPayment()">حفظ الدفعة</button><div id="payMsg" class="muted"></div></div>
-<h3>دفعات الزبائن</h3><div id="customerPaymentsTable"></div>
-<h3>دفعات الموردين</h3><div id="supplierPaymentsTable"></div>
+<h3>حسابات الزبائن والموردين</h3><div id="paymentAccountsTable"></div>
+<details class="box"><summary>سجل الدفعات التفصيلي (للتعديل والحذف)</summary><h3>دفعات الزبائن</h3><div id="customerPaymentsTable"></div><h3>دفعات الموردين</h3><div id="supplierPaymentsTable"></div></details>
 </section>
 <section id="balances" class="view"><h1>أرصدة الزبائن والموردين</h1><div class="notice">الرصيد الموجب عند الزبون يعني مبلغاً مستحقاً لمحمصة مزاج، والرصيد الموجب عند المورد يعني مبلغاً مستحقاً لموردك. كل عملة محسوبة بشكل مستقل.</div><h3>أرصدة الزبائن</h3><div id="customerBalancesTable"></div><h3>أرصدة الموردين</h3><div id="supplierBalancesTable"></div></section>
 <section id="people" class="view"><h1>الزبائن والموردون</h1><div class="box"><div class="grid">
@@ -369,36 +369,33 @@ async function editCloudSale(id){
  }
 }
 async function editCloudPurchase(id){
- const row=cloudPurchases.find(x=>String(x.id)===String(id));
- if(!row||!row.itemId){alert('لا يمكن تعديل هذه الفاتورة لأنها لا تحتوي على تفاصيل صنف محفوظة.');return;}
+ const row=cloudPurchases.find(x=>String(x.id)===String(id));if(!row){alert('لم يتم العثور على الفاتورة.');return;}
  const date=prompt('تاريخ الفاتورة (YYYY-MM-DD):',row.date||'');if(date===null)return;
  const invoiceNo=prompt('رقم الفاتورة:',row.no||'');if(invoiceNo===null)return;
  const supplierName=prompt('اسم المورد:',row.person||'');if(supplierName===null)return;
- const productName=prompt('اسم الصنف:',row.item||'');if(productName===null)return;
- const quantityText=prompt('الكمية:',String(row.qty));if(quantityText===null)return;
- const quantity=Number(quantityText);if(!Number.isFinite(quantity)||quantity<=0){alert('الكمية غير صحيحة.');return;}
- const priceText=prompt('سعر الوحدة:',String(row.unitPrice));if(priceText===null)return;
- const unitPrice=Number(priceText);if(!Number.isFinite(unitPrice)||unitPrice<0){alert('سعر الوحدة غير صحيح.');return;}
  const currency=prompt('العملة (ليرة سورية أو دولار أمريكي):',row.currency||'ليرة سورية');if(currency===null)return;
  if(!['ليرة سورية','دولار أمريكي'].includes(currency)){alert('العملة غير صحيحة.');return;}
- const total=Number((quantity*unitPrice).toFixed(2));
- const supplier=cloudPeople.find(x=>x.type==='مورد'&&x.name===supplierName);
- const product=cloudItems.find(x=>x.name===productName);
- if(!supplier){alert('المورد غير موجود في قائمة الموردين.');return;}
- if(!product){alert('الصنف غير موجود في قائمة الأصناف.');return;}
- if(!confirm('سيصبح إجمالي الفاتورة '+total+' '+currency+'. هل تريد حفظ التعديلات؟'))return;
+ const supplier=cloudPeople.find(x=>x.type==='مورد'&&x.name===supplierName);if(!supplier){alert('المورد غير موجود في قائمة الموردين.');return;}
+ let updates={supplier_id:supplier.id,invoice_date:date,invoice_no:invoiceNo||null,currency},itemUpdates=null;
+ if(row.itemId){
+  const productName=prompt('اسم الصنف:',row.item||'');if(productName===null)return;
+  const quantityText=prompt('الكمية:',String(row.qty));if(quantityText===null)return;
+  const quantity=Number(quantityText);if(!Number.isFinite(quantity)||quantity<=0){alert('الكمية غير صحيحة.');return;}
+  const priceText=prompt('سعر الوحدة:',String(row.unitPrice));if(priceText===null)return;
+  const unitPrice=Number(priceText);if(!Number.isFinite(unitPrice)||unitPrice<0){alert('سعر الوحدة غير صحيح.');return;}
+  const product=cloudItems.find(x=>x.name===productName);if(!product){alert('الصنف غير موجود في قائمة الأصناف.');return;}
+  const total=Number((quantity*unitPrice).toFixed(2));updates.total=total;itemUpdates={product_id:product.id,quantity,unit_price:unitPrice,total};
+ }else{
+  const totalText=prompt('إجمالي الفاتورة:',String(row.total||0));if(totalText===null)return;
+  const total=Number(totalText);if(!Number.isFinite(total)||total<0){alert('الإجمالي غير صحيح.');return;}updates.total=Number(total.toFixed(2));
+ }
+ if(!confirm('هل تريد حفظ تعديلات الفاتورة؟'))return;
  try{
   msg('pMsg','جارٍ حفظ تعديل فاتورة الشراء...');
-  const {error:itemError}=await supabaseClient.from('purchase_items').update({product_id:product.id,quantity,unit_price:unitPrice,total}).eq('id',row.itemId);
-  if(itemError)throw itemError;
-  const {error:purchaseError}=await supabaseClient.from('purchases').update({supplier_id:supplier.id,invoice_date:date,invoice_no:invoiceNo||null,total,currency}).eq('id',id);
-  if(purchaseError)throw purchaseError;
-  await loadCloudData();
-  msg('pMsg','تم تعديل فاتورة الشراء وحفظ التغييرات في السحابة.');
- }catch(error){
-  console.error('Mazaj edit purchase error:',error);
-  msg('pMsg','تعذر تعديل الفاتورة: '+(error.message||'تحقق من الصلاحيات.'));
- }
+  if(itemUpdates){const {error:itemError}=await supabaseClient.from('purchase_items').update(itemUpdates).eq('id',row.itemId);if(itemError)throw itemError;}
+  const {error:purchaseError}=await supabaseClient.from('purchases').update(updates).eq('id',id);if(purchaseError)throw purchaseError;
+  await loadCloudData();msg('pMsg','تم تعديل فاتورة الشراء وحفظ التغييرات في السحابة.');
+ }catch(error){console.error('Mazaj edit purchase error:',error);msg('pMsg','تعذر تعديل الفاتورة: '+(error.message||'تحقق من الصلاحيات.'));}
 }
 async function addPurchase(){
  const supplierName=v('pPerson').trim(),productName=v('pItem').trim(),q=num('pQty'),p=num('pPrice'),paid=num('pPaid'),total=Number((q*p).toFixed(2));
@@ -475,6 +472,17 @@ function renderBalanceRows(rows){
  return '<div class="tablewrap"><table><thead><tr><th>الاسم</th><th>العملة</th><th>إجمالي الفواتير</th><th>إجمالي الدفعات</th><th>الرصيد المتبقي</th></tr></thead><tbody>'+
  rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.currency)+'</td><td>'+formatMoney(r.invoices)+'</td><td>'+formatMoney(r.paid)+'</td><td><strong>'+formatMoney(r.balance)+'</strong></td></tr>').join('')+'</tbody></table></div>';
 }
+function renderPaymentAccounts(){
+ const map=new Map();
+ const add=(kind,id,name,currency,field,amount)=>{if(!id)return;currency=currency||'غير محددة';const key=kind+'|'+id+'|'+currency;if(!map.has(key))map.set(key,{kind,name:name||'—',currency,invoices:0,paid:0});map.get(key)[field]+=Number(amount||0);};
+ cloudSalesInvoices.forEach(x=>add('زبون',x.customer_id,cloudPeople.find(p=>p.type==='زبون'&&p.id===x.customer_id)?.name,x.currency,'invoices',x.total));
+ cloudCustomerPayments.forEach(x=>add('زبون',x.customer_id,x.person,x.currency,'paid',x.amount));
+ cloudPurchaseInvoices.forEach(x=>add('مورد',x.supplier_id,cloudPeople.find(p=>p.type==='مورد'&&p.id===x.supplier_id)?.name,x.currency,'invoices',x.total));
+ cloudSupplierPayments.forEach(x=>add('مورد',x.supplier_id,x.person,x.currency,'paid',x.amount));
+ const rows=[...map.values()].map(x=>({...x,balance:x.invoices-x.paid})).sort((a,b)=>a.name.localeCompare(b.name,'ar')||a.currency.localeCompare(b.currency,'ar'));
+ if(!rows.length){$('paymentAccountsTable').innerHTML='<p class="muted">لا توجد حسابات مسجلة بعد.</p>';return;}
+ $('paymentAccountsTable').innerHTML='<div class="tablewrap"><table><thead><tr><th>النوع</th><th>الاسم</th><th>العملة</th><th>إجمالي الفواتير</th><th>مجموع الدفعات</th><th>الرصيد المتبقي</th><th>الحساب</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+x.kind+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.currency)+'</td><td>'+formatMoney(x.invoices)+'</td><td>'+formatMoney(x.paid)+'</td><td><strong>'+formatMoney(Math.abs(x.balance))+'</strong></td><td>'+(x.kind==='زبون'?(x.balance>0?'باقي إلك':x.balance<0?'إلك عنده زيادة':'مسدد'):(x.balance>0?'باقي للمورد':x.balance<0?'دافع زيادة':'مسدد'))+'</td></tr>').join('')+'</tbody></table></div>';
+}
 function renderBalances(){
  const currencyOf=x=>x.currency||'غير محددة';
  const aggregate=(people,invoices,payments,idField)=>{
@@ -501,8 +509,9 @@ function renderAll(){
  $('salesTable').innerHTML=!saleRows.length?'<p class="muted">لا توجد سجلات بعد.</p>':'<div class="tablewrap"><table><thead><tr>'+saleCols.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>إجراء</th></tr></thead><tbody>'+saleRows.slice().reverse().map(r=>'<tr>'+saleCols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'<td>'+(r.cloud&&r.id?'<button class="action" onclick="editCloudSale(\''+r.id+'\')">تعديل</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
  $('customerPaymentsTable').innerHTML=renderPayments(cloudCustomerPayments,'customer');
  $('supplierPaymentsTable').innerHTML=renderPayments(cloudSupplierPayments,'supplier');
+ renderPaymentAccounts();
   renderBalances();
- $('purchasesTable').innerHTML=!cloudPurchases.length&&!db.purchases.length?'<p class="muted">لا توجد سجلات بعد.</p>':'<div class="tablewrap"><table><thead><tr>'+['التاريخ','الفاتورة','المورد','الصنف','الكمية','الإجمالي','العملة','إجراء'].map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+[...db.purchases,...cloudPurchases].slice().reverse().map(r=>'<tr>'+['date','no','person','item','qty','total','currency'].map(k=>'<td>'+esc(r[k]??'')+'</td>').join('')+'<td>'+(r.cloud&&r.itemId?'<button class="light" onclick="editCloudPurchase(\''+r.id+'\')">تعديل</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
+ $('purchasesTable').innerHTML=!cloudPurchases.length&&!db.purchases.length?'<p class="muted">لا توجد سجلات بعد.</p>':'<div class="tablewrap"><table><thead><tr>'+['التاريخ','الفاتورة','المورد','الصنف','الكمية','الإجمالي','العملة','إجراء'].map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+[...db.purchases,...cloudPurchases].slice().reverse().map(r=>'<tr>'+['date','no','person','item','qty','total','currency'].map(k=>'<td>'+esc(r[k]??'')+'</td>').join('')+'<td>'+(r.cloud&&r.id?'<button class="light" onclick="editCloudPurchase(\''+r.id+'\')">تعديل</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
  $('peopleTable').innerHTML=table('people',[['name','الاسم'],['type','النوع'],['phone','الهاتف'],['notes','ملاحظات']],[
   ...db.people.map(x=>({...x,notes:x.note||x.notes||''})),...cloudPeople
  ]);
