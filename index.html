@@ -148,22 +148,31 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 'use strict';
 const SUPABASE_URL='https://cvfkjohtruaaykchbxra.supabase.co';
 const SUPABASE_KEY='sb_publishable_Lj7EaQ_sNO9v7PyD4vlK5w_T-QY8Db2';
-const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let supabaseClient=null;
+try{
+ if(window.supabase&&typeof window.supabase.createClient==='function'){
+  supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+ }
+}catch(initError){console.error('Supabase init error:',initError);}
 
 async function loginMazaj(){
  const email=$('loginEmail').value.trim(),password=$('loginPassword').value,msgBox=$('loginMsg'),btn=$('loginButton');
  if(!email||!password){msgBox.textContent='أدخل البريد الإلكتروني وكلمة المرور.';return;}
+ if(!supabaseClient){msgBox.textContent='تعذر تحميل خدمة الدخول. تأكد من الإنترنت ثم حدّث الصفحة.';return;}
  btn.disabled=true;msgBox.textContent='جارٍ تسجيل الدخول...';
  try{
   const {error}=await supabaseClient.auth.signInWithPassword({email,password});
   if(error)throw error;
   msgBox.textContent='تم تسجيل الدخول بنجاح.';
- }catch(error){msgBox.textContent='تعذر الدخول. تحقق من البريد وكلمة المرور والإنترنت.';}
- finally{btn.disabled=false;}
+ }catch(error){
+  console.error('Mazaj login error:',error);
+  msgBox.textContent='فشل الدخول: '+(error&&error.message?error.message:'خطأ غير معروف')+' — جرّب تحديث الصفحة.';
+ }finally{btn.disabled=false;}
 }
 async function checkMazajSession(){
+ if(!supabaseClient){showApp(false);$('loginMsg').textContent='خدمة الدخول لم تُحمّل. افحص الإنترنت وحدّث الصفحة.';return;}
  try{const {data,error}=await supabaseClient.auth.getSession();if(error)throw error;showApp(!!data.session);}
- catch(error){showApp(false);$('loginMsg').textContent='تعذر الاتصال بخدمة تسجيل الدخول. تحقق من الإنترنت.';}
+ catch(error){console.error('Mazaj session error:',error);showApp(false);$('loginMsg').textContent='تعذر الاتصال: '+(error&&error.message?error.message:'تحقق من الإنترنت.');}
 }
 function showApp(isLoggedIn){
  $('loginPanel').style.display=isLoggedIn?'none':'block';
@@ -230,11 +239,13 @@ async function loadCloudData(){
   msg('itemsMsg','تعذر تحميل الأصناف من السحابة.');
  }finally{cloudLoadInProgress=false;}
 }
-supabaseClient.auth.onAuthStateChange((_event,session)=>{
- showApp(!!session);
- if(session)loadCloudData();
- else{cloudPeople=[];cloudItems=[];renderAll();}
-});
+if(supabaseClient){
+ supabaseClient.auth.onAuthStateChange((_event,session)=>{
+  showApp(!!session);
+  if(session)loadCloudData();
+  else{cloudPeople=[];cloudItems=[];renderAll();}
+ });
+}
 
 const keys=['sales','purchases','people','items','production','expenses','cash'];
 let db={};
