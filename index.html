@@ -32,6 +32,7 @@ th,td{padding:11px;border-bottom:1px solid var(--line);text-align:right;font-siz
 th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 .notice{background:#fff7e5;border:1px solid #f0dfb5;color:#755817;padding:12px;border-radius:10px;margin:12px 0}
 .success{background:var(--mint);color:#175e55;padding:10px;border-radius:9px;margin-top:10px}
+.purchase-stats .card strong{font-size:18px}.purchase-tools{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin:14px 0}.purchase-tools input,.purchase-tools select{min-width:0}@media(max-width:520px){.purchase-tools{grid-template-columns:1fr}}
 .topline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 @media(max-width:720px){#appLayout{grid-template-columns:1fr}nav{border-left:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(2,1fr)}main{padding:14px}header{padding:16px}}
 </style>
@@ -82,7 +83,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <button class="action" onclick="addSale()">حفظ فاتورة البيع</button><div id="sMsg"></div></div><div id="salesTable"></div></section>
 <section id="purchases" class="view"><h1>تسجيل فاتورة مشتريات</h1><div class="box"><div class="grid">
 <div><label>التاريخ</label><input id="pDate" type="date"></div><div><label>رقم الفاتورة</label><input id="pNo"></div>
-<div><label>المورد</label><input id="pPerson"></div><div><label>الصنف</label><input id="pItem" placeholder="اسم الصنف"></div>
+<div><label>المورد</label><input id="pPerson" list="purchaseSuppliers" placeholder="اختر أو اكتب اسم المورد"><datalist id="purchaseSuppliers"></datalist></div><div><label>الصنف</label><input id="pItem" list="purchaseProducts" placeholder="اختر أو اكتب اسم الصنف"><datalist id="purchaseProducts"></datalist></div>
 <div><label>الكمية</label><input id="pQty" type="number" min="0" step="0.001"></div>
 <div><label>الوحدة</label><select id="pUnit"><option>كغ</option><option>غرام</option><option>قطعة</option><option>كرتونة</option></select></div>
 <div><label>سعر الوحدة</label><input id="pPrice" type="number" min="0" step="0.01"></div>
@@ -90,7 +91,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>المدفوع</label><input id="pPaid" type="number" min="0" value="0"></div></div>
 <button class="light" type="button" onclick="addPurchaseDraftItem()">إضافة الصنف إلى الفاتورة</button>
 <div id="purchaseDraftItems"></div><div id="purchaseDraftTotal" class="notice">إجمالي الأصناف: 0</div>
-<button class="action" onclick="addPurchase()">حفظ فاتورة الشراء</button><div id="pMsg"></div></div><div id="purchasesTable"></div></section>
+<button class="action" onclick="addPurchase()">حفظ فاتورة الشراء</button><div id="pMsg"></div></div><div class="cards purchase-stats"><div class="card"><small>عدد فواتير الشراء</small><strong id="purchaseInvoiceCount">0</strong></div><div class="card"><small>إجمالي المشتريات — ليرة سورية</small><strong id="purchaseTotalSyp">0</strong></div><div class="card"><small>إجمالي المشتريات — دولار أمريكي</small><strong id="purchaseTotalUsd">0</strong></div></div><div class="purchase-tools"><input id="purchaseSearch" type="search" placeholder="بحث برقم الفاتورة أو المورد أو الصنف"><select id="purchaseCurrencyFilter"><option value="">كل العملات</option><option>ليرة سورية</option><option>دولار أمريكي</option></select></div><div id="purchasesTable"></div></section>
 <section id="payments" class="view"><h1>دفعات الزبائن والموردين</h1>
 <div class="box"><div class="grid">
 <div><label>نوع الدفعة</label><select id="payKind"><option value="customer">قبض من زبون</option><option value="supplier">دفع لمورد</option></select></div>
@@ -595,6 +596,25 @@ function renderBalances(){
  $('customerBalancesTable').innerHTML=renderBalanceRows(aggregate(cloudPeople.filter(x=>x.type==='زبون'),cloudSalesInvoices,cloudCustomerPayments,'customer_id'));
  $('supplierBalancesTable').innerHTML=renderBalanceRows(aggregate(cloudPeople.filter(x=>x.type==='مورد'),cloudPurchaseInvoices,cloudSupplierPayments,'supplier_id'));
 }
+function renderPurchasesTable(){
+ const local=db.purchases.map((r,index)=>({_localPurchase:true,_localPurchaseIndex:index,date:legacyPurchaseField(r,['date','invoice_date']),no:legacyPurchaseField(r,['no','invoice_no','number']),person:legacyPurchaseField(r,['person','supplier','supplierName','name']),items:legacyPurchaseField(r,['item','product','productName'],'—'),quantity:legacyPurchaseField(r,['qty','quantity','weight'],'—'),total:legacyPurchaseValue(r),currency:legacyPurchaseField(r,['currency'],'غير محددة')}));
+ const cloud=cloudPurchaseInvoices.map(invoice=>{
+  const rows=cloudPurchases.filter(x=>String(x.id)===String(invoice.id));
+  const supplier=cloudPeople.find(x=>x.type==='مورد'&&String(x.id)===String(invoice.supplier_id));
+  const detailed=rows.filter(x=>x.item&&x.item!=='—');
+  return {cloud:true,id:invoice.id,date:invoice.invoice_date,no:invoice.invoice_no||'',person:supplier?.name||'—',items:detailed.length?detailed.map(x=>x.item+' × '+x.qty).join('، '):'فاتورة قديمة بلا تفاصيل أصناف',quantity:detailed.length?detailed.reduce((sum,x)=>sum+(Number(x.qty)||0),0):'—',total:Number(invoice.total)||0,currency:invoice.currency||'غير محددة'};
+ });
+ const all=[...local,...cloud].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+ const sumFor=currency=>all.filter(x=>x.currency===currency).reduce((sum,x)=>sum+(Number(x.total)||0),0);
+ const fmt=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2});
+ $('purchaseInvoiceCount').textContent=all.length;
+ $('purchaseTotalSyp').textContent=fmt(sumFor('ليرة سورية'));
+ $('purchaseTotalUsd').textContent=fmt(sumFor('دولار أمريكي'));
+ const query=($('purchaseSearch')?.value||'').trim().toLocaleLowerCase('ar');
+ const currencyFilter=$('purchaseCurrencyFilter')?.value||'';
+ const shown=all.filter(x=>(!currencyFilter||x.currency===currencyFilter)&&(!query||[x.no,x.person,x.items].join(' ').toLocaleLowerCase('ar').includes(query)));
+ $('purchasesTable').innerHTML=!shown.length?'<p class="muted">لا توجد فواتير مطابقة للبحث.</p>':'<div class="tablewrap"><table><thead><tr>'+['التاريخ','رقم الفاتورة','المورد','الأصناف والكميات','إجمالي الفاتورة','العملة','إجراء'].map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+shown.map(r=>'<tr><td>'+esc(r.date||'')+'</td><td>'+esc(r.no||'—')+'</td><td>'+esc(r.person||'—')+'</td><td>'+esc(r.items||'—')+'</td><td>'+esc(fmt(r.total))+'</td><td>'+esc(r.currency||'')+'</td><td>'+(r.cloud?'<button class="light" onclick="editCloudPurchase(\''+r.id+'\')">تعديل</button> <button class="danger" onclick="deleteCloudPurchase(\''+r.id+'\')">حذف</button>':'<button class="light" onclick="editLocalPurchase('+r._localPurchaseIndex+')">تعديل</button> <button class="danger" onclick="deleteLocalPurchase('+r._localPurchaseIndex+')">حذف</button>')+'</td></tr>').join('')+'</tbody></table></div>';
+}
 function legacyPurchaseValue(r){
  const direct=[r.total,r.amount,r.grandTotal,r.invoiceTotal,r.totalAmount,r.total_price,r.subtotal].find(x=>x!==undefined&&x!==null&&x!=='');
  const n=direct===undefined?NaN:Number(direct);
@@ -649,10 +669,9 @@ function renderAll(){
  $('supplierPaymentsTable').innerHTML=renderPayments(cloudSupplierPayments,'supplier');
  renderPaymentAccounts();
   renderBalances();
- const localPurchaseRows=db.purchases.map((r,index)=>({...r,_localPurchaseIndex:index,_localPurchase:true,total:legacyPurchaseValue(r),date:legacyPurchaseField(r,['date','invoice_date']),no:legacyPurchaseField(r,['no','invoice_no','number']),person:legacyPurchaseField(r,['person','supplier','supplierName','name']),item:legacyPurchaseField(r,['item','product','productName']),qty:legacyPurchaseField(r,['qty','quantity','weight']),currency:legacyPurchaseField(r,['currency'])}));
- const allPurchaseRows=[...localPurchaseRows,...cloudPurchases];
- const purchaseDisplayRows=allPurchaseRows.slice().reverse(),shownPurchaseTotals=new Set();
- $('purchasesTable').innerHTML=!purchaseDisplayRows.length?'<p class="muted">لا توجد سجلات بعد.</p>':'<div class="tablewrap"><table><thead><tr>'+['التاريخ','الفاتورة','المورد','الصنف','الكمية','الإجمالي','العملة','إجراء'].map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+purchaseDisplayRows.map(r=>{const key=r.cloud&&r.id?String(r.id):null;const showTotal=!key||!shownPurchaseTotals.has(key);if(key)shownPurchaseTotals.add(key);return '<tr>'+['date','no','person','item','qty'].map(k=>'<td>'+esc(r[k]??'')+'</td>').join('')+'<td>'+esc(showTotal?r.total:'')+'</td><td>'+esc(r.currency??'')+'</td><td>'+(r.cloud&&r.id?'<button class="light" onclick="editCloudPurchase(\''+r.id+'\')">تعديل</button> <button class="danger" onclick="deleteCloudPurchase(\''+r.id+'\')">حذف</button>':r._localPurchase?'<button class="light" onclick="editLocalPurchase('+r._localPurchaseIndex+')">تعديل</button> <button class="danger" onclick="deleteLocalPurchase('+r._localPurchaseIndex+')">حذف</button>':'—')+'</td></tr>';}).join('')+'</tbody></table></div>';
+  renderPurchasesTable();
+  $('purchaseSuppliers').innerHTML=[...new Set(cloudPeople.filter(x=>x.type==='مورد').map(x=>x.name))].map(x=>'<option value="'+esc(x)+'">').join('');
+  $('purchaseProducts').innerHTML=[...new Set(cloudItems.map(x=>x.name))].map(x=>'<option value="'+esc(x)+'">').join('');
  $('peopleTable').innerHTML=table('people',[['name','الاسم'],['type','النوع'],['phone','الهاتف'],['notes','ملاحظات']],[
   ...db.people.map(x=>({...x,notes:x.note||x.notes||''})),...cloudPeople
  ]);
@@ -665,6 +684,7 @@ function renderAll(){
  const all=[...db.sales.map(x=>({d:x.date,t:'بيع: '+x.person+' — '+x.total+' '+x.currency})),...db.purchases.map(x=>({d:x.date,t:'شراء: '+x.person+' — '+x.total+' '+x.currency}))].slice(-6).reverse();
  $('recent').innerHTML=all.length?all.map(x=>'<div style="padding:8px;border-bottom:1px solid #eee">'+esc(x.d||'')+' — '+esc(x.t)+'</div>').join(''):'لا توجد حركات مسجلة بعد.';
 }
+$('purchaseSearch').addEventListener('input',renderPurchasesTable);$('purchaseCurrencyFilter').addEventListener('change',renderPurchasesTable);
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
