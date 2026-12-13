@@ -421,11 +421,26 @@ async function editCloudPurchase(id){
   }
   if(!planned.length){alert('لا يمكن ترك الفاتورة بلا أصناف. أبقِ صنفاً واحداً على الأقل.');return;}
  }else{
-  const totalText=prompt('هذه فاتورة قديمة بلا تفاصيل أصناف. أدخل إجمالي الفاتورة:',String(invoice.total||0));if(totalText===null)return;
-  const total=Number(totalText);if(!Number.isFinite(total)||total<0){alert('الإجمالي غير صحيح.');return;}
-  planned.push({legacyTotal:Number(total.toFixed(2))});
+  const addDetails=confirm('هذه الفاتورة لا تحتوي حالياً على تفاصيل أصناف. هل تريد إضافة أصناف وكميات وأسعار لها الآن؟');
+  if(addDetails){
+   do{
+    const productName=prompt('اسم الصنف (يجب أن يكون مسجلاً في قسم الأصناف):','');if(productName===null)return;
+    const product=cloudItems.find(x=>x.name===productName.trim());
+    if(!product){alert('الصنف غير موجود في قائمة الأصناف. أضفه أولاً من قسم الأصناف ثم أعد تعديل الفاتورة.');return;}
+    const quantityText=prompt('كمية '+productName+':','1');if(quantityText===null)return;
+    const quantity=Number(quantityText);if(!Number.isFinite(quantity)||quantity<=0){alert('الكمية يجب أن تكون أكبر من صفر.');return;}
+    const priceText=prompt('سعر الوحدة للصنف '+productName+':','0');if(priceText===null)return;
+    const unitPrice=Number(priceText);if(!Number.isFinite(unitPrice)||unitPrice<0){alert('سعر الوحدة غير صحيح.');return;}
+    planned.push({id:null,product_id:product.id,quantity,unit_price:unitPrice,total:Number((quantity*unitPrice).toFixed(2))});
+   }while(confirm('هل تريد إضافة صنف آخر إلى الفاتورة؟'));
+   if(!planned.length)return;
+  }else{
+   const totalText=prompt('أدخل إجمالي الفاتورة القديمة:',String(invoice.total||0));if(totalText===null)return;
+   const legacyTotal=Number(totalText);if(!Number.isFinite(legacyTotal)||legacyTotal<0){alert('الإجمالي غير صحيح.');return;}
+   planned.push({legacyTotal:Number(legacyTotal.toFixed(2))});
+  }
  }
- const total=existing.length?Number(planned.reduce((sum,x)=>sum+x.total,0).toFixed(2)):planned[0].legacyTotal;
+ const total=planned[0]?.legacyTotal!==undefined?planned[0].legacyTotal:Number(planned.reduce((sum,x)=>sum+x.total,0).toFixed(2));
  const updates={supplier_id:supplier.id,invoice_date:date,invoice_no:invoiceNo||null,currency,total};
  if(!confirm('تأكيد تعديل الفاتورة؟\\nعدد الأصناف: '+(existing.length?planned.length:'فاتورة قديمة بلا تفاصيل')+'\\nالإجمالي الجديد: '+total+'\\nلن يتم حذف أي دفعة مسجلة.'))return;
  try{
