@@ -40,7 +40,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <body>
 <header>
  <div><div class="brand">مزاج</div><div class="sub">نظام محاسبة المحمصة وإدارة المبيعات والمخزون</div></div>
- <div><span class="tag">الزبائن والأصناف: حفظ سحابي</span> <button class="light" id="logoutBtn" style="display:none" onclick="logoutMazaj()">تسجيل الخروج</button></div>
+ <div><span class="tag">المزامنة السحابية مفعّلة</span> <button class="light" id="logoutBtn" style="display:none" onclick="logoutMazaj()">تسجيل الخروج</button></div>
 </header>
 
 <div id="loginPanel">
@@ -60,7 +60,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 </nav>
 <main>
 <section id="home" class="view active">
- <div class="topline"><h1>لوحة التحكم</h1><span class="muted">ملخص السجلات المحفوظة على هذا الجهاز</span></div>
+ <div class="topline"><h1>لوحة التحكم</h1><span class="muted">ملخص السجلات المتاحة في النظام</span></div>
  <div class="cards">
  <div class="card"><small>فواتير المبيعات</small><strong id="salesCount">0</strong></div>
  <div class="card"><small>فواتير المشتريات</small><strong id="purchaseCount">0</strong></div>
@@ -68,7 +68,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
  <div class="card"><small>حركات الصندوق</small><strong id="cashCount">0</strong></div>
  </div>
  <div class="box"><h3>نظرة عامة</h3><div id="recent" class="muted">لا توجد حركات مسجلة بعد.</div></div>
- <div class="notice">مزامنة سحابية مفعّلة للزبائن والموردين والأصناف. المبيعات والمشتريات والمصروفات والصندوق والإنتاج ما زالت محلية مؤقتاً، وسنربطها تباعاً.</div>
+ <div class="notice">الزبائن والموردون والأصناف والمبيعات والمشتريات والدفعات محفوظة سحابياً. المصروفات والصندوق والإنتاج ما زالت محفوظة على هذا الجهاز فقط.</div>
 </section>
 <section id="sales" class="view"><h1>تسجيل فاتورة مبيعات</h1><div class="box"><div class="grid">
 <div><label>التاريخ</label><input id="sDate" type="date"></div><div><label>رقم الفاتورة</label><input id="sNo"></div>
@@ -661,7 +661,7 @@ function deleteLocalPurchase(index){
  db.purchases.splice(index,1);persist('purchases');msg('pMsg','تم حذف الفاتورة القديمة من هذا الجهاز فقط.');
 }
 function renderAll(){
- $('salesCount').textContent=cloudSales.length?new Set(cloudSales.map(x=>x.no+'|'+x.date+'|'+x.person+'|'+x.total)).size:db.sales.length;$('purchaseCount').textContent=cloudPurchaseInvoices.length||db.purchases.length;$('itemCount').textContent=db.items.length+cloudItems.length;$('cashCount').textContent=db.cash.length;
+ $('salesCount').textContent=cloudSales.length?new Set(cloudSales.map(x=>x.no+'|'+x.date+'|'+x.person+'|'+x.total)).size:db.sales.length;$('purchaseCount').textContent=cloudPurchaseInvoices.length+db.purchases.length;$('itemCount').textContent=db.items.length+cloudItems.length;$('cashCount').textContent=db.cash.length;
  const saleCols=[['date','التاريخ'],['no','الفاتورة'],['person','الزبون'],['item','الصنف'],['type','البيع'],['qty','الكمية'],['total','الإجمالي'],['currency','العملة'],['remaining','المتبقي']];
  const saleRows=[...db.sales,...cloudSales];
  $('salesTable').innerHTML=!saleRows.length?'<p class="muted">لا توجد سجلات بعد.</p>':'<div class="tablewrap"><table><thead><tr>'+saleCols.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>إجراء</th></tr></thead><tbody>'+saleRows.slice().reverse().map(r=>'<tr>'+saleCols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'<td>'+(r.cloud&&r.id?'<button class="action" onclick="editCloudSale(\''+r.id+'\')">تعديل</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
