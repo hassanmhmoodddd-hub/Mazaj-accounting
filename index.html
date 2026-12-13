@@ -82,12 +82,14 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <button class="action" onclick="addSale()">حفظ فاتورة البيع</button><div id="sMsg"></div></div><div id="salesTable"></div></section>
 <section id="purchases" class="view"><h1>تسجيل فاتورة مشتريات</h1><div class="box"><div class="grid">
 <div><label>التاريخ</label><input id="pDate" type="date"></div><div><label>رقم الفاتورة</label><input id="pNo"></div>
-<div><label>المورد</label><input id="pPerson"></div><div><label>الصنف</label><input id="pItem"></div>
+<div><label>المورد</label><input id="pPerson"></div><div><label>الصنف</label><input id="pItem" placeholder="اسم الصنف"></div>
 <div><label>الكمية</label><input id="pQty" type="number" min="0" step="0.001"></div>
 <div><label>الوحدة</label><select id="pUnit"><option>كغ</option><option>غرام</option><option>قطعة</option><option>كرتونة</option></select></div>
 <div><label>سعر الوحدة</label><input id="pPrice" type="number" min="0" step="0.01"></div>
 <div><label>العملة</label><select id="pCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div>
 <div><label>المدفوع</label><input id="pPaid" type="number" min="0" value="0"></div></div>
+<button class="light" type="button" onclick="addPurchaseDraftItem()">إضافة الصنف إلى الفاتورة</button>
+<div id="purchaseDraftItems"></div><div id="purchaseDraftTotal" class="notice">إجمالي الأصناف: 0</div>
 <button class="action" onclick="addPurchase()">حفظ فاتورة الشراء</button><div id="pMsg"></div></div><div id="purchasesTable"></div></section>
 <section id="payments" class="view"><h1>دفعات الزبائن والموردين</h1>
 <div class="box"><div class="grid">
@@ -419,20 +421,40 @@ async function deleteCloudPurchase(id){
  }
 }
 
+let purchaseDraftItems=[];
+function renderPurchaseDraftItems(){
+ const host=$('purchaseDraftItems');if(!host)return;
+ if(!purchaseDraftItems.length){host.innerHTML='<p class="muted">لم تضف أصنافاً بعد.</p>';$('purchaseDraftTotal').textContent='إجمالي الأصناف: 0';return;}
+ host.innerHTML='<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>إجراء</th></tr></thead><tbody>'+purchaseDraftItems.map((x,i)=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(x.unitPrice)+'</td><td>'+esc(x.total)+'</td><td><button class="danger" type="button" onclick="removePurchaseDraftItem('+i+')">حذف</button></td></tr>').join('')+'</tbody></table></div>';
+ const total=purchaseDraftItems.reduce((sum,x)=>sum+x.total,0);$('purchaseDraftTotal').textContent='إجمالي الأصناف: '+Number(total.toFixed(2))+' '+v('pCurrency');
+}
+function addPurchaseDraftItem(){
+ const name=v('pItem').trim(),quantity=num('pQty'),unitPrice=num('pPrice');
+ if(!name||quantity<=0||unitPrice<0){msg('pMsg','أدخل اسم الصنف وكمية صحيحة وسعر الوحدة.');return;}
+ const total=Number((quantity*unitPrice).toFixed(2));purchaseDraftItems.push({name,quantity,unitPrice,total});
+ $('pItem').value='';$('pQty').value='';$('pPrice').value='';renderPurchaseDraftItems();msg('pMsg','تمت إضافة الصنف إلى الفاتورة. يمكنك إضافة صنف آخر.');
+}
+function removePurchaseDraftItem(index){if(index<0||index>=purchaseDraftItems.length)return;purchaseDraftItems.splice(index,1);renderPurchaseDraftItems();}
 async function addPurchase(){
- const supplierName=v('pPerson').trim(),productName=v('pItem').trim(),q=num('pQty'),p=num('pPrice'),paid=num('pPaid'),total=Number((q*p).toFixed(2));
- if(!supplierName||!productName||q<=0||p<0||paid<0||paid>total){msg('pMsg','تحقق من المورد والصنف والكمية والسعر والمدفوع.');return;}
+ const supplierName=v('pPerson').trim(),paid=num('pPaid');
+ if(!purchaseDraftItems.length){msg('pMsg','أضف صنفاً واحداً على الأقل إلى الفاتورة.');return;}
+ const total=Number(purchaseDraftItems.reduce((sum,x)=>sum+x.total,0).toFixed(2));
+ if(!supplierName||paid<0||paid>total){msg('pMsg','تحقق من اسم المورد والمبلغ المدفوع؛ يجب ألا يتجاوز المدفوع إجمالي الفاتورة.');return;}
  if(!supabaseClient){msg('pMsg','اتصل بالنظام السحابي أولاً.');return;}
- let savedPurchaseId=null;msg('pMsg','جارٍ حفظ فاتورة الشراء في السحابة...');
+ let savedPurchaseId=null;msg('pMsg','جارٍ حفظ فاتورة الشراء وأصنافها في السحابة...');
  try{
   const {data:authData,error:authError}=await supabaseClient.auth.getUser();if(authError)throw authError;if(!authData?.user?.id)throw new Error('انتهت جلسة الدخول؛ سجّل الدخول من جديد.');
   const {data:suppliers,error:supplierError}=await supabaseClient.from('suppliers').select('id,name').eq('name',supplierName);if(supplierError)throw supplierError;if(!suppliers||suppliers.length!==1)throw new Error(suppliers&&suppliers.length?'يوجد أكثر من مورد بهذا الاسم؛ يرجى تمييز الاسم.':'المورد غير موجود في قائمة الموردين.');
-  const {data:products,error:productError}=await supabaseClient.from('products').select('id,name').eq('name',productName);if(productError)throw productError;if(!products||products.length!==1)throw new Error(products&&products.length?'يوجد أكثر من صنف بهذا الاسم؛ يرجى تمييز الاسم.':'الصنف غير موجود في قائمة الأصناف. أضفه أولاً من قسم الأصناف.');
+  const productNames=[...new Set(purchaseDraftItems.map(x=>x.name))];
+  const {data:products,error:productError}=await supabaseClient.from('products').select('id,name').in('name',productNames);if(productError)throw productError;
+  const productMap=new Map((products||[]).map(x=>[x.name,x.id]));
+  for(const item of purchaseDraftItems)if(!productMap.has(item.name))throw new Error('الصنف "'+item.name+'" غير موجود في قائمة الأصناف. أضفه أولاً من قسم الأصناف.');
   const invoiceDate=v('pDate')||new Date().toISOString().slice(0,10),currency=v('pCurrency');
   const {data:purchaseData,error:purchaseError}=await supabaseClient.from('purchases').insert({supplier_id:suppliers[0].id,invoice_date:invoiceDate,invoice_no:v('pNo')||null,total,currency,notes:null,user_id:authData.user.id}).select('id').single();if(purchaseError)throw purchaseError;savedPurchaseId=purchaseData.id;
-  const {error:itemError}=await supabaseClient.from('purchase_items').insert({purchase_id:savedPurchaseId,product_id:products[0].id,quantity:q,unit_price:p,total,user_id:authData.user.id});if(itemError){msg('pMsg','تم إنشاء الفاتورة في السحابة، لكن لم تُحفظ تفاصيل الصنف: '+itemError.message+' — لا تعِد حفظ الفاتورة. أخبرني بالخطأ.');return;}
-  if(paid>0){const {error:paymentError}=await supabaseClient.from('supplier_payments').insert({supplier_id:suppliers[0].id,user_id:authData.user.id,amount:paid,payment_date:invoiceDate,notes:'دفعة على فاتورة '+(v('pNo')||''),currency});if(paymentError){msg('pMsg','تم حفظ الفاتورة وتفاصيلها، لكن لم تُسجّل الدفعة: '+paymentError.message+' — لا تعِد حفظ الفاتورة.');return;}}
-  $('pPerson').value='';$('pItem').value='';$('pQty').value='';$('pPrice').value='';$('pPaid').value='0';await loadCloudData();msg('pMsg','تم حفظ فاتورة الشراء وتفاصيلها ودفعتها في السحابة بنجاح.');
+  const itemRows=purchaseDraftItems.map(item=>({purchase_id:savedPurchaseId,product_id:productMap.get(item.name),quantity:item.quantity,unit_price:item.unitPrice,total:item.total,user_id:authData.user.id}));
+  const {error:itemError}=await supabaseClient.from('purchase_items').insert(itemRows);if(itemError){msg('pMsg','تم إنشاء الفاتورة في السحابة، لكن لم تُحفظ تفاصيل الأصناف: '+itemError.message+' — لا تعِد حفظ الفاتورة. أخبرني بالخطأ.');return;}
+  if(paid>0){const {error:paymentError}=await supabaseClient.from('supplier_payments').insert({supplier_id:suppliers[0].id,user_id:authData.user.id,amount:paid,payment_date:invoiceDate,notes:'دفعة على فاتورة '+(v('pNo')||''),currency});if(paymentError){msg('pMsg','تم حفظ الفاتورة وأصنافها، لكن لم تُسجّل الدفعة: '+paymentError.message+' — لا تعِد حفظ الفاتورة.');return;}}
+  $('pPerson').value='';$('pNo').value='';$('pPaid').value='0';purchaseDraftItems=[];renderPurchaseDraftItems();await loadCloudData();msg('pMsg','تم حفظ فاتورة الشراء وجميع أصنافها وإجماليها ودفعتها في السحابة بنجاح.');
  }catch(error){console.error('Mazaj save purchase error:',error);msg('pMsg',(savedPurchaseId?'تم إنشاء الفاتورة لكن تعذر إكمال الحفظ: ':'لم يتم حفظ الفاتورة: ')+(error.message||'تحقق من الاتصال والصلاحيات.')+(savedPurchaseId?' — لا تعِد حفظها.':''));}
 }
 async function addPerson(){
