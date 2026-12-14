@@ -116,7 +116,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>التصنيف</label><select id="itemCat"><option>مكسرات</option><option>بزر وتسالي</option><option>قهوة</option><option>بهارات</option><option>مواد تعبئة</option><option>أخرى</option></select></div>
 <div><label>وحدة القياس</label><select id="itemUnit"><option>كغ</option><option>غرام</option><option>قطعة</option><option>كرتونة</option></select></div>
 <div><label>حد التنبيه</label><input id="itemMin" type="number" min="0" value="5"></div></div>
-<button class="action" onclick="addItem()">إضافة صنف</button><div id="itemsMsg" class="muted"></div></div><div id="itemsTable"></div></section>
+<button class="action" onclick="addItem()">إضافة صنف</button><div id="itemsMsg" class="muted"></div></div><div id="itemsTable"></div><div id="itemMovementPanel" class="box" style="display:none;margin-top:16px"></div></section>
 <section id="inventory" class="view"><h1>جرد المخزون الافتتاحي</h1>
 <div class="notice">سجّل الكميات الموجودة فعلياً بالمحمصة عند بدء استخدام المخزون. هذا الجرد لا ينشئ فاتورة شراء ولا يؤثر على أرصدة الموردين.</div>
 <div class="box"><div class="grid">
@@ -693,8 +693,23 @@ function renderCloudItems(){
  if(!cloudItems.length){host.innerHTML='<p class="muted">لا توجد أصناف مسجلة.</p>';return;}
  const alerts=[];
  host.innerHTML='<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>التصنيف</th><th>الوحدة</th><th>الكمية الافتتاحية</th><th>تاريخ الجرد</th><th>المخزون الحالي</th><th>حد التنبيه</th><th>إجراء</th></tr></thead><tbody>'+
- cloudItems.map(p=>{const inv=openingInventory.filter(x=>String(x.product_id)===String(p.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0];const current=getCurrentItemStock(p,inv||null);const min=Number(p.min_stock||0);const low=min>0&&current<=min;if(low)alerts.push(p.name+' ('+current+' '+(p.unit||'')+')');return '<tr><td>'+esc(p.name)+'</td><td>'+esc(p.category||'')+'</td><td>'+esc(p.unit||'')+'</td><td>'+(inv?esc(inv.quantity):'—')+'</td><td>'+(inv?esc(inv.count_date||''):'—')+'</td><td>'+ esc(current) +(low?' <strong style="color:#b45309">منخفض</strong>':'')+'</td><td>'+esc(min)+'</td><td><button class="light" onclick="editCloudItem(\''+p.id+'\')">تعديل</button> <button class="light" onclick="deleteCloudItem(\''+p.id+'\')">حذف</button></td></tr>';}).join('')+
+ cloudItems.map(p=>{const inv=openingInventory.filter(x=>String(x.product_id)===String(p.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0];const current=getCurrentItemStock(p,inv||null);const min=Number(p.min_stock||0);const low=min>0&&current<=min;if(low)alerts.push(p.name+' ('+current+' '+(p.unit||'')+')');return '<tr><td>'+esc(p.name)+'</td><td>'+esc(p.category||'')+'</td><td>'+esc(p.unit||'')+'</td><td>'+(inv?esc(inv.quantity):'—')+'</td><td>'+(inv?esc(inv.count_date||''):'—')+'</td><td>'+ esc(current) +(low?' <strong style="color:#b45309">منخفض</strong>':'')+'</td><td>'+esc(min)+'</td><td><button class="light" onclick="showItemMovements(\''+p.id+'\')">حركة</button> <button class="light" onclick="editCloudItem(\''+p.id+'\')">تعديل</button> <button class="light" onclick="deleteCloudItem(\''+p.id+'\')">حذف</button></td></tr>';}).join('')+
  '</tbody></table></div>'+(alerts.length?'<p class="muted" style="color:#b45309">تنبيه مخزون: '+alerts.map(esc).join('، ')+'</p>':'');
+}
+function showItemMovements(productId){
+ const p=cloudItems.find(x=>String(x.id)===String(productId)),panel=$('itemMovementPanel');
+ if(!p||!panel)return;
+ const inv=openingInventory.filter(x=>String(x.product_id)===String(p.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;
+ const startDate=inv?.count_date||'',events=[];
+ if(inv)events.push({date:startDate,type:'جرد افتتاحي',qty:Number(inv.quantity||0),note:inv.notes||''});
+ cloudPurchases.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&(!startDate||String(x.date||'')>startDate)).forEach(x=>events.push({date:x.date||'',type:'شراء',qty:Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||'')}));
+ cloudSales.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&(!startDate||String(x.date||'')>startDate)).forEach(x=>events.push({date:x.date||'',type:'بيع',qty:-Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||'')}));
+ events.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+ let balance=0;panel.style.display='block';
+ panel.innerHTML='<h3 style="margin-top:0">سجل حركة: '+esc(p.name)+'</h3><p class="muted">الوحدة: '+esc(p.unit||'')+' — الحركات بعد آخر جرد افتتاحي، أو جميع الحركات إذا لم يوجد جرد.</p>'+
+ (events.length?'<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>نوع الحركة</th><th>الداخل</th><th>الخارج</th><th>الرصيد بعد الحركة</th><th>التفاصيل</th></tr></thead><tbody>'+events.map(e=>{balance+=e.qty;return '<tr><td>'+esc(e.date)+'</td><td>'+esc(e.type)+'</td><td>'+esc(e.qty>0?e.qty:0)+'</td><td>'+esc(e.qty<0?Math.abs(e.qty):0)+'</td><td><strong>'+esc(balance)+'</strong></td><td>'+esc(e.note)+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="muted">لا توجد حركات مسجلة لهذا الصنف ضمن الفترة المعروضة.</p>')+
+ '<p><strong>الرصيد الحالي حسب السجل: '+esc(balance)+' '+esc(p.unit||'')+'</strong></p><button class="light" onclick="$(\'itemMovementPanel\').style.display=\'none\'">إغلاق السجل</button>';
+ panel.scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function addItem(){
  const name=v('itemName');
