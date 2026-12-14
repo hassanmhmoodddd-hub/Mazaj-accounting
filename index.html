@@ -433,10 +433,10 @@ async function editCloudSale(id){
  }
 }
 function purchaseEditRowHtml(r){
- const opts='<option value="">اختر الصنف</option>'+cloudItems.map(p=>'<option value="'+esc(p.id)+'" '+(r&&String(r.productId)===String(p.id)?'selected':'')+'>'+esc(p.name)+' ('+esc(p.unit||'')+')</option>').join('');
- return '<div class="pe-row" style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:end;border:1px solid var(--line);padding:9px;border-radius:10px;margin:8px 0"><div><label>الصنف</label><select class="pe-product">'+opts+'</select></div><div><label>الكمية</label><input class="pe-qty" type="number" min="0.001" step="any" value="'+(r?esc(r.qty):'1')+'"></div><div><label>سعر الوحدة</label><input class="pe-price" type="number" min="0" step="any" value="'+(r?esc(r.unitPrice):'0')+'"></div><button type="button" class="light" onclick="this.closest(\'.pe-row\').remove();calcPurchaseEdit()">حذف</button></div>';
-}
-function calcPurchaseEdit(){let n=0;document.querySelectorAll('#pe-rows .pe-row').forEach(r=>n+=Number(r.querySelector('.pe-qty').value||0)*Number(r.querySelector('.pe-price').value||0));const e=document.getElementById('pe-total');if(e)e.textContent='الإجمالي المحسوب: '+formatMoney(n);}
+  const opts='<option value="">اختر الصنف</option>'+cloudItems.map(p=>'<option value="'+esc(p.id)+'" '+(r&&String(r.productId)===String(p.id)?'selected':'')+'>'+esc(p.name)+' ('+esc(p.unit||'')+')</option>').join('');
+  return '<div class="pe-row" data-item-id="'+(r&&r.itemId?esc(r.itemId):'')+'" style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:end;border:1px solid var(--line);padding:9px;border-radius:10px;margin:8px 0"><div><label>الصنف</label><select class="pe-product">'+opts+'</select></div><div><label>الكمية</label><input class="pe-qty" type="number" min="0.001" step="any" value="'+(r?esc(r.qty):'1')+'"></div><div><label>سعر الوحدة</label><input class="pe-price" type="number" min="0" step="any" value="'+(r?esc(r.unitPrice):'0')+'"></div><button type="button" class="light" onclick="this.closest(\'.pe-row\').remove();calcPurchaseEdit()">حذف</button></div>';
+ }
+ function calcPurchaseEdit(){let n=0;document.querySelectorAll('#pe-rows .pe-row').forEach(r=>n+=Number(r.querySelector('.pe-qty').value||0)*Number(r.querySelector('.pe-price').value||0));const e=document.getElementById('pe-total');if(e)e.textContent='الإجمالي المحسوب: '+formatMoney(n);}
 function addPurchaseEditRow(){const h=document.getElementById('pe-rows');if(h){h.insertAdjacentHTML('beforeend',purchaseEditRowHtml(null));h.querySelectorAll('input,select').forEach(x=>x.addEventListener('input',calcPurchaseEdit));calcPurchaseEdit();}}
 function closePurchaseEditor(){document.getElementById('pe-overlay')?.remove();}
 function editCloudPurchase(id){
@@ -450,23 +450,33 @@ function editCloudPurchase(id){
  document.body.appendChild(el);el.querySelectorAll('input,select').forEach(x=>x.addEventListener('input',calcPurchaseEdit));calcPurchaseEdit();
 }
 async function saveCloudPurchaseEdit(id){
- const date=document.getElementById('pe-date').value,supplier_id=document.getElementById('pe-supplier').value,currency=document.getElementById('pe-currency').value,invoice_no=document.getElementById('pe-no').value.trim();
- if(!date||!supplier_id||!['ليرة سورية','دولار أمريكي'].includes(currency)){alert('تأكد من التاريخ والمورد والعملة.');return;}
- const lines=[...document.querySelectorAll('#pe-rows .pe-row')],items=[];
- if(!lines.length){alert('أضف صنفاً واحداً على الأقل.');return;}
- for(const r of lines){const product_id=r.querySelector('.pe-product').value,quantity=Number(r.querySelector('.pe-qty').value),unit_price=Number(r.querySelector('.pe-price').value);if(!product_id||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unit_price)||unit_price<0){alert('راجع الصنف والكمية والسعر في كل سطر.');return;}items.push({product_id,quantity,unit_price,total:Number((quantity*unit_price).toFixed(2))});}
- const total=Number(items.reduce((n,x)=>n+x.total,0).toFixed(2));
- if(!confirm('حفظ الفاتورة بإجمالي '+formatMoney(total)+' '+currency+'؟ لن نحذف أي دفعة.'))return;
- try{
-  const {data:old,error:re}=await supabaseClient.from('purchase_items').select('id').eq('purchase_id',id);if(re)throw re;
-  const ids=(old||[]).map(x=>x.id);
-  for(let i=0;i<Math.min(ids.length,items.length);i++){const {error}=await supabaseClient.from('purchase_items').update(items[i]).eq('id',ids[i]);if(error)throw error;}
-  if(items.length>ids.length){const {data:u,error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!u?.user?.id)throw new Error('انتهت جلسة الدخول.');const add=items.slice(ids.length).map(x=>({...x,purchase_id:id,user_id:u.user.id}));const {error}=await supabaseClient.from('purchase_items').insert(add);if(error)throw error;}
-  if(ids.length>items.length){const {error}=await supabaseClient.from('purchase_items').delete().in('id',ids.slice(items.length));if(error)throw error;}
-  const {error}=await supabaseClient.from('purchases').update({supplier_id,invoice_date:date,invoice_no:invoice_no||null,currency,total}).eq('id',id);if(error)throw error;
-  closePurchaseEditor();await loadCloudData();msg('pMsg','تم تعديل الفاتورة وأصنافها وحفظها في السحابة.');
- }catch(e){console.error(e);alert('تعذر الحفظ: '+(e.message||'تحقق من الاتصال والصلاحيات.'));}
-}
+  const date=document.getElementById('pe-date').value,supplier_id=document.getElementById('pe-supplier').value,currency=document.getElementById('pe-currency').value,invoice_no=document.getElementById('pe-no').value.trim();
+  if(!date||!supplier_id||!['ليرة سورية','دولار أمريكي'].includes(currency)){alert('تأكد من التاريخ والمورد والعملة.');return;}
+  const lines=[...document.querySelectorAll('#pe-rows .pe-row')],items=[];
+  if(!lines.length){alert('أضف صنفاً واحداً على الأقل.');return;}
+  for(const r of lines){const product_id=r.querySelector('.pe-product').value,quantity=Number(r.querySelector('.pe-qty').value),unit_price=Number(r.querySelector('.pe-price').value);if(!product_id||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unit_price)||unit_price<0){alert('راجع الصنف والكمية والسعر في كل سطر.');return;}items.push({item_id:r.dataset.itemId||null,product_id,quantity,unit_price,total:Number((quantity*unit_price).toFixed(2))});}
+  const total=Number(items.reduce((n,x)=>n+x.total,0).toFixed(2));
+  if(!confirm('حفظ الفاتورة بإجمالي '+formatMoney(total)+' '+currency+'؟ لن نحذف أي دفعة.'))return;
+  try{
+   const {data:u,error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!u?.user?.id)throw new Error('انتهت جلسة الدخول.');
+   const keptIds=[];
+   for(const item of items){
+    const payload={product_id:item.product_id,quantity:item.quantity,unit_price:item.unit_price,total:item.total};
+    if(item.item_id){
+     const {error}=await supabaseClient.from('purchase_items').update(payload).eq('id',item.item_id).eq('purchase_id',id);if(error)throw error;
+     keptIds.push(item.item_id);
+    }else{
+     const {data:created,error}=await supabaseClient.from('purchase_items').insert({...payload,purchase_id:id,user_id:u.user.id}).select('id').single();if(error)throw error;
+     keptIds.push(created.id);
+    }
+   }
+   const {data:existing,error:existingError}=await supabaseClient.from('purchase_items').select('id').eq('purchase_id',id);if(existingError)throw existingError;
+   const removeIds=(existing||[]).map(x=>x.id).filter(itemId=>!keptIds.includes(itemId));
+   if(removeIds.length){const {error}=await supabaseClient.from('purchase_items').delete().in('id',removeIds);if(error)throw error;}
+   const {error}=await supabaseClient.from('purchases').update({supplier_id,invoice_date:date,invoice_no:invoice_no||null,currency,total}).eq('id',id);if(error)throw error;
+   closePurchaseEditor();await loadCloudData();msg('pMsg','تم تعديل الفاتورة وأصنافها وحفظها في السحابة.');
+  }catch(e){console.error(e);alert('تعذر إكمال التعديل: '+(e.message||'تحقق من الاتصال والصلاحيات. إذا ظهرت رسالة خطأ، لا تكرر الحفظ قبل فحص الفاتورة.'));}
+ }
 
 async function deleteCloudPurchase(id){
  const invoice=cloudPurchaseInvoices.find(x=>String(x.id)===String(id));
