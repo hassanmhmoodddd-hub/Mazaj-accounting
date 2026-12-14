@@ -265,6 +265,8 @@ if(supabaseClient){
 const keys=['sales','purchases','people','items','production','expenses','cash'];
 let db={};
 keys.forEach(k=>{try{const saved=JSON.parse(localStorage.getItem('mazaj_'+k)||'[]');db[k]=Array.isArray(saved)?saved:[];}catch(error){db[k]=[];}});
+// تنظيف أسماء الزبائن والموردين القديمة المحفوظة محلياً بعد تصفير السحابة.
+db.people=[];try{localStorage.removeItem('mazaj_people');}catch(error){}
 const $=id=>document.getElementById(id);
 const v=id=>$(id).value.trim();
 const num=id=>Number($(id).value||0);
