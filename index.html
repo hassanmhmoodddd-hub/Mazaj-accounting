@@ -209,7 +209,7 @@ async function loadCloudData(){
   if(customerError)throw customerError;
   const {data:suppliers,error:supplierError}=await supabaseClient.from('suppliers').select('id,name,phone,address,notes,created_at').order('created_at',{ascending:false});
   if(supplierError)throw supplierError;
-  const {data:products,error:productError}=await supabaseClient.from('products').select('id,name,category,unit,purchase_price,sale_price,created_at').order('created_at',{ascending:false});
+  const {data:products,error:productError}=await supabaseClient.from('products').select('id,name,category,unit,purchase_price,sale_price,min_stock,created_at').order('created_at',{ascending:false});
   if(productError)throw productError;
   cloudPeople=[
    ...(customers||[]).map(x=>({...x,type:'زبون',cloud:true})),
@@ -245,7 +245,7 @@ async function loadCloudData(){
    if(!items.length)return [{id:sale.id,date:sale.invoice_date,no:sale.invoice_no||'',person:customer?.name||'—',item:'—',type:sale.sale_type||'',qty:'—',unitPrice:0,total:sale.total,currency:sale.currency,remaining:'—',cloud:true}];
    return items.map(item=>{
     const product=(products||[]).find(x=>x.id===item.product_id);
-    return {id:sale.id,date:sale.invoice_date,no:sale.invoice_no||'',person:customer?.name||'—',item:product?.name||'—',type:sale.sale_type||'',qty:item.quantity,unitPrice:item.unit_price,total:sale.total,currency:sale.currency,remaining:'—',cloud:true};
+    return {id:sale.id,date:sale.invoice_date,no:sale.invoice_no||'',person:customer?.name||'—',productId:item.product_id,item:product?.name||'—',type:sale.sale_type||'',qty:item.quantity,unitPrice:item.unit_price,total:sale.total,currency:sale.currency,remaining:'—',cloud:true};
    });
   });
   renderAll();
@@ -653,9 +653,11 @@ async function editCloudItem(id){
  const category=prompt('التصنيف:',p.category||'أخرى');if(category===null)return;
  const unit=prompt('وحدة القياس (كغ، غرام، قطعة، كرتونة):',p.unit||'كغ');if(unit===null)return;
  if(!['كغ','غرام','قطعة','كرتونة'].includes(unit.trim())){alert('وحدة القياس غير معتمدة.');return;}
- if(!confirm('تأكيد تعديل بيانات الصنف؟ لن تتغير كميات الجرد أو الفواتير المرتبطة به.'))return;
+ const minStockText=prompt('حد تنبيه المخزون ('+(p.unit||'وحدة')+'):',String(p.min_stock??0));if(minStockText===null)return;
+ const minStock=Number(minStockText);if(!Number.isFinite(minStock)||minStock<0){alert('أدخل حد تنبيه صحيحاً (صفر أو أكثر).');return;}
+ if(!confirm('تأكيد تعديل بيانات الصنف وحد التنبيه؟ لن تتغير كميات الجرد أو الفواتير المرتبطة به.'))return;
  try{
-  const {error}=await supabaseClient.from('products').update({name:name.trim(),category:category.trim()||'أخرى',unit:unit.trim()}).eq('id',id);
+  const {error}=await supabaseClient.from('products').update({name:name.trim(),category:category.trim()||'أخرى',unit:unit.trim(),min_stock:minStock}).eq('id',id);
   if(error)throw error;
   await loadCloudData();msg('itemsMsg','تم تعديل بيانات الصنف بنجاح.');
  }catch(error){msg('itemsMsg','تعذر تعديل الصنف: '+(error.message||'تحقق من الصلاحيات.'));}
@@ -680,12 +682,19 @@ async function deleteCloudItem(id){
   await loadCloudData();msg('itemsMsg','تم حذف الصنف.');
  }catch(error){msg('itemsMsg','تعذر حذف الصنف: '+(error.message||'تحقق من الصلاحيات.'));}
 }
+function getCurrentItemStock(product,opening){
+ const base=Number(opening?.quantity||0),date=opening?.count_date||'';
+ const bought=cloudPurchases.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&(!date||String(x.date||'')>date)).reduce((sum,x)=>sum+Number(x.qty||0),0);
+ const sold=cloudSales.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&(!date||String(x.date||'')>date)).reduce((sum,x)=>sum+Number(x.qty||0),0);
+ return base+bought-sold;
+}
 function renderCloudItems(){
  const host=$('itemsTable');
  if(!cloudItems.length){host.innerHTML='<p class="muted">لا توجد أصناف مسجلة.</p>';return;}
- host.innerHTML='<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>التصنيف</th><th>الوحدة</th><th>الكمية الافتتاحية</th><th>تاريخ الجرد</th><th>حد التنبيه</th><th>إجراء</th></tr></thead><tbody>'+
- cloudItems.map(p=>{const inv=openingInventory.filter(x=>String(x.product_id)===String(p.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0];return '<tr><td>'+esc(p.name)+'</td><td>'+esc(p.category||'')+'</td><td>'+esc(p.unit||'')+'</td><td>'+ (inv?esc(inv.quantity):'—')+'</td><td>'+ (inv?esc(inv.count_date||''):'—')+'</td><td>—</td><td><button class="light" onclick="editCloudItem(\''+p.id+'\')">تعديل</button> <button class="light" onclick="deleteCloudItem(\''+p.id+'\')">حذف</button></td></tr>';}).join('')+
- '</tbody></table></div>';
+ const alerts=[];
+ host.innerHTML='<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>التصنيف</th><th>الوحدة</th><th>الكمية الافتتاحية</th><th>تاريخ الجرد</th><th>المخزون الحالي</th><th>حد التنبيه</th><th>إجراء</th></tr></thead><tbody>'+
+ cloudItems.map(p=>{const inv=openingInventory.filter(x=>String(x.product_id)===String(p.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0];const current=inv?getCurrentItemStock(p,inv):0;const min=Number(p.min_stock||0);const low=min>0&&current<=min;if(low)alerts.push(p.name+' ('+current+' '+(p.unit||'')+')');return '<tr><td>'+esc(p.name)+'</td><td>'+esc(p.category||'')+'</td><td>'+esc(p.unit||'')+'</td><td>'+(inv?esc(inv.quantity):'—')+'</td><td>'+(inv?esc(inv.count_date||''):'—')+'</td><td>'+ (inv?esc(current):'—') +(low?' <strong style="color:#b45309">منخفض</strong>':'')+'</td><td>'+esc(min)+'</td><td><button class="light" onclick="editCloudItem(\''+p.id+'\')">تعديل</button> <button class="light" onclick="deleteCloudItem(\''+p.id+'\')">حذف</button></td></tr>';}).join('')+
+ '</tbody></table></div>'+(alerts.length?'<p class="muted" style="color:#b45309">تنبيه مخزون: '+alerts.map(esc).join('، ')+'</p>':'');
 }
 async function addItem(){
  const name=v('itemName');
@@ -693,7 +702,7 @@ async function addItem(){
  msg('itemsMsg','جارٍ حفظ الصنف في السحابة...');
  try{
   const {error}=await supabaseClient.from('products').insert({
-   name,category:v('itemCat'),unit:v('itemUnit'),purchase_price:0,sale_price:0
+   name,category:v('itemCat'),unit:v('itemUnit'),purchase_price:0,sale_price:0,min_stock:0
   });
   if(error)throw error;
   $('itemName').value='';
