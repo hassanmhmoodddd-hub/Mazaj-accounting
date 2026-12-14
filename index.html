@@ -105,7 +105,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <h3>حسابات الزبائن والموردين</h3><div id="paymentAccountsTable"></div>
 <details class="box"><summary>سجل الدفعات التفصيلي (للتعديل والحذف)</summary><h3>دفعات الزبائن</h3><div id="customerPaymentsTable"></div><h3>دفعات الموردين</h3><div id="supplierPaymentsTable"></div></details>
 </section>
-<section id="balances" class="view"><h1>أرصدة الزبائن والموردين</h1><div class="notice">الرصيد الموجب عند الزبون يعني مبلغاً مستحقاً لمحمصة مزاج، والرصيد الموجب عند المورد يعني مبلغاً مستحقاً لموردك. كل عملة محسوبة بشكل مستقل.</div><h3>أرصدة الزبائن</h3><div id="customerBalancesTable"></div><h3>أرصدة الموردين</h3><div id="supplierBalancesTable"></div></section>
+<section id="balances" class="view"><h1>أرصدة الزبائن والموردين</h1><div class="notice">الرصيد الموجب عند الزبون يعني مبلغاً مستحقاً لمحمصة مزاج، والرصيد الموجب عند المورد يعني مبلغاً مستحقاً لموردك. كل عملة محسوبة بشكل مستقل.</div><h3>أرصدة الزبائن</h3><div id="customerBalancesTable"></div><h3>أرصدة الموردين</h3><div id="supplierBalancesTable"></div><div class="box" style="margin-top:18px"><h3>كشف حساب تفصيلي</h3><div class="grid"><div><label for="statementKind">نوع الحساب</label><select id="statementKind"><option value="customer">زبون</option><option value="supplier">مورد</option></select></div><div><label for="statementPerson">الاسم</label><select id="statementPerson"><option value="">اختر الاسم</option></select></div><div><label for="statementCurrency">العملة</label><select id="statementCurrency"><option value="">كل العملات</option><option>ليرة سورية</option><option>دولار أمريكي</option></select></div></div><div id="statementMsg" class="muted" style="margin-top:10px">اختر نوع الحساب والاسم لعرض الحركات.</div><div id="statementTable"></div></div></section>
 <section id="people" class="view"><h1>الزبائن والموردون</h1><div class="box"><div class="grid">
 <div><label>الاسم</label><input id="personName"></div>
 <div><label>النوع</label><select id="personType"><option>زبون</option><option>مورد</option><option>زبون ومورد</option></select></div>
@@ -700,6 +700,48 @@ function renderPaymentAccounts(){
  const status=(kind,n)=>kind==='زبون'?(n>0?'باقي إلك':n<0?'إلك عنده زيادة':'مسدد'):(n>0?'باقي للمورد':n<0?'دافع زيادة':'مسدد');
  $('paymentAccountsTable').innerHTML='<div class="tablewrap"><table><thead><tr><th rowspan="2">النوع</th><th rowspan="2">الاسم</th><th colspan="3">الليرة السورية</th><th colspan="3">الدولار الأمريكي</th></tr><tr><th>الفواتير</th><th>الدفعات</th><th>الباقي</th><th>الفواتير</th><th>الدفعات</th><th>الباقي</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+x.kind+'</td><td>'+esc(x.name)+'</td><td>'+cell(x.sypInvoices)+'</td><td>'+cell(x.sypPaid)+'</td><td><strong>'+cell(x.sypInvoices-x.sypPaid)+'</strong><br><small>'+status(x.kind,x.sypInvoices-x.sypPaid)+'</small></td><td>'+cell(x.usdInvoices)+'</td><td>'+cell(x.usdPaid)+'</td><td><strong>'+cell(x.usdInvoices-x.usdPaid)+'</strong><br><small>'+status(x.kind,x.usdInvoices-x.usdPaid)+'</small></td></tr>').join('')+'</tbody></table></div>';
 }
+function refreshStatementPeople(){
+ const kind=$('statementKind')?.value||'customer',select=$('statementPerson');
+ if(!select)return;
+ const previous=select.value;
+ const people=cloudPeople.filter(x=>x.type===(kind==='customer'?'زبون':'مورد')).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+ select.innerHTML='<option value="">اختر الاسم</option>'+people.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('');
+ if(people.some(p=>String(p.id)===String(previous)))select.value=previous;
+}
+function renderStatement(){
+ const kind=$('statementKind')?.value||'customer',personId=$('statementPerson')?.value||'',currencyFilter=$('statementCurrency')?.value||'';
+ const host=$('statementTable'),message=$('statementMsg');
+ if(!host||!message)return;
+ host.innerHTML='';
+ if(!personId){message.textContent='اختر الاسم لعرض كشف الحساب.';return;}
+ const isCustomer=kind==='customer',person=cloudPeople.find(x=>String(x.id)===String(personId)&&x.type===(isCustomer?'زبون':'مورد'));
+ if(!person){message.textContent='لم يتم العثور على الحساب. حدّث الصفحة وحاول مجدداً.';return;}
+ const movements=[];
+ if(isCustomer){
+  cloudSalesInvoices.filter(x=>String(x.customer_id)===String(personId)).forEach(invoice=>{
+   const lines=cloudSales.filter(x=>String(x.id)===String(invoice.id));
+   const description=lines.length&&lines[0].qty!=='—'?lines.map(x=>x.item+' ('+x.qty+' × '+formatMoney(x.unitPrice)+')').join('، '):'فاتورة مبيعات';
+   movements.push({date:invoice.invoice_date,type:'فاتورة مبيعات',number:invoice.invoice_no||'—',description,currency:invoice.currency||'غير محددة',change:Number(invoice.total)||0});
+  });
+  cloudCustomerPayments.filter(x=>String(x.customer_id)===String(personId)).forEach(p=>movements.push({date:p.payment_date,type:'قبض من الزبون',number:'—',description:p.notes||'دفعة',currency:p.currency||'غير محددة',change:-Number(p.amount||0)}));
+ }else{
+  cloudPurchaseInvoices.filter(x=>String(x.supplier_id)===String(personId)).forEach(invoice=>{
+   const lines=cloudPurchases.filter(x=>String(x.id)===String(invoice.id));
+   const description=lines.length&&lines[0].qty!=='—'?lines.map(x=>x.item+' ('+x.qty+' × '+formatMoney(x.unitPrice)+')').join('، '):'فاتورة مشتريات';
+   movements.push({date:invoice.invoice_date,type:'فاتورة مشتريات',number:invoice.invoice_no||'—',description,currency:invoice.currency||'غير محددة',change:Number(invoice.total)||0});
+  });
+  cloudSupplierPayments.filter(x=>String(x.supplier_id)===String(personId)).forEach(p=>movements.push({date:p.payment_date,type:'دفعة للمورد',number:'—',description:p.notes||'دفعة',currency:p.currency||'غير محددة',change:-Number(p.amount||0)}));
+ }
+ const shown=movements.filter(x=>!currencyFilter||x.currency===currencyFilter).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||a.type.localeCompare(b.type,'ar'));
+ if(!shown.length){message.textContent='لا توجد حركات مسجلة لهذا الحساب ضمن العملة المحددة.';return;}
+ const running={};
+ const rows=shown.map(x=>{
+  running[x.currency]=(running[x.currency]||0)+x.change;
+  return '<tr><td>'+esc(x.date||'')+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.number)+'</td><td>'+esc(x.description)+'</td><td>'+formatMoney(Math.max(x.change,0))+'</td><td>'+formatMoney(Math.max(-x.change,0))+'</td><td><strong>'+formatMoney(running[x.currency])+'</strong></td><td>'+esc(x.currency)+'</td></tr>';
+ }).join('');
+ message.textContent='كشف حساب: '+person.name+' — '+shown.length+' حركة. الرصيد الجاري محسوب بشكل مستقل لكل عملة.';
+ host.innerHTML='<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>نوع الحركة</th><th>رقم الفاتورة</th><th>البيان</th><th>له / زيادة الرصيد</th><th>عليه / تخفيض الرصيد</th><th>الرصيد بعد الحركة</th><th>العملة</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
 function renderBalances(){
  const currencyOf=x=>x.currency||'غير محددة';
  const aggregate=(people,invoices,payments,idField)=>{
@@ -792,6 +834,8 @@ function renderAll(){
  $('supplierPaymentsTable').innerHTML=renderPayments(cloudSupplierPayments,'supplier');
  renderPaymentAccounts();
   renderBalances();
+  refreshStatementPeople();
+  renderStatement();
   renderPurchasesTable();
   $('purchaseSuppliers').innerHTML=[...new Set(cloudPeople.filter(x=>x.type==='مورد').map(x=>x.name))].map(x=>'<option value="'+esc(x)+'">').join('');
   $('purchaseProducts').innerHTML=[...new Set(cloudItems.map(x=>x.name))].map(x=>'<option value="'+esc(x)+'">').join('');
@@ -807,6 +851,7 @@ function renderAll(){
  const all=[...db.sales.map(x=>({d:x.date,t:'بيع: '+x.person+' — '+x.total+' '+x.currency})),...db.purchases.map(x=>({d:x.date,t:'شراء: '+x.person+' — '+x.total+' '+x.currency}))].slice(-6).reverse();
  $('recent').innerHTML=all.length?all.map(x=>'<div style="padding:8px;border-bottom:1px solid #eee">'+esc(x.d||'')+' — '+esc(x.t)+'</div>').join(''):'لا توجد حركات مسجلة بعد.';
 }
+$('statementKind').addEventListener('change',()=>{refreshStatementPeople();renderStatement();});$('statementPerson').addEventListener('change',renderStatement);$('statementCurrency').addEventListener('change',renderStatement);
 $('purchaseSearch').addEventListener('input',renderPurchasesTable);$('purchaseCurrencyFilter').addEventListener('change',renderPurchasesTable);$('peopleSearch').addEventListener('input',renderAll);$('peopleTypeFilter').addEventListener('change',renderAll);
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
