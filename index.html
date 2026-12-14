@@ -493,13 +493,17 @@ function renderPurchaseDraftItems(){
  host.innerHTML='<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>سعر الوحدة</th><th>إجمالي الصنف</th><th>إجراء</th></tr></thead><tbody>'+purchaseDraftItems.map((x,i)=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(x.unit||'—')+'</td><td>'+formatMoney(x.unitPrice)+'</td><td><strong>'+formatMoney(x.total)+'</strong></td><td><button class="light" type="button" onclick="removePurchaseDraftItem('+i+')">حذف</button></td></tr>').join('')+'</tbody></table></div>';
  const total=purchaseDraftItems.reduce((sum,x)=>sum+x.total,0);$('purchaseDraftTotal').textContent='إجمالي الفاتورة: '+formatMoney(total)+' '+v('pCurrency');
 }
+function normalizePurchaseProductName(value){
+ return String(value||'').normalize('NFC').replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/\\s+/g,' ').trim();
+}
 function addPurchaseDraftItem(){
  const name=v('pItem').trim(),quantity=num('pQty'),unitPrice=num('pPrice');
  if(!name||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unitPrice)||unitPrice<0){msg('pMsg','أدخل صنفاً مسجلاً وكمية أكبر من صفر وسعر وحدة صحيحاً.');return;}
- const product=cloudItems.find(x=>x.name===name);
- if(!product){msg('pMsg','الصنف غير موجود في قائمة الأصناف. أضفه أولاً من قسم الأصناف ثم أعد المحاولة.');return;}
+ const normalizedName=normalizePurchaseProductName(name);
+ const product=cloudItems.find(x=>normalizePurchaseProductName(x.name)===normalizedName);
+ if(!product){msg('pMsg','لم أتمكن من مطابقة الصنف مع القائمة السحابية. حدّث الصفحة ثم اختر الصنف من القائمة المنسدلة دون إعادة كتابة اسمه.');return;}
  const total=Number((quantity*unitPrice).toFixed(2));
- purchaseDraftItems.push({name,productId:product.id,unit:product.unit||'—',quantity,unitPrice,total});
+ purchaseDraftItems.push({name:product.name,productId:product.id,unit:product.unit||$('pUnit').value||'—',quantity,unitPrice,total});
  $('pItem').value='';$('pQty').value='';$('pPrice').value='';renderPurchaseDraftItems();msg('pMsg','تمت إضافة الصنف. يمكنك إضافة أصناف أخرى قبل حفظ الفاتورة.');
 }
 function removePurchaseDraftItem(index){if(index<0||index>=purchaseDraftItems.length)return;purchaseDraftItems.splice(index,1);renderPurchaseDraftItems();}
@@ -513,13 +517,13 @@ async function addPurchase(){
  try{
   const {data:authData,error:authError}=await supabaseClient.auth.getUser();if(authError)throw authError;if(!authData?.user?.id)throw new Error('انتهت جلسة الدخول؛ سجّل الدخول من جديد.');
   const {data:suppliers,error:supplierError}=await supabaseClient.from('suppliers').select('id,name').eq('name',supplierName);if(supplierError)throw supplierError;if(!suppliers||suppliers.length!==1)throw new Error(suppliers&&suppliers.length?'يوجد أكثر من مورد بهذا الاسم؛ يرجى تمييز الاسم.':'المورد غير موجود في قائمة الموردين.');
-  const productNames=[...new Set(purchaseDraftItems.map(x=>x.name))];
-  const {data:products,error:productError}=await supabaseClient.from('products').select('id,name').in('name',productNames);if(productError)throw productError;
-  const productMap=new Map((products||[]).map(x=>[x.name,x.id]));
-  for(const item of purchaseDraftItems)if(!productMap.has(item.name))throw new Error('الصنف "'+item.name+'" غير موجود في قائمة الأصناف. أضفه أولاً من قسم الأصناف.');
+  const productIds=[...new Set(purchaseDraftItems.map(x=>x.productId).filter(Boolean))];
+  const {data:products,error:productError}=await supabaseClient.from('products').select('id').in('id',productIds);if(productError)throw productError;
+  const validProductIds=new Set((products||[]).map(x=>String(x.id)));
+  for(const item of purchaseDraftItems)if(!item.productId||!validProductIds.has(String(item.productId)))throw new Error('الصنف "'+item.name+'" غير متاح في السحابة. حدّث الصفحة وأعد اختياره.');
   const invoiceDate=v('pDate')||new Date().toISOString().slice(0,10),currency=v('pCurrency');
   const {data:purchaseData,error:purchaseError}=await supabaseClient.from('purchases').insert({supplier_id:suppliers[0].id,invoice_date:invoiceDate,invoice_no:v('pNo')||null,total,currency,notes:null,user_id:authData.user.id}).select('id').single();if(purchaseError)throw purchaseError;savedPurchaseId=purchaseData.id;
-  const itemRows=purchaseDraftItems.map(item=>({purchase_id:savedPurchaseId,product_id:productMap.get(item.name),quantity:item.quantity,unit_price:item.unitPrice,total:item.total,user_id:authData.user.id}));
+  const itemRows=purchaseDraftItems.map(item=>({purchase_id:savedPurchaseId,product_id:item.productId,quantity:item.quantity,unit_price:item.unitPrice,total:item.total,user_id:authData.user.id}));
   const {error:itemError}=await supabaseClient.from('purchase_items').insert(itemRows);if(itemError){msg('pMsg','تم إنشاء الفاتورة في السحابة، لكن لم تُحفظ تفاصيل الأصناف: '+itemError.message+' — لا تعِد حفظ الفاتورة. أخبرني بالخطأ.');return;}
   if(paid>0){const {error:paymentError}=await supabaseClient.from('supplier_payments').insert({supplier_id:suppliers[0].id,user_id:authData.user.id,amount:paid,payment_date:invoiceDate,notes:'دفعة على فاتورة '+(v('pNo')||''),currency});if(paymentError){msg('pMsg','تم حفظ الفاتورة وأصنافها، لكن لم تُسجّل الدفعة: '+paymentError.message+' — لا تعِد حفظ الفاتورة.');return;}}
   $('pPerson').value='';$('pNo').value='';$('pPaid').value='0';purchaseDraftItems=[];renderPurchaseDraftItems();await loadCloudData();msg('pMsg','تم حفظ فاتورة الشراء وجميع أصنافها وإجماليها ودفعتها في السحابة بنجاح.');
