@@ -547,12 +547,13 @@ async function addPerson(){
  if(!name){msg('peopleMsg','أدخل الاسم أولاً.');return;}
  msg('peopleMsg','جارٍ حفظ بيانات الشخص في السحابة...');
  try{
-  const rows=[];
-  if(type==='زبون'||type==='زبون ومورد')rows.push({name,phone,notes});
-  if(type==='مورد'||type==='زبون ومورد')rows.push({name,phone,notes});
-  for(let i=0;i<rows.length;i++){
-   const tableName=(type==='مورد'||(type==='زبون ومورد'&&i===1))?'suppliers':'customers';
-   const {error}=await supabaseClient.from(tableName).insert(rows[i]);
+  if(type==='زبون ومورد'){
+   // حفظ السجلين ضمن معاملة واحدة عبر PostgreSQL RPC؛ إما ينجح الاثنان أو يتراجع الاثنان.
+   const {error}=await supabaseClient.rpc('add_customer_supplier',{p_name:name,p_phone:phone,p_notes:notes});
+   if(error)throw error;
+  }else{
+   const tableName=type==='مورد'?'suppliers':'customers';
+   const {error}=await supabaseClient.from(tableName).insert({name,phone,notes});
    if(error)throw error;
   }
   $('personName').value='';$('personPhone').value='';$('personNote').value='';
