@@ -584,6 +584,30 @@ async function editCloudPerson(type,id){
   msg('peopleMsg','تعذر تعديل البيانات: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
  }
 }
+async function deleteCloudSupplier(id){
+ const row=cloudPeople.find(x=>x.id===id&&x.type==='مورد');
+ if(!row){msg('peopleMsg','لم يتم العثور على المورد. حدّث الصفحة وحاول مجدداً.');return;}
+ if(!confirm('هل تريد حذف المورد «'+row.name+'»؟ سيتم السماح بالحذف فقط إذا لم تكن له فواتير شراء أو دفعات مرتبطة.'))return;
+ msg('peopleMsg','جارٍ التحقق من ارتباطات المورد...');
+ try{
+  const {data:purchases,error:purchaseError}=await supabaseClient.from('purchases').select('id').eq('supplier_id',id).limit(1);
+  if(purchaseError)throw purchaseError;
+  const {data:payments,error:paymentError}=await supabaseClient.from('supplier_payments').select('id').eq('supplier_id',id).limit(1);
+  if(paymentError)throw paymentError;
+  if((purchases||[]).length||(payments||[]).length){
+   msg('peopleMsg','لا يمكن حذف هذا المورد لأنه مرتبط بفواتير شراء أو دفعات. يمكنك تعديل اسمه بدلاً من حذفه حتى لا تضيع السجلات المحاسبية.');
+   return;
+  }
+  if(!confirm('تأكيد نهائي: حذف المورد «'+row.name+'»؟'))return;
+  const {error}=await supabaseClient.from('suppliers').delete().eq('id',id);
+  if(error)throw error;
+  await loadCloudData();
+  msg('peopleMsg','تم حذف المورد بنجاح.');
+ }catch(error){
+  console.error('Mazaj delete supplier error:',error);
+  msg('peopleMsg','تعذر حذف المورد: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
+ }
+}
 async function addItem(){
  const name=v('itemName');
  if(!name){msg('itemsMsg','أدخل اسم الصنف أولاً.');return;}
@@ -736,7 +760,7 @@ function renderAll(){
   renderPurchasesTable();
   $('purchaseSuppliers').innerHTML=[...new Set(cloudPeople.filter(x=>x.type==='مورد').map(x=>x.name))].map(x=>'<option value="'+esc(x)+'">').join('');
   $('purchaseProducts').innerHTML=[...new Set(cloudItems.map(x=>x.name))].map(x=>'<option value="'+esc(x)+'">').join('');
- $('peopleTable').innerHTML=!cloudPeople.length&&!db.people.length?'<p class="muted">لا توجد سجلات بعد.</p>':'<div class="tablewrap"><table><thead><tr><th>الاسم</th><th>النوع</th><th>الهاتف</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+[...db.people.map(x=>({...x,notes:x.note||x.notes||''})),...cloudPeople].map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.type)+'</td><td>'+esc(r.phone||'')+'</td><td>'+esc(r.notes||'')+'</td><td>'+(r.cloud&&r.id?'<button class="light" onclick="editCloudPerson(&quot;'+r.type+'&quot;,&quot;'+r.id+'&quot;)">تعديل</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
+ $('peopleTable').innerHTML=!cloudPeople.length&&!db.people.length?'<p class="muted">لا توجد سجلات بعد.</p>':'<div class="tablewrap"><table><thead><tr><th>الاسم</th><th>النوع</th><th>الهاتف</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+[...db.people.map(x=>({...x,notes:x.note||x.notes||''})),...cloudPeople].map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.type)+'</td><td>'+esc(r.phone||'')+'</td><td>'+esc(r.notes||'')+'</td><td>'+(r.cloud&&r.id?'<button class="light" onclick="editCloudPerson(&quot;'+r.type+'&quot;,&quot;'+r.id+'&quot;)">تعديل</button> <button class="danger" onclick="deleteCloudSupplier(&quot;'+r.id+'&quot;)">حذف</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
  $('invProduct').innerHTML='<option value="">اختر الصنف</option>'+cloudItems.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' ('+esc(x.unit||'—')+')</option>').join('');
  renderOpeningInventory();
  $('itemsTable').innerHTML=table('items',[['name','الصنف'],['category','التصنيف'],['unit','الوحدة'],['min','حد التنبيه']],[
