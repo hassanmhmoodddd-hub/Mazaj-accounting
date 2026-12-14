@@ -543,8 +543,17 @@ async function addPurchase(){
  }catch(error){console.error('Mazaj save purchase error:',error);msg('pMsg',(savedPurchaseId?'تم إنشاء الفاتورة لكن تعذر إكمال الحفظ: ':'لم يتم حفظ الفاتورة: ')+(error.message||'تحقق من الاتصال والصلاحيات.')+(savedPurchaseId?' — لا تعِد حفظها.':''));}
 }
 async function addPerson(){
- const name=v('personName'),type=v('personType'),phone=v('personPhone'),notes=v('personNote');
+ const name=v('personName').replace(/\\s+/g,' ').trim(),type=v('personType'),phone=v('personPhone'),notes=v('personNote');
  if(!name){msg('peopleMsg','أدخل الاسم أولاً.');return;}
+ const normalizePersonName=value=>String(value||'').normalize('NFKC').replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/\\s+/g,' ').trim().toLocaleLowerCase();
+ const wanted=normalizePersonName(name);
+ const checkCustomer=type==='زبون'||type==='زبون ومورد';
+ const checkSupplier=type==='مورد'||type==='زبون ومورد';
+ const duplicate=cloudPeople.find(person=>(person.type==='زبون'&&checkCustomer||person.type==='مورد'&&checkSupplier)&&normalizePersonName(person.name)===wanted);
+ if(duplicate){
+  msg('peopleMsg','هذا الاسم موجود مسبقاً ضمن '+duplicate.type+'؛ لم يتم حفظ سجل مكرر.');
+  return;
+ }
  msg('peopleMsg','جارٍ حفظ بيانات الشخص في السحابة...');
  try{
   if(type==='زبون ومورد'){
