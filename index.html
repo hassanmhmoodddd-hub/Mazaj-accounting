@@ -490,14 +490,17 @@ let purchaseDraftItems=[];
 function renderPurchaseDraftItems(){
  const host=$('purchaseDraftItems');if(!host)return;
  if(!purchaseDraftItems.length){host.innerHTML='<p class="muted">لم تضف أصنافاً بعد.</p>';$('purchaseDraftTotal').textContent='إجمالي الأصناف: 0';return;}
- host.innerHTML='<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>إجراء</th></tr></thead><tbody>'+purchaseDraftItems.map((x,i)=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(x.unitPrice)+'</td><td>'+esc(x.total)+'</td><td><button class="danger" type="button" onclick="removePurchaseDraftItem('+i+')">حذف</button></td></tr>').join('')+'</tbody></table></div>';
- const total=purchaseDraftItems.reduce((sum,x)=>sum+x.total,0);$('purchaseDraftTotal').textContent='إجمالي الأصناف: '+Number(total.toFixed(2))+' '+v('pCurrency');
+ host.innerHTML='<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>سعر الوحدة</th><th>إجمالي الصنف</th><th>إجراء</th></tr></thead><tbody>'+purchaseDraftItems.map((x,i)=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(x.unit||'—')+'</td><td>'+formatMoney(x.unitPrice)+'</td><td><strong>'+formatMoney(x.total)+'</strong></td><td><button class="light" type="button" onclick="removePurchaseDraftItem('+i+')">حذف</button></td></tr>').join('')+'</tbody></table></div>';
+ const total=purchaseDraftItems.reduce((sum,x)=>sum+x.total,0);$('purchaseDraftTotal').textContent='إجمالي الفاتورة: '+formatMoney(total)+' '+v('pCurrency');
 }
 function addPurchaseDraftItem(){
  const name=v('pItem').trim(),quantity=num('pQty'),unitPrice=num('pPrice');
- if(!name||quantity<=0||unitPrice<0){msg('pMsg','أدخل اسم الصنف وكمية صحيحة وسعر الوحدة.');return;}
- const total=Number((quantity*unitPrice).toFixed(2));purchaseDraftItems.push({name,quantity,unitPrice,total});
- $('pItem').value='';$('pQty').value='';$('pPrice').value='';renderPurchaseDraftItems();msg('pMsg','تمت إضافة الصنف إلى الفاتورة. يمكنك إضافة صنف آخر.');
+ if(!name||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unitPrice)||unitPrice<0){msg('pMsg','أدخل صنفاً مسجلاً وكمية أكبر من صفر وسعر وحدة صحيحاً.');return;}
+ const product=cloudItems.find(x=>x.name===name);
+ if(!product){msg('pMsg','الصنف غير موجود في قائمة الأصناف. أضفه أولاً من قسم الأصناف ثم أعد المحاولة.');return;}
+ const total=Number((quantity*unitPrice).toFixed(2));
+ purchaseDraftItems.push({name,productId:product.id,unit:product.unit||'—',quantity,unitPrice,total});
+ $('pItem').value='';$('pQty').value='';$('pPrice').value='';renderPurchaseDraftItems();msg('pMsg','تمت إضافة الصنف. يمكنك إضافة أصناف أخرى قبل حفظ الفاتورة.');
 }
 function removePurchaseDraftItem(index){if(index<0||index>=purchaseDraftItems.length)return;purchaseDraftItems.splice(index,1);renderPurchaseDraftItems();}
 async function addPurchase(){
@@ -625,7 +628,7 @@ function renderPurchasesTable(){
   const rows=cloudPurchases.filter(x=>String(x.id)===String(invoice.id));
   const supplier=cloudPeople.find(x=>x.type==='مورد'&&String(x.id)===String(invoice.supplier_id));
   const detailed=rows.filter(x=>x.item&&x.item!=='—');
-  return {cloud:true,id:invoice.id,date:invoice.invoice_date,no:invoice.invoice_no||'',person:supplier?.name||'—',items:detailed.length?detailed.map(x=>x.item+' × '+x.qty).join('، '):'فاتورة قديمة بلا تفاصيل أصناف',quantity:detailed.length?detailed.reduce((sum,x)=>sum+(Number(x.qty)||0),0):'—',total:Number(invoice.total)||0,currency:invoice.currency||'غير محددة'};
+  return {cloud:true,id:invoice.id,date:invoice.invoice_date,no:invoice.invoice_no||'',person:supplier?.name||'—',items:detailed.length?detailed.map(x=>{const product=cloudItems.find(p=>String(p.id)===String(x.productId));return x.item+' — '+x.qty+' '+(product?.unit||'')+' × '+formatMoney(x.unitPrice)+' = '+formatMoney(Number(x.qty)*Number(x.unitPrice));}).join(' | '):'فاتورة قديمة بلا تفاصيل أصناف',quantity:detailed.length?detailed.reduce((sum,x)=>sum+(Number(x.qty)||0),0):'—',total:Number(invoice.total)||0,currency:invoice.currency||'غير محددة'};
  });
  const all=[...local,...cloud].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
  const sumFor=currency=>all.filter(x=>x.currency===currency).reduce((sum,x)=>sum+(Number(x.total)||0),0);
