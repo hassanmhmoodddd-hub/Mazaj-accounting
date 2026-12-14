@@ -643,7 +643,7 @@ async function deleteCloudSupplier(id){
   msg('peopleMsg','تعذر حذف المورد: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
  }
 }
-async async function editCloudItem(id){
+async function editCloudItem(id){
  const p=cloudItems.find(x=>String(x.id)===String(id));if(!p){alert('لم يتم العثور على الصنف.');return;}
  const name=prompt('اسم الصنف:',p.name||'');if(name===null)return;
  if(!name.trim()){alert('اسم الصنف مطلوب.');return;}
