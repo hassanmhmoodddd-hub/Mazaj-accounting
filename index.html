@@ -643,6 +643,47 @@ async function deleteCloudSupplier(id){
   msg('peopleMsg','تعذر حذف المورد: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
  }
 }
+async async function editCloudItem(id){
+ const p=cloudItems.find(x=>String(x.id)===String(id));if(!p){alert('لم يتم العثور على الصنف.');return;}
+ const name=prompt('اسم الصنف:',p.name||'');if(name===null)return;
+ if(!name.trim()){alert('اسم الصنف مطلوب.');return;}
+ const category=prompt('التصنيف:',p.category||'أخرى');if(category===null)return;
+ const unit=prompt('وحدة القياس (كغ، غرام، قطعة، كرتونة):',p.unit||'كغ');if(unit===null)return;
+ if(!['كغ','غرام','قطعة','كرتونة'].includes(unit.trim())){alert('وحدة القياس غير معتمدة.');return;}
+ if(!confirm('تأكيد تعديل بيانات الصنف؟ لن تتغير كميات الجرد أو الفواتير المرتبطة به.'))return;
+ try{
+  const {error}=await supabaseClient.from('products').update({name:name.trim(),category:category.trim()||'أخرى',unit:unit.trim()}).eq('id',id);
+  if(error)throw error;
+  await loadCloudData();msg('itemsMsg','تم تعديل بيانات الصنف بنجاح.');
+ }catch(error){msg('itemsMsg','تعذر تعديل الصنف: '+(error.message||'تحقق من الصلاحيات.'));}
+}
+async function deleteCloudItem(id){
+ const p=cloudItems.find(x=>String(x.id)===String(id));if(!p)return;
+ const [sales,purchases,opening]=await Promise.all([
+  supabaseClient.from('sale_items').select('id',{count:'exact',head:true}).eq('product_id',id),
+  supabaseClient.from('purchase_items').select('id',{count:'exact',head:true}).eq('product_id',id),
+  supabaseClient.from('inventory_opening_balances').select('id',{count:'exact',head:true}).eq('product_id',id)
+ ]);
+ const err=sales.error||purchases.error||opening.error;
+ if(err){msg('itemsMsg','تعذر التحقق من ارتباطات الصنف: '+err.message);return;}
+ if((sales.count||0)+(purchases.count||0)+(opening.count||0)>0){
+  alert('لا يمكن حذف هذا الصنف لأنه مرتبط بفواتير أو جرد. حفاظاً على سجلاتك سنمنع الحذف.');
+  return;
+ }
+ if(!confirm('هل أنت متأكد من حذف الصنف «'+p.name+'»؟'))return;
+ try{
+  const {error}=await supabaseClient.from('products').delete().eq('id',id);
+  if(error)throw error;
+  await loadCloudData();msg('itemsMsg','تم حذف الصنف.');
+ }catch(error){msg('itemsMsg','تعذر حذف الصنف: '+(error.message||'تحقق من الصلاحيات.'));}
+}
+function renderCloudItems(){
+ const host=$('itemsTable');
+ if(!cloudItems.length){host.innerHTML='<p class="muted">لا توجد أصناف مسجلة.</p>';return;}
+ host.innerHTML='<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>التصنيف</th><th>الوحدة</th><th>الكمية الافتتاحية</th><th>تاريخ الجرد</th><th>حد التنبيه</th><th>إجراء</th></tr></thead><tbody>'+
+ cloudItems.map(p=>{const inv=openingInventory.filter(x=>String(x.product_id)===String(p.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0];return '<tr><td>'+esc(p.name)+'</td><td>'+esc(p.category||'')+'</td><td>'+esc(p.unit||'')+'</td><td>'+ (inv?esc(inv.quantity):'—')+'</td><td>'+ (inv?esc(inv.count_date||''):'—')+'</td><td>—</td><td><button class="light" onclick="editCloudItem(\''+p.id+'\')">تعديل</button> <button class="light" onclick="deleteCloudItem(\''+p.id+'\')">حذف</button></td></tr>';}).join('')+
+ '</tbody></table></div>';
+}
 async function addItem(){
  const name=v('itemName');
  if(!name){msg('itemsMsg','أدخل اسم الصنف أولاً.');return;}
@@ -862,9 +903,7 @@ function renderAll(){
  const peopleQuery=($('peopleSearch')?.value||'').normalize('NFKC').trim().toLocaleLowerCase();const peopleType= $('peopleTypeFilter')?.value||'الكل';const allPeople=[...db.people.map(x=>({...x,notes:x.note||x.notes||''})),...cloudPeople];const visiblePeople=allPeople.filter(r=>(peopleType==='الكل'||r.type===peopleType)&&(!peopleQuery||[r.name,r.phone,r.type].some(value=>String(value||'').normalize('NFKC').toLocaleLowerCase().includes(peopleQuery))));$('peopleTable').innerHTML=!allPeople.length?'<p class="muted">لا توجد سجلات بعد.</p>':!visiblePeople.length?'<p class="muted">لا توجد نتائج مطابقة للبحث.</p>':'<div class="tablewrap"><table><thead><tr><th>الاسم</th><th>النوع</th><th>الهاتف</th><th>آخر تعامل</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+visiblePeople.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.type)+'</td><td>'+esc(r.phone||'')+'</td><td>'+esc(getLastInteraction(r))+'</td><td>'+esc(r.notes||'')+'</td><td>'+(r.cloud&&r.id?'<button class="light" onclick="editCloudPerson(&quot;'+r.type+'&quot;,&quot;'+r.id+'&quot;)">تعديل</button>'+(r.type==='مورد'?' <button class="light" onclick="deleteCloudSupplier(&quot;'+r.id+'&quot;)">حذف</button>':r.type==='زبون'?' <button class="light" onclick="deleteCloudCustomer(&quot;'+r.id+'&quot;)">حذف</button>':''):'—')+'</td></tr>').join('')+'</tbody></table></div>';
  $('invProduct').innerHTML='<option value="">اختر الصنف</option>'+cloudItems.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' ('+esc(x.unit||'—')+')</option>').join('');
  renderOpeningInventory();
- $('itemsTable').innerHTML=table('items',[['name','الصنف'],['category','التصنيف'],['unit','الوحدة'],['min','حد التنبيه']],[
-  ...db.items,...cloudItems.map(x=>({...x,min:'—'}))
- ]);
+ renderCloudItems();
  $('productionTable').innerHTML=table('production',[['date','التاريخ'],['no','التشغيلة'],['raw','الخام'],['before','قبل كغ'],['after','بعد كغ'],['waste','الهدر كغ'],['output','الناتج']]);
  $('expensesTable').innerHTML=table('expenses',[['date','التاريخ'],['type','البيان'],['amount','المبلغ'],['currency','العملة']]);
  $('cashTable').innerHTML=table('cash',[['date','التاريخ'],['type','الحركة'],['desc','البيان'],['amount','المبلغ'],['currency','العملة']]);
