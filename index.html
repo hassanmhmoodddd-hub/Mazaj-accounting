@@ -55,6 +55,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <button class="active" data-view="home">لوحة التحكم</button>
 <button data-view="sales">المبيعات</button><button data-view="purchases">المشتريات</button><button data-view="payments">الدفعات</button>
 <button data-view="people">الزبائن والموردون</button><button data-view="balances">الأرصدة والديون</button><button data-view="items">الأصناف والمخزون</button>
+<button data-view="inventory">جرد المخزون</button>
 <button data-view="production">التحميص والإنتاج</button><button data-view="expenses">المصروفات</button>
 <button data-view="cash">حركة الصندوق</button><button data-view="settings">الإعدادات</button>
 </nav>
@@ -116,6 +117,16 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>وحدة القياس</label><select id="itemUnit"><option>كغ</option><option>غرام</option><option>قطعة</option><option>كرتونة</option></select></div>
 <div><label>حد التنبيه</label><input id="itemMin" type="number" min="0" value="5"></div></div>
 <button class="action" onclick="addItem()">إضافة صنف</button><div id="itemsMsg" class="muted"></div></div><div id="itemsTable"></div></section>
+<section id="inventory" class="view"><h1>جرد المخزون الافتتاحي</h1>
+<div class="notice">سجّل الكميات الموجودة فعلياً بالمحمصة عند بدء استخدام المخزون. هذا الجرد لا ينشئ فاتورة شراء ولا يؤثر على أرصدة الموردين.</div>
+<div class="box"><div class="grid">
+<div><label>الصنف</label><select id="invProduct"></select></div>
+<div><label>الكمية الموجودة فعلياً</label><input id="invQty" type="number" min="0" step="0.001" placeholder="أدخل الكمية"></div>
+<div><label>تاريخ الجرد</label><input id="invDate" type="date"></div>
+<div><label>ملاحظات</label><input id="invNote" placeholder="اختياري"></div>
+</div><button class="action" onclick="saveOpeningInventory()">حفظ الجرد</button>
+<button class="light" onclick="loadOpeningInventory()">تحديث القائمة</button><div id="invMsg" class="muted"></div></div>
+<div id="inventoryTable"></div></section>
 <section id="production" class="view"><h1>التحميص والإنتاج والتعبئة</h1><div class="box"><div class="grid">
 <div><label>التاريخ</label><input id="rDate" type="date"></div><div><label>رقم التشغيلة</label><input id="rNo"></div>
 <div><label>الصنف الخام</label><input id="rRaw"></div><div><label>وزن قبل التحميص (كغ)</label><input id="rBefore" type="number" min="0" step=".001"></div>
@@ -186,7 +197,7 @@ async function logoutMazaj(){
  try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;$('loginPassword').value='';}
  catch(error){alert('تعذر تسجيل الخروج. تحقق من الإنترنت.');}
 }
-let cloudPeople=[],cloudItems=[],cloudSales=[],cloudSalesInvoices=[],cloudPurchases=[],cloudPurchaseInvoices=[],cloudCustomerPayments=[],cloudSupplierPayments=[],cloudLoadInProgress=false;
+let cloudPeople=[],cloudItems=[],openingInventory=[],cloudSales=[],cloudSalesInvoices=[],cloudPurchases=[],cloudPurchaseInvoices=[],cloudCustomerPayments=[],cloudSupplierPayments=[],cloudLoadInProgress=false;
 async function loadCloudData(){
  if(cloudLoadInProgress)return;
  cloudLoadInProgress=true;
@@ -202,6 +213,9 @@ async function loadCloudData(){
    ...(suppliers||[]).map(x=>({...x,type:'مورد',cloud:true}))
   ];
   cloudItems=(products||[]).map(x=>({...x,cloud:true}));
+  const {data:openingRows,error:openingError}=await supabaseClient.from('inventory_opening_balances').select('id,product_id,quantity,count_date,notes').order('count_date',{ascending:false});
+  if(openingError)throw openingError;
+  openingInventory=openingRows||[];
   const {data:salesData,error:salesError}=await supabaseClient.from('sales')
    .select('id,customer_id,invoice_date,invoice_no,total,currency,sale_type')
    .order('invoice_date',{ascending:false});
@@ -254,6 +268,40 @@ keys.forEach(k=>{try{const saved=JSON.parse(localStorage.getItem('mazaj_'+k)||'[
 const $=id=>document.getElementById(id);
 const v=id=>$(id).value.trim();
 const num=id=>Number($(id).value||0);
+
+async function loadOpeningInventory(){
+ try{
+  const {data,error}=await supabaseClient.from('inventory_opening_balances').select('id,product_id,quantity,count_date,notes').order('count_date',{ascending:false});
+  if(error)throw error;
+  openingInventory=data||[];renderOpeningInventory();msg('invMsg','تم تحديث بيانات الجرد.');
+ }catch(error){msg('invMsg','تعذر تحميل الجرد: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}
+}
+function renderOpeningInventory(){
+ const host=$('inventoryTable');if(!host)return;
+ const rows=openingInventory.map(x=>{const p=cloudItems.find(y=>y.id===x.product_id);return {...x,name:p?.name||'صنف غير موجود',unit:p?.unit||'—'};});
+ host.innerHTML=!rows.length?'<p class="muted">لم يتم تسجيل جرد افتتاحي بعد.</p>':'<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>الكمية المجردة</th><th>الوحدة</th><th>تاريخ الجرد</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(x.unit)+'</td><td>'+esc(x.count_date||'')+'</td><td>'+esc(x.notes||'')+'</td><td><button class="light" onclick="editOpeningInventory(\''+x.id+'\')">تعديل</button></td></tr>').join('')+'</tbody></table></div>';
+}
+async function saveOpeningInventory(){
+ const productId=$('invProduct').value,quantity=Number($('invQty').value),countDate=$('invDate').value||new Date().toISOString().slice(0,10),notes=$('invNote').value.trim();
+ if(!productId||!Number.isFinite(quantity)||quantity<0){msg('invMsg','اختر الصنف وأدخل كمية صحيحة (صفر أو أكثر).');return;}
+ try{
+  const {error}=await supabaseClient.from('inventory_opening_balances').upsert({product_id:productId,quantity,count_date:countDate,notes:notes||null},{onConflict:'user_id,product_id'});
+  if(error)throw error;
+  $('invQty').value='';$('invNote').value='';await loadOpeningInventory();msg('invMsg','تم حفظ كمية الجرد على السحابة بنجاح.');
+ }catch(error){msg('invMsg','لم يتم حفظ الجرد: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}
+}
+async function editOpeningInventory(id){
+ const row=openingInventory.find(x=>x.id===id);if(!row)return;
+ const q=prompt('أدخل الكمية الفعلية الجديدة:',row.quantity);if(q===null)return;
+ const quantity=Number(q);if(!Number.isFinite(quantity)||quantity<0){alert('أدخل كمية صحيحة.');return;}
+ const date=prompt('تاريخ الجرد (YYYY-MM-DD):',row.count_date||new Date().toISOString().slice(0,10));if(date===null)return;
+ const notes=prompt('ملاحظات:',row.notes||'');if(notes===null)return;
+ try{
+  const {error}=await supabaseClient.from('inventory_opening_balances').update({quantity,count_date:date,notes:notes||null}).eq('id',id);
+  if(error)throw error;await loadOpeningInventory();msg('invMsg','تم تعديل سجل الجرد.');
+ }catch(error){msg('invMsg','تعذر تعديل الجرد: '+(error.message||'تحقق من الصلاحيات.'));}
+}
+
 function msg(id,t){$(id).textContent=t;}
 function persist(k){try{localStorage.setItem('mazaj_'+k,JSON.stringify(db[k]));renderAll();}catch(error){alert('تعذر الحفظ على هذا الجهاز. قد تكون مساحة التخزين ممتلئة.');}}
 function add(k,obj,id){db[k].push(obj);persist(k);if(id)msg(id,'تم الحفظ على هذا الجهاز فقط.');}
@@ -658,6 +706,8 @@ function renderAll(){
  $('peopleTable').innerHTML=table('people',[['name','الاسم'],['type','النوع'],['phone','الهاتف'],['notes','ملاحظات']],[
   ...db.people.map(x=>({...x,notes:x.note||x.notes||''})),...cloudPeople
  ]);
+ $('invProduct').innerHTML='<option value="">اختر الصنف</option>'+cloudItems.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' ('+esc(x.unit||'—')+')</option>').join('');
+ renderOpeningInventory();
  $('itemsTable').innerHTML=table('items',[['name','الصنف'],['category','التصنيف'],['unit','الوحدة'],['min','حد التنبيه']],[
   ...db.items,...cloudItems.map(x=>({...x,min:'—'}))
  ]);
