@@ -47,7 +47,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
  <h2>تسجيل الدخول إلى مزاج</h2>
  <label for="loginEmail">البريد الإلكتروني</label><input id="loginEmail" type="email" placeholder="البريد الإلكتروني" autocomplete="username">
  <label for="loginPassword">كلمة المرور</label><input id="loginPassword" type="password" placeholder="كلمة المرور" autocomplete="current-password">
- <button class="action" id="loginButton" onclick="loginMazaj()">دخول</button><div id="loginMsg" class="muted" role="status"></div>
+ <button class="action" id="loginButton" type="button">دخول</button><div id="loginMsg" class="muted" role="status"></div>
 </div>
 
 <div id="appLayout">
@@ -181,6 +181,9 @@ async function loginMazaj(){
   msgBox.textContent='فشل الدخول: '+(error&&error.message?error.message:'خطأ غير معروف')+' — جرّب تحديث الصفحة.';
  }finally{btn.disabled=false;}
 }
+const loginButtonElement=document.getElementById('loginButton');
+if(loginButtonElement) loginButtonElement.addEventListener('click', loginMazaj);
+
 async function checkMazajSession(){
  if(!supabaseClient){showApp(false);$('loginMsg').textContent='خدمة الدخول لم تُحمّل. افحص الإنترنت وحدّث الصفحة.';return;}
  try{const {data,error}=await supabaseClient.auth.getSession();if(error)throw error;showApp(!!data.session);}
