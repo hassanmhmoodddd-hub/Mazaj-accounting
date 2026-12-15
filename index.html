@@ -33,7 +33,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 .notice{background:#fff7e5;border:1px solid #f0dfb5;color:#755817;padding:12px;border-radius:10px;margin:12px 0}
 .success{background:var(--mint);color:#175e55;padding:10px;border-radius:9px;margin-top:10px}
 .purchase-stats .card strong{font-size:18px}.purchase-tools{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin:14px 0}.purchase-tools input,.purchase-tools select{min-width:0}@media(max-width:520px){.purchase-tools{grid-template-columns:1fr}}
-.topline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.topline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}#production .production-hero{background:linear-gradient(135deg,#123c3b,#176f69);color:#fff;border:0;margin-bottom:14px}#production .production-hero h2{margin:0 0 6px;font-size:18px}#production .production-hero p{margin:0;color:#d9eeea;font-size:13px;line-height:1.7}#production .production-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:14px 0}#production .production-stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px}#production .production-stat small{display:block;color:#71827e;font-size:12px}#production .production-stat strong{display:block;color:var(--dark);font-size:20px;margin-top:7px}#production .production-form{padding:18px}#production .production-section-title{font-size:15px;color:var(--dark);margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid var(--line)}#production .production-preview{background:#f5faf8;border:1px solid #cfe3dc;border-radius:13px;padding:15px;margin-top:16px}#production .production-preview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:9px;margin-top:12px}#production .preview-metric{background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px}#production .preview-metric small{display:block;color:#71827e;font-size:12px}#production .preview-metric strong{display:block;color:var(--dark);font-size:16px;margin-top:6px;overflow-wrap:anywhere}#production .preview-metric.primary{border-color:#8fc4b4;background:#edf7f3}#production .production-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}#production .production-actions .action{margin:0}#production .production-table th,#production .production-table td{white-space:nowrap}@media(max-width:520px){#production .production-form{padding:12px}#production .production-hero{padding:14px}}
 @media(max-width:720px){#appLayout{grid-template-columns:1fr}nav{border-left:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(2,1fr)}main{padding:14px}header{padding:16px}}
 </style>
 </head>
@@ -69,7 +69,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
  <div class="card"><small>حركات الصندوق</small><strong id="cashCount">0</strong></div>
  </div>
  <div class="box"><h3>نظرة عامة</h3><div id="recent" class="muted">لا توجد حركات مسجلة بعد.</div></div>
- <div class="notice">الزبائن والموردون والأصناف والمبيعات والمشتريات والدفعات محفوظة سحابياً. المصروفات والصندوق والإنتاج ما زالت محفوظة على هذا الجهاز فقط.</div>
+ <div class="notice">الزبائن والموردون والأصناف والمبيعات والمشتريات والدفعات محفوظة سحابياً. المصروفات والصندوق محفوظة على هذا الجهاز فقط، بينما بيانات الإنتاج محفوظة سحابياً.</div>
 </section>
 <section id="sales" class="view"><h1>تسجيل فاتورة مبيعات</h1><div class="box"><div class="grid">
 <div><label>التاريخ</label><input id="sDate" type="date"></div><div><label>رقم الفاتورة</label><input id="sNo"></div>
@@ -127,13 +127,18 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 </div><button class="action" onclick="saveOpeningInventory()">حفظ الجرد</button>
 <button class="light" onclick="loadOpeningInventory()">تحديث القائمة</button><div id="invMsg" class="muted"></div></div>
 <div id="inventoryTable"></div></section>
-<section id="production" class="view"><h1>التحميص والإنتاج والتعبئة</h1><div class="box"><div class="grid">
-<div><label>التاريخ</label><input id="rDate" type="date"></div><div><label>رقم التشغيلة</label><input id="rNo"></div>
-<div><label>الصنف الخام</label><select id="rRaw"><option value="">اختر الصنف الخام</option></select></div><div><label>وزن قبل التحميص (كغ)</label><input id="rBefore" type="number" min="0" step=".001" oninput="updateProductionPreview()"></div>
-<div><label>وزن بعد التحميص (كغ)</label><input id="rAfter" type="number" min="0" step=".001" oninput="updateProductionPreview()"></div>
-<div><label>سعر كيلو الخام</label><input id="rCost" type="number" min="0" step=".01" oninput="updateProductionPreview()"></div><div><label>تكلفة التشغيل</label><input id="rOps" type="number" min="0" step=".01" oninput="updateProductionPreview()"></div><div><label>العملة</label><select id="rCurrency" onchange="updateProductionPreview()"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div>
-<div><label>الصنف الناتج</label><input id="rOutputDisplay" value="نفس الصنف الخام" readonly></div><div><label>ملاحظات</label><input id="rNotes"></div></div>
-<div id="productionCostPreview" class="box" style="margin-top:12px;background:#f7f9fc"><strong>معاينة تكلفة التشغيلة</strong><p class="muted" id="productionPreviewHint">أدخل وزن الخام والناتج وسعر كيلو الخام لعرض الحساب قبل الحفظ.</p><div class="grid"><div>تكلفة الخام الإجمالية: <strong id="previewRawTotal">—</strong></div><div>تكلفة التشغيل: <strong id="previewOps">—</strong></div><div>إجمالي التكلفة: <strong id="previewGrandTotal">—</strong></div><div>تكلفة كيلو الناتج: <strong id="previewUnitCost">—</strong></div><div>الهدر: <strong id="previewWaste">—</strong></div></div></div><button class="action" id="productionSaveBtn" onclick="addProduction()">حفظ التشغيلة</button></div><div id="productionTable"></div></section>
+<section id="production" class="view"><h1>التحميص والإنتاج والتعبئة</h1><div class="box production-hero"><h2>إدارة تشغيلات التحميص</h2><p>سجّل وزن الخام والناتج وتكاليف التشغيل. يحسب النظام تكلفة الكيلو المحمّص تلقائياً، ويحدّث رصيد الصنف نفسه بعد اعتماد التشغيلة.</p></div><div id="productionStats" class="production-stats"></div><div class="box production-form"><h3 class="production-section-title">بيانات التشغيلة</h3><div class="grid">
+<div><label>تاريخ الإنتاج</label><input id="rDate" type="date"></div><div><label>رقم التشغيلة (اختياري)</label><input id="rNo" placeholder="مثال: PR-001"></div>
+<div><label>الصنف الخام</label><select id="rRaw" onchange="updateProductionPreview()"><option value="">اختر الصنف الخام</option></select></div>
+<div><label>وزن الخام قبل التحميص (كغ)</label><input id="rBefore" type="number" min="0" step=".001" placeholder="مثال: 100" oninput="updateProductionPreview()"></div>
+<div><label>وزن الناتج بعد التحميص (كغ)</label><input id="rAfter" type="number" min="0" step=".001" placeholder="مثال: 90" oninput="updateProductionPreview()"></div>
+<div><label>سعر كيلو الخام</label><input id="rCost" type="number" min="0" step=".01" placeholder="سعر شراء الكيلو" oninput="updateProductionPreview()"></div>
+<div><label>تكلفة التشغيل</label><input id="rOps" type="number" min="0" step=".01" placeholder="غاز وأجور وكهرباء..." oninput="updateProductionPreview()"></div>
+<div><label>العملة</label><select id="rCurrency" onchange="updateProductionPreview()"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div>
+<div><label>الصنف الناتج</label><input id="rOutputDisplay" value="نفس الصنف الخام" readonly></div><div><label>ملاحظات</label><input id="rNotes" placeholder="اختياري"></div></div>
+<div id="productionCostPreview" class="production-preview"><strong>معاينة التكلفة والمخزون</strong><p class="muted" id="productionPreviewHint">أدخل البيانات لعرض تكلفة التشغيلة قبل الحفظ. هذه المعاينة لا تغيّر المخزون.</p><div class="production-preview-grid">
+<div class="preview-metric"><small>المخزون المتاح حالياً</small><strong id="previewAvailableStock">—</strong></div><div class="preview-metric"><small>تكلفة الخام الإجمالية</small><strong id="previewRawTotal">—</strong></div><div class="preview-metric"><small>تكلفة التشغيل</small><strong id="previewOps">—</strong></div><div class="preview-metric"><small>إجمالي تكلفة التشغيلة</small><strong id="previewGrandTotal">—</strong></div><div class="preview-metric primary"><small>تكلفة كيلو الناتج</small><strong id="previewUnitCost">—</strong></div><div class="preview-metric"><small>الهدر بالوزن</small><strong id="previewWaste">—</strong></div></div></div>
+<div class="production-actions"><button class="action" id="productionSaveBtn" onclick="addProduction()">اعتماد وحفظ التشغيلة</button><span class="muted">لن يتغير المخزون إلا بعد الحفظ بنجاح.</span></div></div><h2 style="font-size:17px;color:var(--dark);margin:22px 0 10px">سجل تشغيلات الإنتاج</h2><div id="productionTable"></div></section>
 <section id="expenses" class="view"><h1>المصروفات</h1><div class="box"><div class="grid">
 <div><label>التاريخ</label><input id="eDate" type="date"></div><div><label>نوع المصروف</label><input id="eType" placeholder="كهرباء، أجور، نقل..."></div>
 <div><label>المبلغ</label><input id="eAmount" type="number" min="0"></div>
@@ -912,21 +917,30 @@ async function addItem(){
   msg('itemsMsg','لم يتم الحفظ: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
  }
 }
+function getProductionAvailableStock(productId){
+ const product=cloudItems.find(p=>String(p.id)===String(productId));if(!product)return null;
+ const opening=openingInventory.filter(x=>String(x.product_id)===String(productId)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;
+ return getCurrentItemStock(product,opening);
+}
 function updateProductionPreview(){
- const before=num('rBefore'),after=num('rAfter'),unitPrice=num('rCost'),ops=num('rOps'),currency=v('rCurrency')||'ليرة سورية';
- const valid=before>0&&after>0&&after<=before&&unitPrice>0&&ops>=0;
- const fmt=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+currency;
+ const before=num('rBefore'),after=num('rAfter'),unitPrice=num('rCost'),ops=num('rOps'),currency=v('rCurrency')||'ليرة سورية',rawId=v('rRaw');
+ const valid=before>0&&after>0&&after<=before&&unitPrice>0&&ops>=0,fmt=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+currency;
+ const available=rawId?getProductionAvailableStock(rawId):null;
+ $('previewAvailableStock').textContent=available===null?'اختر الصنف':Number(available).toLocaleString('en-US',{maximumFractionDigits:3})+' كغ';
  $('previewRawTotal').textContent=before>0&&unitPrice>0?fmt(before*unitPrice):'—';
- $('previewOps').textContent=ops>=0&&String($('rOps').value).trim()!==''?fmt(ops):'—';
+ $('previewOps').textContent=String($('rOps').value).trim()!==''&&ops>=0?fmt(ops):'—';
  $('previewGrandTotal').textContent=valid?fmt(before*unitPrice+ops):'—';
  $('previewUnitCost').textContent=valid?fmt((before*unitPrice+ops)/after):'—';
  $('previewWaste').textContent=before>0&&after>0&&after<=before?(before-after).toLocaleString('en-US',{maximumFractionDigits:3})+' كغ':'—';
- $('productionPreviewHint').textContent=valid?'هذه معاينة فقط؛ لا يتم حفظ شيء ولا يتغير المخزون إلا عند الضغط على حفظ التشغيلة.':'أدخل وزناً خاماً وناتجاً صحيحين (الناتج لا يتجاوز الخام) وسعر كيلو خام أكبر من صفر.';
+ const enough=available!==null&&before<=available+0.000001;
+ $('productionPreviewHint').textContent=!valid?'أدخل وزناً خاماً وناتجاً صحيحين (الناتج لا يتجاوز الخام) وسعر كيلو خام أكبر من صفر.':available===null?'اختر الصنف لعرض المخزون المتاح.':!enough?'تنبيه: كمية الخام المطلوبة أكبر من المخزون المتاح. لن يسمح النظام بحفظ التشغيلة.':'معاينة فقط: الحساب جاهز، والمخزون المتاح يكفي. لا يتغير المخزون قبل الحفظ.';
 }
 async function addProduction(){
  const date=v('rDate'),batchNo=v('rNo').trim(),rawId=v('rRaw'),outputId=rawId,before=num('rBefore'),after=num('rAfter'),rawUnitPrice=num('rCost'),ops=num('rOps'),currency=v('rCurrency'),notes=v('rNotes').trim();
  if(!date||!rawId||before<=0||after<=0||after>before||rawUnitPrice<=0||ops<0||!['ليرة سورية','دولار أمريكي'].includes(currency)){alert('تأكد من التاريخ والصنف والأوزان وتكلفة كيلو الخام وتكلفة التشغيل والعملة. يجب أن يكون الناتج أكبر من صفر.');return;}
  if(!supabaseClient){alert('تعذر الاتصال بقاعدة البيانات.');return;}
+  const rawProduct=cloudItems.find(p=>String(p.id)===String(rawId));if(!rawProduct){alert('لم يتم العثور على الصنف الخام. حدّث الصفحة وحاول مجدداً.');return;}
+  const available=getProductionAvailableStock(rawId);if(!Number.isFinite(available)||before>available+0.000001){alert('لا يمكن حفظ التشغيلة: المخزون المتاح من «'+rawProduct.name+'» هو '+(Number.isFinite(available)?available.toFixed(3):'غير معروف')+' كغ، بينما المطلوب '+before+' كغ.');return;}
  const rawTotalCost=rawUnitPrice*before,totalCost=rawTotalCost+ops,outputUnitCost=totalCost/after;
  if(!Number.isFinite(outputUnitCost)||outputUnitCost<=0){alert('تعذر حساب تكلفة كيلو الناتج.');return;}
  if(addProduction.saving)return;addProduction.saving=true;const saveBtn=$('productionSaveBtn');if(saveBtn)saveBtn.disabled=true;
@@ -1140,7 +1154,11 @@ function renderAll(){
  renderOpeningInventory();
  renderCloudItems();
   const prodOpts='<option value="">اختر الصنف</option>'+cloudItems.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' ('+esc(p.unit||'')+')</option>').join('');$('rRaw').innerHTML=prodOpts;
-  $('productionTable').innerHTML=!cloudProductionBatches.length?'<p class="muted">لا توجد تشغيلات إنتاج مسجلة بعد.</p>':'<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>رقم التشغيلة</th><th>الصنف الخام</th><th>كمية الخام</th><th>الصنف الناتج</th><th>كمية الناتج</th><th>الهدر</th><th>التكلفة</th><th>العملة</th><th>ملاحظات</th></tr></thead><tbody>'+cloudProductionBatches.map(b=>{const raw=cloudItems.find(p=>String(p.id)===String(b.raw_product_id)),out=cloudItems.find(p=>String(p.id)===String(b.output_product_id));return '<tr><td>'+esc(b.production_date)+'</td><td>'+esc(b.batch_no||'—')+'</td><td>'+esc(raw?.name||'صنف محذوف')+'</td><td>'+esc(b.raw_quantity)+'</td><td>'+esc(out?.name||'صنف محذوف')+'</td><td>'+esc(b.roasted_quantity)+'</td><td>'+esc((Number(b.raw_quantity)-Number(b.roasted_quantity)).toFixed(3))+'</td><td>'+esc((Number(b.raw_cost)+Number(b.operating_cost)).toFixed(2))+'</td><td>'+esc(b.currency)+'</td><td>'+esc(b.notes||'')+'</td></tr>';}).join('')+'</tbody></table></div>';
+   const batches=cloudProductionBatches.slice().sort((a,b)=>String(b.production_date||'').localeCompare(String(a.production_date||'')));
+   const totalRaw=batches.reduce((n,b)=>n+Number(b.raw_quantity||0),0),totalOutput=batches.reduce((n,b)=>n+Number(b.roasted_quantity||0),0),totalWaste=totalRaw-totalOutput;
+   $('productionStats').innerHTML='<div class="production-stat"><small>عدد التشغيلات المسجلة</small><strong>'+batches.length+'</strong></div><div class="production-stat"><small>إجمالي الخام المستخدم</small><strong>'+totalRaw.toLocaleString('en-US',{maximumFractionDigits:3})+' كغ</strong></div><div class="production-stat"><small>إجمالي الناتج المحمّص</small><strong>'+totalOutput.toLocaleString('en-US',{maximumFractionDigits:3})+' كغ</strong></div><div class="production-stat"><small>إجمالي الهدر</small><strong>'+totalWaste.toLocaleString('en-US',{maximumFractionDigits:3})+' كغ</strong></div>';
+   $('productionTable').innerHTML=!batches.length?'<div class="box muted">لا توجد تشغيلات إنتاج مسجلة بعد.</div>':'<div class="tablewrap production-table"><table><thead><tr><th>التاريخ</th><th>رقم التشغيلة</th><th>الصنف</th><th>الخام كغ</th><th>سعر كيلو الخام</th><th>تكلفة الخام</th><th>تكلفة التشغيل</th><th>الناتج كغ</th><th>الهدر كغ</th><th>تكلفة الكيلو الناتج</th><th>إجمالي التكلفة</th><th>العملة</th><th>ملاحظات</th></tr></thead><tbody>'+batches.map(b=>{const raw=cloudItems.find(p=>String(p.id)===String(b.raw_product_id)),rawQty=Number(b.raw_quantity||0),outQty=Number(b.roasted_quantity||0),rawTotal=Number(b.raw_total_cost??b.raw_cost??0),ops=Number(b.operating_cost||0),unitCost=Number(b.output_unit_cost)>0?Number(b.output_unit_cost):(outQty>0?(rawTotal+ops)/outQty:0);return '<tr><td>'+esc(b.production_date)+'</td><td>'+esc(b.batch_no||'—')+'</td><td>'+esc(raw?.name||'صنف محذوف')+'</td><td>'+rawQty.toFixed(3)+'</td><td>'+Number(b.raw_unit_price||(rawQty?rawTotal/rawQty:0)).toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+rawTotal.toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+ops.toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+outQty.toFixed(3)+'</td><td>'+(rawQty-outQty).toFixed(3)+'</td><td>'+unitCost.toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+(rawTotal+ops).toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+esc(b.currency)+'</td><td>'+esc(b.notes||'—')+'</td></tr>';}).join('')+'</tbody></table></div>';
+   updateProductionPreview();
  $('expensesTable').innerHTML=table('expenses',[['date','التاريخ'],['type','البيان'],['amount','المبلغ'],['currency','العملة']]);
  $('cashTable').innerHTML=table('cash',[['date','التاريخ'],['type','الحركة'],['desc','البيان'],['amount','المبلغ'],['currency','العملة']]);
  const all=[...db.sales.map(x=>({d:x.date,t:'بيع: '+x.person+' — '+x.total+' '+x.currency})),...db.purchases.map(x=>({d:x.date,t:'شراء: '+x.person+' — '+x.total+' '+x.currency}))].slice(-6).reverse();
