@@ -685,11 +685,7 @@ async function deleteCloudItem(id){
 function isMovementAfterOpening(movement,opening){
  if(!opening)return true;
  const movementDate=String(movement.date||''),openingDate=String(opening.count_date||'');
- if(movementDate>openingDate)return true;
- if(movementDate<openingDate)return false;
- const movementTime=Date.parse(movement.createdAt||movement.created_at||'');
- const openingTime=Date.parse(opening.created_at||'');
- return Number.isFinite(movementTime)&&Number.isFinite(openingTime)&&movementTime>openingTime;
+ return movementDate>openingDate;
 }
 function getCurrentItemStock(product,opening){
  const base=Number(opening?.quantity||0),date=opening?.count_date||'';
