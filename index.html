@@ -694,7 +694,7 @@ function isMovementAfterOpening(movement,opening){
 function getCurrentItemStock(product,opening){
  const base=Number(opening?.quantity||0),date=opening?.count_date||'';
  const bought=cloudPurchases.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,opening)).reduce((sum,x)=>sum+Number(x.qty||0),0);
- const sold=cloudSales.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&(!date||String(x.date||'')>date)).reduce((sum,x)=>sum+Number(x.qty||0),0);
+ const sold=cloudSales.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,opening)).reduce((sum,x)=>sum+Number(x.qty||0),0);
  return base+bought-sold;
 }
 function renderCloudItems(){
