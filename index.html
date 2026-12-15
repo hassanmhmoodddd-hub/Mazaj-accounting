@@ -905,7 +905,7 @@ async function addItem(){
 async function addProduction(){
  const date=v('rDate'),batchNo=v('rNo').trim(),rawId=v('rRaw'),outputId=v('rOutput'),before=num('rBefore'),after=num('rAfter'),rawCost=num('rCost'),ops=num('rOps'),currency=v('rCurrency'),notes=v('rNotes').trim();
  if(!date||!rawId||!outputId||before<=0||after<0||after>before||rawCost<0||ops<0||!['ليرة سورية','دولار أمريكي'].includes(currency)){alert('تأكد من التاريخ والصنفين والأوزان والتكاليف والعملة.');return;}
- if(!supabaseClient||!currentUser){alert('سجّل الدخول أولاً لحفظ التشغيلة سحابياً.');return;}
+ if(!supabaseClient){alert('تعذر الاتصال بقاعدة البيانات.');return;}
  try{
   const {error}=await supabaseClient.from('production_batches').insert({batch_no:batchNo||null,production_date:date,raw_product_id:rawId,raw_quantity:before,roasted_quantity:after,output_product_id:outputId,raw_cost:rawCost,operating_cost:ops,currency,notes:notes||null});
   if(error)throw error;
