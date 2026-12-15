@@ -129,11 +129,11 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div id="inventoryTable"></div></section>
 <section id="production" class="view"><h1>التحميص والإنتاج والتعبئة</h1><div class="box"><div class="grid">
 <div><label>التاريخ</label><input id="rDate" type="date"></div><div><label>رقم التشغيلة</label><input id="rNo"></div>
-<div><label>الصنف الخام</label><select id="rRaw"><option value="">اختر الصنف الخام</option></select></div><div><label>وزن قبل التحميص (كغ)</label><input id="rBefore" type="number" min="0" step=".001"></div>
-<div><label>وزن بعد التحميص (كغ)</label><input id="rAfter" type="number" min="0" step=".001"></div>
-<div><label>سعر كيلو الخام</label><input id="rCost" type="number" min="0" step=".01"></div><div><label>تكلفة التشغيل</label><input id="rOps" type="number" min="0" step=".01"></div><div><label>العملة</label><select id="rCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div>
+<div><label>الصنف الخام</label><select id="rRaw"><option value="">اختر الصنف الخام</option></select></div><div><label>وزن قبل التحميص (كغ)</label><input id="rBefore" type="number" min="0" step=".001" oninput="updateProductionPreview()"></div>
+<div><label>وزن بعد التحميص (كغ)</label><input id="rAfter" type="number" min="0" step=".001" oninput="updateProductionPreview()"></div>
+<div><label>سعر كيلو الخام</label><input id="rCost" type="number" min="0" step=".01" oninput="updateProductionPreview()"></div><div><label>تكلفة التشغيل</label><input id="rOps" type="number" min="0" step=".01" oninput="updateProductionPreview()"></div><div><label>العملة</label><select id="rCurrency" onchange="updateProductionPreview()"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div>
 <div><label>الصنف الناتج</label><input id="rOutputDisplay" value="نفس الصنف الخام" readonly></div><div><label>ملاحظات</label><input id="rNotes"></div></div>
-<button class="action" id="productionSaveBtn" onclick="addProduction()">حفظ التشغيلة</button></div><div id="productionTable"></div></section>
+<div id="productionCostPreview" class="box" style="margin-top:12px;background:#f7f9fc"><strong>معاينة تكلفة التشغيلة</strong><p class="muted" id="productionPreviewHint">أدخل وزن الخام والناتج وسعر كيلو الخام لعرض الحساب قبل الحفظ.</p><div class="grid"><div>تكلفة الخام الإجمالية: <strong id="previewRawTotal">—</strong></div><div>تكلفة التشغيل: <strong id="previewOps">—</strong></div><div>إجمالي التكلفة: <strong id="previewGrandTotal">—</strong></div><div>تكلفة كيلو الناتج: <strong id="previewUnitCost">—</strong></div><div>الهدر: <strong id="previewWaste">—</strong></div></div></div><button class="action" id="productionSaveBtn" onclick="addProduction()">حفظ التشغيلة</button></div><div id="productionTable"></div></section>
 <section id="expenses" class="view"><h1>المصروفات</h1><div class="box"><div class="grid">
 <div><label>التاريخ</label><input id="eDate" type="date"></div><div><label>نوع المصروف</label><input id="eType" placeholder="كهرباء، أجور، نقل..."></div>
 <div><label>المبلغ</label><input id="eAmount" type="number" min="0"></div>
@@ -911,6 +911,17 @@ async function addItem(){
   console.error('Mazaj save item error:',error);
   msg('itemsMsg','لم يتم الحفظ: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
  }
+}
+function updateProductionPreview(){
+ const before=num('rBefore'),after=num('rAfter'),unitPrice=num('rCost'),ops=num('rOps'),currency=v('rCurrency')||'ليرة سورية';
+ const valid=before>0&&after>0&&after<=before&&unitPrice>0&&ops>=0;
+ const fmt=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+currency;
+ $('previewRawTotal').textContent=before>0&&unitPrice>0?fmt(before*unitPrice):'—';
+ $('previewOps').textContent=ops>=0&&String($('rOps').value).trim()!==''?fmt(ops):'—';
+ $('previewGrandTotal').textContent=valid?fmt(before*unitPrice+ops):'—';
+ $('previewUnitCost').textContent=valid?fmt((before*unitPrice+ops)/after):'—';
+ $('previewWaste').textContent=before>0&&after>0&&after<=before?(before-after).toLocaleString('en-US',{maximumFractionDigits:3})+' كغ':'—';
+ $('productionPreviewHint').textContent=valid?'هذه معاينة فقط؛ لا يتم حفظ شيء ولا يتغير المخزون إلا عند الضغط على حفظ التشغيلة.':'أدخل وزناً خاماً وناتجاً صحيحين (الناتج لا يتجاوز الخام) وسعر كيلو خام أكبر من صفر.';
 }
 async function addProduction(){
  const date=v('rDate'),batchNo=v('rNo').trim(),rawId=v('rRaw'),outputId=rawId,before=num('rBefore'),after=num('rAfter'),rawUnitPrice=num('rCost'),ops=num('rOps'),currency=v('rCurrency'),notes=v('rNotes').trim();
