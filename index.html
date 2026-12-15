@@ -216,11 +216,11 @@ async function loadCloudData(){
    ...(suppliers||[]).map(x=>({...x,type:'مورد',cloud:true}))
   ];
   cloudItems=(products||[]).map(x=>({...x,cloud:true}));
-  const {data:openingRows,error:openingError}=await supabaseClient.from('inventory_opening_balances').select('id,product_id,quantity,count_date,notes').order('count_date',{ascending:false});
+  const {data:openingRows,error:openingError}=await supabaseClient.from('inventory_opening_balances').select('id,product_id,quantity,count_date,notes,created_at').order('count_date',{ascending:false});
   if(openingError)throw openingError;
   openingInventory=openingRows||[];
   const {data:salesData,error:salesError}=await supabaseClient.from('sales')
-   .select('id,customer_id,invoice_date,invoice_no,total,currency,sale_type')
+   .select('id,customer_id,invoice_date,invoice_no,total,currency,sale_type,created_at')
    .order('invoice_date',{ascending:false});
   if(salesError)throw salesError;
   cloudSalesInvoices=salesData||[];
@@ -231,12 +231,12 @@ async function loadCloudData(){
   if(customerPaymentsError)throw customerPaymentsError;
   const {data:supplierPayments,error:supplierPaymentsError}=await supabaseClient.from('supplier_payments').select('id,supplier_id,amount,payment_date,notes,currency').order('payment_date',{ascending:false});
   if(supplierPaymentsError)throw supplierPaymentsError;
-  const {data:purchasesData,error:purchasesError}=await supabaseClient.from('purchases').select('id,supplier_id,invoice_date,invoice_no,total,currency,notes').order('invoice_date',{ascending:false});
+  const {data:purchasesData,error:purchasesError}=await supabaseClient.from('purchases').select('id,supplier_id,invoice_date,invoice_no,total,currency,notes,created_at').order('invoice_date',{ascending:false});
   if(purchasesError)throw purchasesError;
   const {data:purchaseItems,error:purchaseItemsError}=await supabaseClient.from('purchase_items').select('id,purchase_id,product_id,quantity,unit_price,total');
   if(purchaseItemsError)throw purchaseItemsError;
   cloudPurchaseInvoices=purchasesData||[];
-  cloudPurchases=(purchasesData||[]).flatMap(purchase=>{const supplier=(suppliers||[]).find(x=>x.id===purchase.supplier_id);const items=(purchaseItems||[]).filter(x=>x.purchase_id===purchase.id);if(!items.length)return [{id:purchase.id,date:purchase.invoice_date,no:purchase.invoice_no||'',person:supplier?.name||'—',item:'—',qty:'—',total:purchase.total,currency:purchase.currency||'غير محددة',remaining:'—',cloud:true}];return items.map(item=>{const product=(products||[]).find(x=>x.id===item.product_id);return {id:purchase.id,itemId:item.id,productId:item.product_id,unitPrice:item.unit_price,supplierId:purchase.supplier_id,date:purchase.invoice_date,no:purchase.invoice_no||'',person:supplier?.name||'—',item:product?.name||'—',qty:item.quantity,total:purchase.total,currency:purchase.currency||'غير محددة',remaining:'—',cloud:true};});});
+  cloudPurchases=(purchasesData||[]).flatMap(purchase=>{const supplier=(suppliers||[]).find(x=>x.id===purchase.supplier_id);const items=(purchaseItems||[]).filter(x=>x.purchase_id===purchase.id);if(!items.length)return [{id:purchase.id,date:purchase.invoice_date,no:purchase.invoice_no||'',person:supplier?.name||'—',item:'—',qty:'—',total:purchase.total,currency:purchase.currency||'غير محددة',remaining:'—',cloud:true}];return items.map(item=>{const product=(products||[]).find(x=>x.id===item.product_id);return {id:purchase.id,itemId:item.id,productId:item.product_id,unitPrice:item.unit_price,supplierId:purchase.supplier_id,date:purchase.invoice_date,createdAt:purchase.created_at,no:purchase.invoice_no||'',person:supplier?.name||'—',item:product?.name||'—',qty:item.quantity,total:purchase.total,currency:purchase.currency||'غير محددة',remaining:'—',cloud:true};});});
   cloudCustomerPayments=(customerPayments||[]).map(p=>({...p,person:(customers||[]).find(x=>x.id===p.customer_id)?.name||'—',kind:'customer'}));
   cloudSupplierPayments=(supplierPayments||[]).map(p=>({...p,person:(suppliers||[]).find(x=>x.id===p.supplier_id)?.name||'—',kind:'supplier'}));
   cloudSales=(salesData||[]).flatMap(sale=>{
@@ -245,7 +245,7 @@ async function loadCloudData(){
    if(!items.length)return [{id:sale.id,date:sale.invoice_date,no:sale.invoice_no||'',person:customer?.name||'—',item:'—',type:sale.sale_type||'',qty:'—',unitPrice:0,total:sale.total,currency:sale.currency,remaining:'—',cloud:true}];
    return items.map(item=>{
     const product=(products||[]).find(x=>x.id===item.product_id);
-    return {id:sale.id,date:sale.invoice_date,no:sale.invoice_no||'',person:customer?.name||'—',productId:item.product_id,item:product?.name||'—',type:sale.sale_type||'',qty:item.quantity,unitPrice:item.unit_price,total:sale.total,currency:sale.currency,remaining:'—',cloud:true};
+    return {id:sale.id,date:sale.invoice_date,createdAt:sale.created_at,no:sale.invoice_no||'',person:customer?.name||'—',productId:item.product_id,item:product?.name||'—',type:sale.sale_type||'',qty:item.quantity,unitPrice:item.unit_price,total:sale.total,currency:sale.currency,remaining:'—',cloud:true};
    });
   });
   renderAll();
@@ -682,9 +682,18 @@ async function deleteCloudItem(id){
   await loadCloudData();msg('itemsMsg','تم حذف الصنف.');
  }catch(error){msg('itemsMsg','تعذر حذف الصنف: '+(error.message||'تحقق من الصلاحيات.'));}
 }
+function isMovementAfterOpening(movement,opening){
+ if(!opening)return true;
+ const movementDate=String(movement.date||''),openingDate=String(opening.count_date||'');
+ if(movementDate>openingDate)return true;
+ if(movementDate<openingDate)return false;
+ const movementTime=Date.parse(movement.createdAt||movement.created_at||'');
+ const openingTime=Date.parse(opening.created_at||'');
+ return Number.isFinite(movementTime)&&Number.isFinite(openingTime)&&movementTime>openingTime;
+}
 function getCurrentItemStock(product,opening){
  const base=Number(opening?.quantity||0),date=opening?.count_date||'';
- const bought=cloudPurchases.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&(!date||String(x.date||'')>date)).reduce((sum,x)=>sum+Number(x.qty||0),0);
+ const bought=cloudPurchases.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,opening)).reduce((sum,x)=>sum+Number(x.qty||0),0);
  const sold=cloudSales.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&(!date||String(x.date||'')>date)).reduce((sum,x)=>sum+Number(x.qty||0),0);
  return base+bought-sold;
 }
@@ -699,8 +708,8 @@ function renderCloudItems(){
 function getInventoryValuation(product){
  const inv=openingInventory.filter(x=>String(x.product_id)===String(product.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;
  const startDate=inv?.count_date||'';
- const purchases=cloudPurchases.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&(!startDate||String(x.date||'')>startDate));
- const sales=cloudSales.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&(!startDate||String(x.date||'')>startDate));
+ const purchases=cloudPurchases.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv));
+ const sales=cloudSales.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv));
  const currencies=['ليرة سورية','دولار أمريكي'],qtyByCurrency={},costByCurrency={};
  currencies.forEach(c=>{qtyByCurrency[c]=0;costByCurrency[c]={qty:0,cost:0};});
  purchases.forEach(x=>{
@@ -725,7 +734,7 @@ function getInventoryValuation(product){
  const events=[];
  purchases.forEach(x=>events.push({date:String(x.date||''),kind:'purchase',row:x}));
  sales.forEach(x=>events.push({date:String(x.date||''),kind:'sale',row:x}));
- events.sort((a,b)=>a.date.localeCompare(b.date)||(a.kind===b.kind?0:a.kind==='purchase'?-1:1));
+ events.sort((a,b)=>a.date.localeCompare(b.date)||(Date.parse(a.row.createdAt||'')||0)-(Date.parse(b.row.createdAt||'')||0)||(a.kind===b.kind?0:a.kind==='purchase'?-1:1));
  const lots=[],openingRemaining=openingLots.map(x=>({...x,remaining:x.qty}));
  let uncostedSales=0;
  function consume(qty){
@@ -828,9 +837,9 @@ function showItemMovements(productId){
  const inv=openingInventory.filter(x=>String(x.product_id)===String(p.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;
  const startDate=inv?.count_date||'',events=[];
  if(inv)events.push({date:startDate,type:'جرد افتتاحي',qty:Number(inv.quantity||0),note:inv.notes||''});
- cloudPurchases.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&(!startDate||String(x.date||'')>startDate)).forEach(x=>events.push({date:x.date||'',type:'شراء',qty:Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||'')}));
- cloudSales.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&(!startDate||String(x.date||'')>startDate)).forEach(x=>events.push({date:x.date||'',type:'بيع',qty:-Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||'')}));
- events.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+ cloudPurchases.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv)).forEach(x=>events.push({date:x.date||'',type:'شراء',qty:Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||'')}));
+ cloudSales.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv)).forEach(x=>events.push({date:x.date||'',type:'بيع',qty:-Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||'')}));
+ events.sort((a,b)=>String(a.date).localeCompare(String(b.date))||(Date.parse(a.createdAt||'')||0)-(Date.parse(b.createdAt||'')||0));
  let balance=0;panel.style.display='block';
  panel.innerHTML='<h3 style="margin-top:0">سجل حركة: '+esc(p.name)+'</h3><p class="muted">الوحدة: '+esc(p.unit||'')+' — الحركات بعد آخر جرد افتتاحي، أو جميع الحركات إذا لم يوجد جرد.</p>'+
  (events.length?'<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>نوع الحركة</th><th>الداخل</th><th>الخارج</th><th>الرصيد بعد الحركة</th><th>التفاصيل</th></tr></thead><tbody>'+events.map(e=>{balance+=e.qty;return '<tr><td>'+esc(e.date)+'</td><td>'+esc(e.type)+'</td><td>'+esc(e.qty>0?e.qty:0)+'</td><td>'+esc(e.qty<0?Math.abs(e.qty):0)+'</td><td><strong>'+esc(balance)+'</strong></td><td>'+esc(e.note)+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="muted">لا توجد حركات مسجلة لهذا الصنف ضمن الفترة المعروضة.</p>')+
