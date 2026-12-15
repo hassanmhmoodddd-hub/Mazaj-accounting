@@ -116,7 +116,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>التصنيف</label><select id="itemCat"><option>مكسرات</option><option>بزر وتسالي</option><option>قهوة</option><option>بهارات</option><option>مواد تعبئة</option><option>أخرى</option></select></div>
 <div><label>وحدة القياس</label><select id="itemUnit"><option>كغ</option><option>غرام</option><option>قطعة</option><option>كرتونة</option></select></div>
 <div><label>حد التنبيه</label><input id="itemMin" type="number" min="0" value="5"></div></div>
-<button class="action" onclick="addItem()">إضافة صنف</button><div id="itemsMsg" class="muted"></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="light" type="button" onclick="showInventoryValuation()">قيمة المخزون</button><button class="light" type="button" onclick="showInventoryReport()">تقارير المخزون</button></div><div id="itemsTable"></div><div id="itemMovementPanel" class="box" style="display:none;margin-top:16px"></div><div id="inventoryValuationPanel" class="box" style="display:none;margin-top:16px"></div><div id="inventoryReportPanel" class="box" style="display:none;margin-top:16px"></div></section>
+<button class="action" onclick="addItem()">إضافة صنف</button><div id="itemsMsg" class="muted"></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="light" type="button" onclick="showInventoryValuation()">قيمة المخزون</button><button class="light" type="button" onclick="showInventoryReport()">تقارير المخزون</button><button class="action" type="button" onclick="showInventoryAdjustment()">تسوية الجرد</button></div><div id="itemsTable"></div><div id="itemMovementPanel" class="box" style="display:none;margin-top:16px"></div><div id="inventoryValuationPanel" class="box" style="display:none;margin-top:16px"></div><div id="inventoryReportPanel" class="box" style="display:none;margin-top:16px"></div><div id="inventoryAdjustmentPanel" class="box" style="display:none;margin-top:16px"></div></section>
 <section id="inventory" class="view"><h1>جرد المخزون الافتتاحي</h1>
 <div class="notice">سجّل الكميات الموجودة فعلياً بالمحمصة عند بدء استخدام المخزون. هذا الجرد لا ينشئ فاتورة شراء ولا يؤثر على أرصدة الموردين.</div>
 <div class="box"><div class="grid">
@@ -200,7 +200,7 @@ async function logoutMazaj(){
  try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;$('loginPassword').value='';}
  catch(error){alert('تعذر تسجيل الخروج. تحقق من الإنترنت.');}
 }
-let cloudPeople=[],cloudItems=[],openingInventory=[],cloudSales=[],cloudSalesInvoices=[],cloudPurchases=[],cloudPurchaseInvoices=[],cloudCustomerPayments=[],cloudSupplierPayments=[],cloudLoadInProgress=false;
+let cloudPeople=[],cloudItems=[],openingInventory=[],inventoryAdjustments=[],cloudSales=[],cloudSalesInvoices=[],cloudPurchases=[],cloudPurchaseInvoices=[],cloudCustomerPayments=[],cloudSupplierPayments=[],cloudLoadInProgress=false;
 async function loadCloudData(){
  if(cloudLoadInProgress)return;
  cloudLoadInProgress=true;
@@ -219,6 +219,9 @@ async function loadCloudData(){
   const {data:openingRows,error:openingError}=await supabaseClient.from('inventory_opening_balances').select('id,product_id,quantity,count_date,notes,created_at').order('count_date',{ascending:false});
   if(openingError)throw openingError;
   openingInventory=openingRows||[];
+  const {data:adjustmentRows,error:adjustmentError}=await supabaseClient.from('inventory_adjustments').select('id,product_id,adjustment_date,system_quantity,counted_quantity,quantity_change,notes,user_id,created_at').order('created_at',{ascending:true});
+  if(adjustmentError)throw adjustmentError;
+  inventoryAdjustments=adjustmentRows||[];
   const {data:salesData,error:salesError}=await supabaseClient.from('sales')
    .select('id,customer_id,invoice_date,invoice_no,total,currency,sale_type,created_at')
    .order('invoice_date',{ascending:false});
@@ -687,11 +690,13 @@ function isMovementAfterOpening(movement,opening){
  const movementDate=String(movement.date||''),openingDate=String(opening.count_date||'');
  return movementDate>openingDate;
 }
+function isAdjustmentAfterOpening(a,o){if(!o)return true;const oc=Date.parse(o.created_at||''),ac=Date.parse(a.created_at||'');if(Number.isFinite(oc)&&Number.isFinite(ac))return ac>oc;return String(a.adjustment_date||'')>String(o.count_date||'');}
 function getCurrentItemStock(product,opening){
- const base=Number(opening?.quantity||0),date=opening?.count_date||'';
+ const base=Number(opening?.quantity||0);
  const bought=cloudPurchases.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,opening)).reduce((sum,x)=>sum+Number(x.qty||0),0);
  const sold=cloudSales.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,opening)).reduce((sum,x)=>sum+Number(x.qty||0),0);
- return base+bought-sold;
+ const adjusted=inventoryAdjustments.filter(x=>String(x.product_id)===String(product.id)&&isAdjustmentAfterOpening(x,opening)).reduce((sum,x)=>sum+Number(x.quantity_change||0),0);
+ return base+bought-sold+adjusted;
 }
 function renderCloudItems(){
  const host=$('itemsTable');
@@ -706,6 +711,7 @@ function getInventoryValuation(product){
  const startDate=inv?.count_date||'';
  const purchases=cloudPurchases.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv));
  const sales=cloudSales.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv));
+ const adjustments=inventoryAdjustments.filter(x=>String(x.product_id)===String(product.id)&&isAdjustmentAfterOpening(x,inv));
  const currencies=['ليرة سورية','دولار أمريكي'],qtyByCurrency={},costByCurrency={};
  currencies.forEach(c=>{qtyByCurrency[c]=0;costByCurrency[c]={qty:0,cost:0};});
  purchases.forEach(x=>{
@@ -730,6 +736,7 @@ function getInventoryValuation(product){
  const events=[];
  purchases.forEach(x=>events.push({date:String(x.date||''),kind:'purchase',row:x}));
  sales.forEach(x=>events.push({date:String(x.date||''),kind:'sale',row:x}));
+ adjustments.forEach(x=>events.push({date:String(x.adjustment_date||''),kind:'adjustment',row:{...x,createdAt:x.created_at,qty:Number(x.quantity_change||0)}}));
  events.sort((a,b)=>a.date.localeCompare(b.date)||(Date.parse(a.row.createdAt||'')||0)-(Date.parse(b.row.createdAt||'')||0)||(a.kind===b.kind?0:a.kind==='purchase'?-1:1));
  const lots=[],openingRemaining=openingLots.map(x=>({...x,remaining:x.qty}));
  let uncostedSales=0;
@@ -755,7 +762,8 @@ function getInventoryValuation(product){
   const x=e.row;
   if(e.kind==='purchase'){
    lots.push({currency:currencies.includes(x.currency)?x.currency:'غير مسعّر',qty:Number(x.qty),remaining:Number(x.qty),unitCost:Number.isFinite(Number(x.unitPrice))&&Number(x.unitPrice)>=0?Number(x.unitPrice):null,opening:false});
-  }else consume(Number(x.qty));
+  }else if(e.kind==='adjustment'&&Number(x.qty)>0){lots.push({currency:'غير مسعّر',qty:Number(x.qty),remaining:Number(x.qty),unitCost:null,opening:false});}
+  else consume(Math.abs(Number(x.qty)));
  });
  const valueByCurrency={'ليرة سورية':0,'دولار أمريكي':0};
  let unpricedQty=0;
@@ -835,6 +843,7 @@ function showItemMovements(productId){
  if(inv)events.push({date:startDate,type:'جرد افتتاحي',qty:Number(inv.quantity||0),note:inv.notes||''});
  cloudPurchases.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv)).forEach(x=>events.push({date:x.date||'',createdAt:x.createdAt||'',type:'شراء',qty:Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||'')}));
  cloudSales.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv)).forEach(x=>events.push({date:x.date||'',createdAt:x.createdAt||'',type:'بيع',qty:-Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||'')}));
+ inventoryAdjustments.filter(x=>String(x.product_id)===String(p.id)&&isAdjustmentAfterOpening(x,inv)).forEach(x=>events.push({date:x.adjustment_date||'',createdAt:x.created_at||'',type:Number(x.quantity_change)>=0?'تسوية زيادة':'تسوية نقص',qty:Number(x.quantity_change||0),note:(x.notes||'تسوية جرد')+' — النظام: '+x.system_quantity+'، الفعلي: '+x.counted_quantity}));
  events.sort((a,b)=>String(a.date).localeCompare(String(b.date))||(Date.parse(a.createdAt||'')||0)-(Date.parse(b.createdAt||'')||0));
  let balance=0;panel.style.display='block';
  panel.innerHTML='<h3 style="margin-top:0">سجل حركة: '+esc(p.name)+'</h3><p class="muted">الوحدة: '+esc(p.unit||'')+' — الحركات بعد آخر جرد افتتاحي، أو جميع الحركات إذا لم يوجد جرد.</p>'+
@@ -842,6 +851,37 @@ function showItemMovements(productId){
  '<p><strong>الرصيد الحالي حسب السجل: '+esc(balance)+' '+esc(p.unit||'')+'</strong></p><button class="light" onclick="$(\'itemMovementPanel\').style.display=\'none\'">إغلاق السجل</button>';
  panel.scrollIntoView({behavior:'smooth',block:'start'});
 }
+
+function showInventoryAdjustment(){
+ const panel=$('inventoryAdjustmentPanel');if(!panel)return;panel.style.display='block';
+ panel.innerHTML='<h3 style="margin-top:0">تسوية الجرد</h3><p class="muted">أدخل الكمية الفعلية بعد العد. سيحسب النظام الفرق مقارنة برصيد النظام ويسجله كحركة مستقلة، دون تغيير الجرد الافتتاحي أو الفواتير.</p>'+
+ '<div class="grid"><div><label>الصنف</label><select id="adjustProduct" onchange="updateAdjustmentSystemQty()"><option value="">اختر الصنف</option>'+cloudItems.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' ('+esc(p.unit||'')+')</option>').join('')+'</select></div>'+
+ '<div><label>كمية النظام الحالية</label><input id="adjustSystemQty" readonly></div><div><label>الكمية الفعلية بعد العد</label><input id="adjustCountedQty" type="number" min="0" step="0.001" oninput="updateAdjustmentPreview()"></div>'+
+ '<div><label>تاريخ التسوية</label><input id="adjustDate" type="date" value="'+new Date().toLocaleDateString('en-CA')+'"></div><div><label>ملاحظات</label><input id="adjustNotes" placeholder="سبب الفرق (اختياري)"></div></div>'+
+ '<div id="adjustPreview" class="muted" style="margin:10px 0">اختر الصنف وأدخل الكمية الفعلية.</div>'+
+ '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="action" type="button" onclick="saveInventoryAdjustment()">حفظ التسوية</button><button class="light" type="button" onclick="$(\'inventoryAdjustmentPanel\').style.display=\'none\'">إغلاق</button></div>';
+ panel.scrollIntoView({behavior:'smooth',block:'start'});updateAdjustmentSystemQty();
+}
+function updateAdjustmentSystemQty(){
+ const id=$('adjustProduct')?.value||'',p=cloudItems.find(x=>String(x.id)===String(id)),inv=openingInventory.filter(x=>String(x.product_id)===String(id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;
+ if($('adjustSystemQty'))$('adjustSystemQty').value=p?getCurrentItemStock(p,inv):'';updateAdjustmentPreview();
+}
+function updateAdjustmentPreview(){
+ const id=$('adjustProduct')?.value||'',p=cloudItems.find(x=>String(x.id)===String(id)),raw=$('adjustCountedQty')?.value,host=$('adjustPreview');if(!host)return;
+ if(!p||raw===''||raw===undefined||!Number.isFinite(Number(raw))||Number(raw)<0){host.textContent='اختر الصنف وأدخل الكمية الفعلية.';return;}
+ const inv=openingInventory.filter(x=>String(x.product_id)===String(id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null,diff=Number(raw)-getCurrentItemStock(p,inv);
+ host.textContent=diff>0?'الفرق: زيادة '+diff+' '+(p.unit||''):diff<0?'الفرق: نقص '+Math.abs(diff)+' '+(p.unit||''):'لا يوجد فرق؛ الكمية مطابقة للنظام.';
+}
+async function saveInventoryAdjustment(){
+ const id=$('adjustProduct')?.value||'',p=cloudItems.find(x=>String(x.id)===String(id)),raw=$('adjustCountedQty')?.value,counted=Number(raw),date=$('adjustDate')?.value||new Date().toLocaleDateString('en-CA'),notes=$('adjustNotes')?.value.trim()||'';
+ if(!p){alert('اختر الصنف أولاً.');return;}if(raw===''||!Number.isFinite(counted)||counted<0){alert('أدخل كمية فعلية صحيحة.');return;}
+ const inv=openingInventory.filter(x=>String(x.product_id)===String(id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null,system=getCurrentItemStock(p,inv),diff=counted-system;
+ if(Math.abs(diff)<0.0000001){alert('الكمية مطابقة للنظام؛ لا توجد تسوية.');return;}
+ if(!confirm('تأكيد تسوية الصنف '+p.name+'؟\\nكمية النظام: '+system+'\\nالكمية الفعلية: '+counted+'\\nالفرق: '+diff))return;
+ try{const {error}=await supabaseClient.from('inventory_adjustments').insert({product_id:p.id,adjustment_date:date,system_quantity:system,counted_quantity:counted,quantity_change:diff,notes});if(error)throw error;await loadCloudData();showInventoryAdjustment();alert('تم حفظ تسوية الجرد وتحديث المخزون.');}
+ catch(error){alert('تعذر حفظ التسوية: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}
+}
+
 async function addItem(){
  const name=v('itemName');
  if(!name){msg('itemsMsg','أدخل اسم الصنف أولاً.');return;}
