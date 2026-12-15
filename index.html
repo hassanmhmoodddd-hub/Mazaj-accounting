@@ -131,9 +131,9 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>التاريخ</label><input id="rDate" type="date"></div><div><label>رقم التشغيلة</label><input id="rNo"></div>
 <div><label>الصنف الخام</label><select id="rRaw"><option value="">اختر الصنف الخام</option></select></div><div><label>وزن قبل التحميص (كغ)</label><input id="rBefore" type="number" min="0" step=".001"></div>
 <div><label>وزن بعد التحميص (كغ)</label><input id="rAfter" type="number" min="0" step=".001"></div>
-<div><label>تكلفة الخام</label><input id="rCost" type="number" min="0" step=".01"></div><div><label>تكلفة التشغيل</label><input id="rOps" type="number" min="0" step=".01"></div><div><label>العملة</label><select id="rCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div>
+<div><label>سعر كيلو الخام</label><input id="rCost" type="number" min="0" step=".01"></div><div><label>تكلفة التشغيل</label><input id="rOps" type="number" min="0" step=".01"></div><div><label>العملة</label><select id="rCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div>
 <div><label>الصنف الناتج</label><input id="rOutputDisplay" value="نفس الصنف الخام" readonly></div><div><label>ملاحظات</label><input id="rNotes"></div></div>
-<button class="action" onclick="addProduction()">حفظ التشغيلة</button></div><div id="productionTable"></div></section>
+<button class="action" id="productionSaveBtn" onclick="addProduction()">حفظ التشغيلة</button></div><div id="productionTable"></div></section>
 <section id="expenses" class="view"><h1>المصروفات</h1><div class="box"><div class="grid">
 <div><label>التاريخ</label><input id="eDate" type="date"></div><div><label>نوع المصروف</label><input id="eType" placeholder="كهرباء، أجور، نقل..."></div>
 <div><label>المبلغ</label><input id="eAmount" type="number" min="0"></div>
@@ -918,12 +918,13 @@ async function addProduction(){
  if(!supabaseClient){alert('تعذر الاتصال بقاعدة البيانات.');return;}
  const rawTotalCost=rawUnitPrice*before,totalCost=rawTotalCost+ops,outputUnitCost=totalCost/after;
  if(!Number.isFinite(outputUnitCost)||outputUnitCost<=0){alert('تعذر حساب تكلفة كيلو الناتج.');return;}
+ if(addProduction.saving)return;addProduction.saving=true;const saveBtn=$('productionSaveBtn');if(saveBtn)saveBtn.disabled=true;
  try{
   const {error}=await supabaseClient.from('production_batches').insert({batch_no:batchNo||null,production_date:date,raw_product_id:rawId,raw_quantity:before,roasted_quantity:after,output_product_id:outputId,raw_cost:rawTotalCost,raw_unit_price:rawUnitPrice,raw_total_cost:rawTotalCost,output_unit_cost:outputUnitCost,operating_cost:ops,currency,notes:notes||null});
   if(error)throw error;
   $('rNo').value='';$('rBefore').value='';$('rAfter').value='';$('rCost').value='';$('rOps').value='';$('rNotes').value='';
   await loadCloudData();renderAll();alert('تم حفظ تشغيلة الإنتاج. تم احتساب تكلفة الكيلو وإدخال استهلاك الخام والناتج في المخزون وسجل الحركة.');
- }catch(error){console.error('Mazaj production save error:',error);alert('لم يتم حفظ التشغيلة: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}
+ }catch(error){console.error('Mazaj production save error:',error);alert('لم يتم حفظ التشغيلة: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}finally{addProduction.saving=false;const saveBtn=$('productionSaveBtn');if(saveBtn)saveBtn.disabled=false;}
 }
 function addExpense(){if(num('eAmount')<=0){alert('أدخل مبلغاً صحيحاً.');return;}add('expenses',{date:v('eDate'),type:v('eType'),amount:num('eAmount'),currency:v('eCurrency'),note:v('eNote')});}
 function addCash(){if(num('cAmount')<=0){alert('أدخل مبلغاً صحيحاً.');return;}add('cash',{date:v('cDate'),type:v('cType'),desc:v('cDesc'),amount:num('cAmount'),currency:v('cCurrency')});}
