@@ -129,7 +129,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div id="inventoryTable"></div></section>
 <section id="production" class="view"><h1>التحميص والإنتاج والتعبئة</h1><div class="box"><div class="grid">
 <div><label>التاريخ</label><input id="rDate" type="date"></div><div><label>رقم التشغيلة</label><input id="rNo"></div>
-<div><label>الصنف الخام</label><input id="rRaw"></div><div><label>وزن قبل التحميص (كغ)</label><input id="rBefore" type="number" min="0" step=".001"></div>
+<div><label>الصنف الخام</label><select id="rRaw"><option value="">اختر الصنف الخام</option></select></div><div><label>وزن قبل التحميص (كغ)</label><input id="rBefore" type="number" min="0" step=".001"></div>
 <div><label>وزن بعد التحميص (كغ)</label><input id="rAfter" type="number" min="0" step=".001"></div>
 <div><label>تكلفة الخام</label><input id="rCost" type="number" min="0"></div><div><label>تكلفة التشغيل</label><input id="rOps" type="number" min="0"></div>
 <div><label>الصنف الناتج</label><input id="rOutput"></div></div>
@@ -200,7 +200,7 @@ async function logoutMazaj(){
  try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;$('loginPassword').value='';}
  catch(error){alert('تعذر تسجيل الخروج. تحقق من الإنترنت.');}
 }
-let cloudPeople=[],cloudItems=[],openingInventory=[],inventoryAdjustments=[],cloudSales=[],cloudSalesInvoices=[],cloudPurchases=[],cloudPurchaseInvoices=[],cloudCustomerPayments=[],cloudSupplierPayments=[],cloudLoadInProgress=false;
+let cloudPeople=[],cloudItems=[],openingInventory=[],inventoryAdjustments=[],cloudSales=[],cloudSalesInvoices=[],cloudPurchases=[],cloudPurchaseInvoices=[],cloudCustomerPayments=[],cloudSupplierPayments=[],cloudProductionBatches=[],cloudLoadInProgress=false;
 async function loadCloudData(){
  if(cloudLoadInProgress)return;
  cloudLoadInProgress=true;
@@ -899,7 +899,17 @@ async function addItem(){
   msg('itemsMsg','لم يتم الحفظ: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
  }
 }
-function addProduction(){const before=num('rBefore'),after=num('rAfter');if(before<=0||after<0||after>before){alert('تحقق من الأوزان.');return;}add('production',{date:v('rDate'),no:v('rNo'),raw:v('rRaw'),before,after,waste:before-after,cost:num('rCost'),ops:num('rOps'),output:v('rOutput')});}
+async function addProduction(){
+ const date=v('rDate'),batchNo=v('rNo').trim(),rawId=v('rRaw'),outputId=v('rOutput'),before=num('rBefore'),after=num('rAfter'),rawCost=num('rCost'),ops=num('rOps'),currency=v('rCurrency'),notes=v('rNotes').trim();
+ if(!date||!rawId||!outputId||before<=0||after<0||after>before||rawCost<0||ops<0||!['ليرة سورية','دولار أمريكي'].includes(currency)){alert('تأكد من التاريخ والصنفين والأوزان والتكاليف والعملة.');return;}
+ if(!supabaseClient||!currentUser){alert('سجّل الدخول أولاً لحفظ التشغيلة سحابياً.');return;}
+ try{
+  const {error}=await supabaseClient.from('production_batches').insert({batch_no:batchNo||null,production_date:date,raw_product_id:rawId,raw_quantity:before,roasted_quantity:after,output_product_id:outputId,raw_cost:rawCost,operating_cost:ops,currency,notes:notes||null});
+  if(error)throw error;
+  $('rNo').value='';$('rBefore').value='';$('rAfter').value='';$('rCost').value='';$('rOps').value='';$('rNotes').value='';
+  await loadCloudData();alert('تم حفظ تشغيلة الإنتاج في قاعدة البيانات السحابية.');
+ }catch(error){console.error('Mazaj production save error:',error);alert('لم يتم حفظ التشغيلة: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}
+}
 function addExpense(){if(num('eAmount')<=0){alert('أدخل مبلغاً صحيحاً.');return;}add('expenses',{date:v('eDate'),type:v('eType'),amount:num('eAmount'),currency:v('eCurrency'),note:v('eNote')});}
 function addCash(){if(num('cAmount')<=0){alert('أدخل مبلغاً صحيحاً.');return;}add('cash',{date:v('cDate'),type:v('cType'),desc:v('cDesc'),amount:num('cAmount'),currency:v('cCurrency')});}
 function esc(x){return String(x??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));}
