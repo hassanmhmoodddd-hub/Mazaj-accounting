@@ -837,8 +837,8 @@ function showItemMovements(productId){
  const inv=openingInventory.filter(x=>String(x.product_id)===String(p.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;
  const startDate=inv?.count_date||'',events=[];
  if(inv)events.push({date:startDate,type:'جرد افتتاحي',qty:Number(inv.quantity||0),note:inv.notes||''});
- cloudPurchases.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv)).forEach(x=>events.push({date:x.date||'',type:'شراء',qty:Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||'')}));
- cloudSales.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv)).forEach(x=>events.push({date:x.date||'',type:'بيع',qty:-Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||'')}));
+ cloudPurchases.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv)).forEach(x=>events.push({date:x.date||'',createdAt:x.createdAt||'',type:'شراء',qty:Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||'')}));
+ cloudSales.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv)).forEach(x=>events.push({date:x.date||'',createdAt:x.createdAt||'',type:'بيع',qty:-Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||'')}));
  events.sort((a,b)=>String(a.date).localeCompare(String(b.date))||(Date.parse(a.createdAt||'')||0)-(Date.parse(b.createdAt||'')||0));
  let balance=0;panel.style.display='block';
  panel.innerHTML='<h3 style="margin-top:0">سجل حركة: '+esc(p.name)+'</h3><p class="muted">الوحدة: '+esc(p.unit||'')+' — الحركات بعد آخر جرد افتتاحي، أو جميع الحركات إذا لم يوجد جرد.</p>'+
