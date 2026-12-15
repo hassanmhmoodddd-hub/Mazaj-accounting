@@ -725,7 +725,7 @@ function getInventoryValuation(product){
  const events=[];
  purchases.forEach(x=>events.push({date:String(x.date||''),kind:'purchase',row:x}));
  sales.forEach(x=>events.push({date:String(x.date||''),kind:'sale',row:x}));
- events.sort((a,b)=>a.date.localeCompare(b.date)||(a.kind==='purchase'?-1:1));
+ events.sort((a,b)=>a.date.localeCompare(b.date)||(a.kind===b.kind?0:a.kind==='purchase'?-1:1));
  const lots=[],openingRemaining=openingLots.map(x=>({...x,remaining:x.qty}));
  let uncostedSales=0;
  function consume(qty){
