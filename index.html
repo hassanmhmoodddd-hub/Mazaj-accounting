@@ -116,7 +116,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>التصنيف</label><select id="itemCat"><option>مكسرات</option><option>بزر وتسالي</option><option>قهوة</option><option>بهارات</option><option>مواد تعبئة</option><option>أخرى</option></select></div>
 <div><label>وحدة القياس</label><select id="itemUnit"><option>كغ</option><option>غرام</option><option>قطعة</option><option>كرتونة</option></select></div>
 <div><label>حد التنبيه</label><input id="itemMin" type="number" min="0" value="5"></div></div>
-<button class="action" onclick="addItem()">إضافة صنف</button><div id="itemsMsg" class="muted"></div></div><button class="light" type="button" onclick="showInventoryValuation()">قيمة المخزون</button><div id="itemsTable"></div><div id="itemMovementPanel" class="box" style="display:none;margin-top:16px"></div><div id="inventoryValuationPanel" class="box" style="display:none;margin-top:16px"></div></section>
+<button class="action" onclick="addItem()">إضافة صنف</button><div id="itemsMsg" class="muted"></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="light" type="button" onclick="showInventoryValuation()">قيمة المخزون</button><button class="light" type="button" onclick="showInventoryReport()">تقارير المخزون</button></div><div id="itemsTable"></div><div id="itemMovementPanel" class="box" style="display:none;margin-top:16px"></div><div id="inventoryValuationPanel" class="box" style="display:none;margin-top:16px"></div><div id="inventoryReportPanel" class="box" style="display:none;margin-top:16px"></div></section>
 <section id="inventory" class="view"><h1>جرد المخزون الافتتاحي</h1>
 <div class="notice">سجّل الكميات الموجودة فعلياً بالمحمصة عند بدء استخدام المخزون. هذا الجرد لا ينشئ فاتورة شراء ولا يؤثر على أرصدة الموردين.</div>
 <div class="box"><div class="grid">
@@ -785,6 +785,42 @@ function showInventoryValuation(){
  '<tr><th>الإجمالي</th><th>—</th><th>'+esc(syp.toFixed(2))+'</th><th>'+esc(usd.toFixed(2))+'</th><th>'+esc(unpriced.toFixed(3))+'</th><th>—</th></tr></tbody></table></div>'+
  '<button class="light" type="button" onclick="$(\'inventoryValuationPanel\').style.display=\'none\'">إغلاق</button>';
  panel.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function buildInventoryReportRows(){
+ return cloudItems.map(p=>{
+  const inv=openingInventory.filter(x=>String(x.product_id)===String(p.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;
+  const val=getInventoryValuation(p),min=Number(p.min_stock||0);
+  return {name:p.name,unit:p.unit||'',qty:val.currentQty,min,low:min>0&&val.currentQty<=min,syp:val.valueByCurrency['ليرة سورية'],usd:val.valueByCurrency['دولار أمريكي'],unpriced:val.unpricedQty,openingNeedsEstimate:val.openingNeedsEstimate,uncostedSales:val.uncostedSales,stockMismatch:Math.abs(val.currentQty-val.layeredQty)>0.001};
+ }).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+}
+function showInventoryReport(){
+ const panel=$('inventoryReportPanel');if(!panel)return;
+ const rows=buildInventoryReportRows(),low=rows.filter(x=>x.low).length,unpriced=rows.filter(x=>x.unpriced>0.000001).length;
+ const syp=rows.reduce((sum,x)=>sum+x.syp,0),usd=rows.reduce((sum,x)=>sum+x.usd,0);
+ panel.style.display='block';
+ panel.innerHTML='<h3 style="margin-top:0">تقرير المخزون</h3><p class="muted">الكميات حسب رصيد المخزون الحالي، والقيم حسب FIFO وبكل عملة على حدة.</p>'+
+ '<div class="cards"><div class="card"><small>عدد الأصناف</small><strong>'+rows.length+'</strong></div><div class="card"><small>أصناف تحت حد التنبيه</small><strong>'+low+'</strong></div><div class="card"><small>أصناف فيها كمية غير مسعّرة</small><strong>'+unpriced+'</strong></div></div>'+
+ '<p><strong>إجمالي القيمة بالليرة السورية:</strong> '+esc(syp.toFixed(2))+'<br><strong>إجمالي القيمة بالدولار الأمريكي:</strong> '+esc(usd.toFixed(2))+'</p>'+
+ '<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>المخزون الحالي</th><th>حد التنبيه</th><th>الحالة</th><th>القيمة ل.س</th><th>القيمة $</th><th>غير مسعّر</th><th>ملاحظات</th></tr></thead><tbody>'+
+ rows.map(x=>{
+  const notes=[];
+  if(x.openingNeedsEstimate)notes.push('الجرد الافتتاحي بلا تكلفة مرجعية');
+  if(x.uncostedSales>0.000001)notes.push('مبيعات تجاوزت طبقات الكمية');
+  if(x.stockMismatch)notes.push('فرق بين الرصيد وطبقات التكلفة');
+  if(x.unpriced>0.000001)notes.push('كمية بلا تكلفة');
+  return '<tr><td>'+esc(x.name)+'</td><td>'+esc(x.qty)+' '+esc(x.unit)+'</td><td>'+esc(x.min)+'</td><td>'+(x.low?'منخفض':'طبيعي')+'</td><td>'+esc(x.syp.toFixed(2))+'</td><td>'+esc(x.usd.toFixed(2))+'</td><td>'+esc(x.unpriced.toFixed(3))+'</td><td>'+esc(notes.join('؛ ')||'—')+'</td></tr>';
+ }).join('')+
+ '<tr><th>الإجمالي</th><th>—</th><th>—</th><th>—</th><th>'+esc(syp.toFixed(2))+'</th><th>'+esc(usd.toFixed(2))+'</th><th>'+esc(rows.reduce((a,x)=>a+x.unpriced,0).toFixed(3))+'</th><th>—</th></tr></tbody></table></div>'+
+ '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="action" type="button" onclick="printInventoryReport()">طباعة التقرير</button><button class="light" type="button" onclick="closeInventoryReport()">إغلاق التقرير</button></div>';
+ panel.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function closeInventoryReport(){const p=$('inventoryReportPanel');if(p)p.style.display='none';}
+function printInventoryReport(){
+ const rows=buildInventoryReportRows(),syp=rows.reduce((a,x)=>a+x.syp,0),usd=rows.reduce((a,x)=>a+x.usd,0);
+ const w=window.open('','_blank');if(!w){alert('اسمح بفتح النافذة المنبثقة لطباعة التقرير.');return;}
+ const body=rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.qty)+' '+esc(x.unit)+'</td><td>'+esc(x.min)+'</td><td>'+(x.low?'منخفض':'طبيعي')+'</td><td>'+esc(x.syp.toFixed(2))+'</td><td>'+esc(x.usd.toFixed(2))+'</td><td>'+esc(x.unpriced.toFixed(3))+'</td></tr>').join('');
+ w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير مخزون مزاج</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}h2{text-align:center}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #777;padding:7px;text-align:center}th{background:#eee}.totals{margin-top:16px;font-weight:bold}</style></head><body><h2>محمصة مزاج — تقرير المخزون</h2><p>التاريخ: '+esc(new Date().toLocaleDateString('en-CA'))+'</p><table><thead><tr><th>الصنف</th><th>المخزون الحالي</th><th>حد التنبيه</th><th>الحالة</th><th>القيمة ل.س</th><th>القيمة $</th><th>غير مسعّر</th></tr></thead><tbody>'+body+'</tbody></table><p class="totals">إجمالي القيمة بالليرة السورية: '+esc(syp.toFixed(2))+'<br>إجمالي القيمة بالدولار الأمريكي: '+esc(usd.toFixed(2))+'</p></body></html>');
+ w.document.close();w.focus();w.print();
 }
 function showItemMovements(productId){
  const p=cloudItems.find(x=>String(x.id)===String(productId)),panel=$('itemMovementPanel');
