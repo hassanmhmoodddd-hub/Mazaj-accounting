@@ -756,7 +756,9 @@ function showInventoryValuation(){
  rows.map(x=>{
   const notes=[];
   if(x.openingNeedsEstimate)notes.push('لا توجد مشتريات مرجعية لتقدير الجرد');
-  if(x.uncostedSales>0.000001)notes.push('مبيعات تجاوزت الكميات المتاحة');\n  if(x.uncostedProductionRaw>0.000001)notes.push('إنتاج استهلك خاماً بلا طبقة تكلفة كافية');\n  if(x.uncostedAdjustments>0.000001)notes.push('تسوية نقص تجاوزت طبقات المخزون');
+  if(x.uncostedSales>0.000001)notes.push('مبيعات تجاوزت الكميات المتاحة');
+  if(x.uncostedProductionRaw>0.000001)notes.push('إنتاج استهلك خاماً بلا طبقة تكلفة كافية');
+  if(x.uncostedAdjustments>0.000001)notes.push('تسوية نقص تجاوزت طبقات المخزون');
   if(Math.abs(x.currentQty-x.layeredQty)>0.001)notes.push('فرق بين طبقات التكلفة ورصيد المخزون');
   if(x.unpricedQty>0.000001&&!x.openingNeedsEstimate)notes.push('توجد كميات بلا تكلفة معروفة');
   return '<tr><td>'+esc(x.product.name)+'</td><td>'+esc(x.currentQty)+' '+esc(x.product.unit||'')+'</td><td>'+esc(x.valueByCurrency['ليرة سورية'].toFixed(2))+'</td><td>'+esc(x.valueByCurrency['دولار أمريكي'].toFixed(2))+'</td><td>'+esc(x.unpricedQty.toFixed(3))+'</td><td>'+esc(notes.join('؛ ')||'—')+'</td></tr>';
