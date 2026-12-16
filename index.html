@@ -695,9 +695,7 @@ async function deleteCloudItem(id){
 }
 function isMovementAfterOpening(movement,opening){
  if(!opening)return true;
- // اعتمد وقت تسجيل الحركة مقارنة بوقت تسجيل الجرد، حتى لا تُستبعد الفواتير المدخلة بعد الجرد بسبب تاريخ فاتورة قديم أو مساوٍ.
- const openingCreated=Date.parse(opening.created_at||''),movementCreated=Date.parse(movement.createdAt||movement.created_at||'');
- if(Number.isFinite(openingCreated)&&Number.isFinite(movementCreated))return movementCreated>openingCreated;
+ // الجرد يمثل الكمية الموجودة فعلياً بتاريخ الجرد؛ لذلك لا نضيف فاتورة تاريخها مساوٍ أو أقدم من تاريخ الجرد حتى لو أُدخلت لاحقاً، منعاً لاحتساب نفس البضاعة مرتين.
  const movementDate=String(movement.date||movement.invoice_date||''),openingDate=String(opening.count_date||'');
  return movementDate>openingDate;
 }
