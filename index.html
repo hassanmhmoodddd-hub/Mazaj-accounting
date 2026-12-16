@@ -695,7 +695,10 @@ async function deleteCloudItem(id){
 }
 function isMovementAfterOpening(movement,opening){
  if(!opening)return true;
- const movementDate=String(movement.date||''),openingDate=String(opening.count_date||'');
+ // اعتمد وقت تسجيل الحركة مقارنة بوقت تسجيل الجرد، حتى لا تُستبعد الفواتير المدخلة بعد الجرد بسبب تاريخ فاتورة قديم أو مساوٍ.
+ const openingCreated=Date.parse(opening.created_at||''),movementCreated=Date.parse(movement.createdAt||movement.created_at||'');
+ if(Number.isFinite(openingCreated)&&Number.isFinite(movementCreated))return movementCreated>openingCreated;
+ const movementDate=String(movement.date||movement.invoice_date||''),openingDate=String(opening.count_date||'');
  return movementDate>openingDate;
 }
 function isAdjustmentAfterOpening(a,o){if(!o)return true;const oc=Date.parse(o.created_at||''),ac=Date.parse(a.created_at||'');if(Number.isFinite(oc)&&Number.isFinite(ac))return ac>oc;return String(a.adjustment_date||'')>String(o.count_date||'');}
@@ -735,7 +738,7 @@ function getInventoryValuation(product){
  sales.forEach(x=>events.push({date:String(x.date||''),kind:'sale',row:x}));
  adjustments.forEach(x=>events.push({date:String(x.adjustment_date||''),kind:'adjustment',row:{...x,createdAt:x.created_at,qty:Number(x.quantity_change||0)}}));
  productions.forEach(x=>{if(String(x.raw_product_id)===String(product.id))events.push({date:String(x.production_date||''),kind:'production_raw',row:{...x,createdAt:x.created_at}});if(String(x.output_product_id)===String(product.id))events.push({date:String(x.production_date||''),kind:'production_output',row:{...x,createdAt:x.created_at}});});
- const priority={production_raw:0,purchase:1,adjustment:2,sale:3,production_output:4};events.sort((a,b)=>a.date.localeCompare(b.date)||(Date.parse(a.row.createdAt||'')||0)-(Date.parse(b.row.createdAt||'')||0)||((priority[a.kind]??2)-(priority[b.kind]??2)));
+ const priority={production_raw:0,purchase:1,adjustment:2,sale:3,production_output:4};events.sort((a,b)=>{const at=Date.parse(a.row.createdAt||''),bt=Date.parse(b.row.createdAt||'');if(Number.isFinite(at)&&Number.isFinite(bt)&&at!==bt)return at-bt;return a.date.localeCompare(b.date)||(Number.isFinite(at)?at:0)-(Number.isFinite(bt)?bt:0)||((priority[a.kind]??2)-(priority[b.kind]??2));});
  const makeLot=(qty,currency,unitCost,unpricedQty=0,components=null)=>({qty,remaining:qty,unpricedRemaining:Math.min(qty,Math.max(0,unpricedQty)),components:components||[{currency,amount:unitCost===null?0:qty*unitCost}]});
  const lots=openingLots.map(x=>makeLot(x.qty,x.currency,x.unitCost,x.unitCost===null?x.qty:0)),productionCosts=new Map();let uncostedSales=0,uncostedProductionRaw=0,uncostedAdjustments=0;
  function consume(qty,purpose){let need=Math.max(0,Number(qty)||0);const consumed={qty:0,unpricedQty:0,components:{}};for(const lot of lots){if(need<=1e-9)break;if(lot.remaining<=1e-9)continue;const before=lot.remaining,take=Math.min(need,before),ratio=take/before;lot.components.forEach(c=>{if(c.amount>0)consumed.components[c.currency]=(consumed.components[c.currency]||0)+c.amount*ratio;c.amount*=1-ratio;});const unknown=lot.unpricedRemaining*ratio;lot.unpricedRemaining-=unknown;consumed.unpricedQty+=unknown;consumed.qty+=take;lot.remaining-=take;need-=take;}if(need>1e-8){if(purpose==='sale')uncostedSales+=need;else if(purpose==='production'){uncostedProductionRaw+=need;consumed.unpricedQty+=need;consumed.qty+=need;}else if(purpose==='adjustment')uncostedAdjustments+=need;}return consumed;}
@@ -813,7 +816,7 @@ function showItemMovements(productId){
  cloudSales.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv)).forEach(x=>events.push({date:x.date||'',createdAt:x.createdAt||'',type:'بيع',qty:-Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||'')}));
  inventoryAdjustments.filter(x=>String(x.product_id)===String(p.id)&&isAdjustmentAfterOpening(x,inv)).forEach(x=>events.push({date:x.adjustment_date||'',createdAt:x.created_at||'',type:Number(x.quantity_change)>=0?'تسوية زيادة':'تسوية نقص',qty:Number(x.quantity_change||0),note:(x.notes||'تسوية جرد')+' — النظام: '+x.system_quantity+'، الفعلي: '+x.counted_quantity}));
  cloudProductionBatches.filter(x=>x.is_test!==true&&isProductionAfterOpening(x,inv)).forEach(x=>{if(String(x.raw_product_id)===String(p.id))events.push({date:x.production_date||'',createdAt:x.created_at||'',type:'استهلاك للتحميص',qty:-Number(x.raw_quantity||0),note:'تشغيلة '+(x.batch_no||'')+' — خام'});if(String(x.output_product_id)===String(p.id))events.push({date:x.production_date||'',createdAt:x.created_at||'',type:'ناتج التحميص',qty:Number(x.roasted_quantity||0),note:'تشغيلة '+(x.batch_no||'')+' — ناتج'});});
- events.sort((a,b)=>String(a.date).localeCompare(String(b.date))||(Date.parse(a.createdAt||'')||0)-(Date.parse(b.createdAt||'')||0));
+ events.sort((a,b)=>{const at=Date.parse(a.createdAt||''),bt=Date.parse(b.createdAt||'');if(Number.isFinite(at)&&Number.isFinite(bt)&&at!==bt)return at-bt;return String(a.date).localeCompare(String(b.date))||(Number.isFinite(at)?at:0)-(Number.isFinite(bt)?bt:0);});
  let balance=0;panel.style.display='block';
  panel.innerHTML='<h3 style="margin-top:0">سجل حركة: '+esc(p.name)+'</h3><p class="muted">الوحدة: '+esc(p.unit||'')+' — الحركات بعد آخر جرد افتتاحي، أو جميع الحركات إذا لم يوجد جرد.</p>'+
  (events.length?'<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>نوع الحركة</th><th>الداخل</th><th>الخارج</th><th>الرصيد بعد الحركة</th><th>التفاصيل</th></tr></thead><tbody>'+events.map(e=>{balance+=e.qty;return '<tr><td>'+esc(e.date)+'</td><td>'+esc(e.type)+'</td><td>'+esc(e.qty>0?e.qty:0)+'</td><td>'+esc(e.qty<0?Math.abs(e.qty):0)+'</td><td><strong>'+esc(balance)+'</strong></td><td>'+esc(e.note)+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="muted">لا توجد حركات مسجلة لهذا الصنف ضمن الفترة المعروضة.</p>')+
