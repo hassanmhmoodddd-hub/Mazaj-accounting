@@ -241,13 +241,13 @@ async function loadCloudData(){
   if(supplierPaymentsError)throw supplierPaymentsError;
   const {data:purchasesData,error:purchasesError}=await supabaseClient.from('purchases').select('id,supplier_id,invoice_date,invoice_no,total,currency,notes,created_at').order('invoice_date',{ascending:false});
   if(purchasesError)throw purchasesError;
-  const {data:purchaseItems,error:purchaseItemsError}=await supabaseClient.from('purchase_items').select('id,purchase_id,product_id,quantity,unit_price,total');
+  const {data:purchaseItems,error:purchaseItemsError}=await supabaseClient.from('purchase_items').select('id,purchase_id,product_id,quantity,unit_price,total,included_in_opening');
   if(purchaseItemsError)throw purchaseItemsError;
   cloudPurchaseInvoices=purchasesData||[];
    const {data:productionRows,error:productionError}=await supabaseClient.from('production_batches').select('id,batch_no,production_date,raw_product_id,raw_quantity,roasted_quantity,output_product_id,raw_cost,raw_unit_price,raw_total_cost,output_unit_cost,operating_cost,currency,notes,is_test,created_at').order('production_date',{ascending:false});
    if(productionError)throw productionError;
    cloudProductionBatches=productionRows||[];
-  cloudPurchases=(purchasesData||[]).flatMap(purchase=>{const supplier=(suppliers||[]).find(x=>x.id===purchase.supplier_id);const items=(purchaseItems||[]).filter(x=>x.purchase_id===purchase.id);if(!items.length)return [{id:purchase.id,date:purchase.invoice_date,no:purchase.invoice_no||'',person:supplier?.name||'—',item:'—',qty:'—',total:purchase.total,currency:purchase.currency||'غير محددة',remaining:'—',cloud:true}];return items.map(item=>{const product=(products||[]).find(x=>x.id===item.product_id);return {id:purchase.id,itemId:item.id,productId:item.product_id,unitPrice:item.unit_price,supplierId:purchase.supplier_id,date:purchase.invoice_date,createdAt:purchase.created_at,no:purchase.invoice_no||'',person:supplier?.name||'—',item:product?.name||'—',qty:item.quantity,total:purchase.total,currency:purchase.currency||'غير محددة',remaining:'—',cloud:true};});});
+  cloudPurchases=(purchasesData||[]).flatMap(purchase=>{const supplier=(suppliers||[]).find(x=>x.id===purchase.supplier_id);const items=(purchaseItems||[]).filter(x=>x.purchase_id===purchase.id);if(!items.length)return [{id:purchase.id,date:purchase.invoice_date,no:purchase.invoice_no||'',person:supplier?.name||'—',item:'—',qty:'—',total:purchase.total,currency:purchase.currency||'غير محددة',remaining:'—',cloud:true}];return items.map(item=>{const product=(products||[]).find(x=>x.id===item.product_id);return {id:purchase.id,itemId:item.id,productId:item.product_id,unitPrice:item.unit_price,includedInOpening:item.included_in_opening===true,supplierId:purchase.supplier_id,date:purchase.invoice_date,createdAt:purchase.created_at,no:purchase.invoice_no||'',person:supplier?.name||'—',item:product?.name||'—',qty:item.quantity,total:purchase.total,currency:purchase.currency||'غير محددة',remaining:'—',cloud:true};});});
   cloudCustomerPayments=(customerPayments||[]).map(p=>({...p,person:(customers||[]).find(x=>x.id===p.customer_id)?.name||'—',kind:'customer'}));
   cloudSupplierPayments=(supplierPayments||[]).map(p=>({...p,person:(suppliers||[]).find(x=>x.id===p.supplier_id)?.name||'—',kind:'supplier'}));
   cloudSales=(salesData||[]).flatMap(sale=>{
@@ -695,9 +695,16 @@ async function deleteCloudItem(id){
 }
 function isMovementAfterOpening(movement,opening){
  if(!opening)return true;
- // الجرد يمثل الكمية الموجودة فعلياً بتاريخ الجرد؛ لذلك لا نضيف فاتورة تاريخها مساوٍ أو أقدم من تاريخ الجرد حتى لو أُدخلت لاحقاً، منعاً لاحتساب نفس البضاعة مرتين.
+ if(movement.itemId&&movement.includedInOpening===true)return false;
  const movementDate=String(movement.date||movement.invoice_date||''),openingDate=String(opening.count_date||'');
  return movementDate>openingDate;
+}
+async function setPurchaseIncludedInOpening(itemId,included,productId){
+ if(!itemId)return;
+ const message=included?'تأكيد اعتبار كمية هذا السطر محتسبة ضمن الجرد الافتتاحي؟ لن تُضاف مرة ثانية للمخزون.':'تأكيد إعادة احتساب كمية هذا السطر كشراء مستقل بعد الجرد؟';
+ if(!confirm(message))return;
+ try{const {error}=await supabaseClient.from('purchase_items').update({included_in_opening:included}).eq('id',itemId);if(error)throw error;await loadCloudData();showItemMovements(productId);renderAll();}
+ catch(error){alert('تعذر تحديث احتساب سطر الشراء: '+(error.message||'تحقق من اتصال قاعدة البيانات.'))}
 }
 function isAdjustmentAfterOpening(a,o){if(!o)return true;const oc=Date.parse(o.created_at||''),ac=Date.parse(a.created_at||'');if(Number.isFinite(oc)&&Number.isFinite(ac))return ac>oc;return String(a.adjustment_date||'')>String(o.count_date||'');}
 function isProductionAfterOpening(b,o){if(!o)return true;return String(b.production_date||'')>String(o.count_date||'');}
@@ -810,14 +817,14 @@ function showItemMovements(productId){
  const inv=openingInventory.filter(x=>String(x.product_id)===String(p.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;
  const startDate=inv?.count_date||'',events=[];
  if(inv)events.push({date:startDate,type:'جرد افتتاحي',qty:Number(inv.quantity||0),note:inv.notes||''});
- cloudPurchases.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv)).forEach(x=>events.push({date:x.date||'',createdAt:x.createdAt||'',type:'شراء',qty:Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||'')}));
+ cloudPurchases.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&inv&&String(x.date||'')>String(inv.count_date||'')).forEach(x=>events.push({date:x.date||'',createdAt:x.createdAt||'',type:x.includedInOpening?'شراء محتسب ضمن الجرد':'شراء',qty:x.includedInOpening?0:Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||''),purchaseItemId:x.itemId,includedInOpening:x.includedInOpening===true}));
  cloudSales.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv)).forEach(x=>events.push({date:x.date||'',createdAt:x.createdAt||'',type:'بيع',qty:-Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||'')}));
  inventoryAdjustments.filter(x=>String(x.product_id)===String(p.id)&&isAdjustmentAfterOpening(x,inv)).forEach(x=>events.push({date:x.adjustment_date||'',createdAt:x.created_at||'',type:Number(x.quantity_change)>=0?'تسوية زيادة':'تسوية نقص',qty:Number(x.quantity_change||0),note:(x.notes||'تسوية جرد')+' — النظام: '+x.system_quantity+'، الفعلي: '+x.counted_quantity}));
  cloudProductionBatches.filter(x=>x.is_test!==true&&isProductionAfterOpening(x,inv)).forEach(x=>{if(String(x.raw_product_id)===String(p.id))events.push({date:x.production_date||'',createdAt:x.created_at||'',type:'استهلاك للتحميص',qty:-Number(x.raw_quantity||0),note:'تشغيلة '+(x.batch_no||'')+' — خام'});if(String(x.output_product_id)===String(p.id))events.push({date:x.production_date||'',createdAt:x.created_at||'',type:'ناتج التحميص',qty:Number(x.roasted_quantity||0),note:'تشغيلة '+(x.batch_no||'')+' — ناتج'});});
  events.sort((a,b)=>{const at=Date.parse(a.createdAt||''),bt=Date.parse(b.createdAt||'');if(Number.isFinite(at)&&Number.isFinite(bt)&&at!==bt)return at-bt;return String(a.date).localeCompare(String(b.date))||(Number.isFinite(at)?at:0)-(Number.isFinite(bt)?bt:0);});
  let balance=0;panel.style.display='block';
  panel.innerHTML='<h3 style="margin-top:0">سجل حركة: '+esc(p.name)+'</h3><p class="muted">الوحدة: '+esc(p.unit||'')+' — الحركات بعد آخر جرد افتتاحي، أو جميع الحركات إذا لم يوجد جرد.</p>'+
- (events.length?'<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>نوع الحركة</th><th>الداخل</th><th>الخارج</th><th>الرصيد بعد الحركة</th><th>التفاصيل</th></tr></thead><tbody>'+events.map(e=>{balance+=e.qty;return '<tr><td>'+esc(e.date)+'</td><td>'+esc(e.type)+'</td><td>'+esc(e.qty>0?e.qty:0)+'</td><td>'+esc(e.qty<0?Math.abs(e.qty):0)+'</td><td><strong>'+esc(balance)+'</strong></td><td>'+esc(e.note)+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="muted">لا توجد حركات مسجلة لهذا الصنف ضمن الفترة المعروضة.</p>')+
+ (events.length?'<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>نوع الحركة</th><th>الداخل</th><th>الخارج</th><th>الرصيد بعد الحركة</th><th>التفاصيل</th></tr></thead><tbody>'+events.map(e=>{balance+=e.qty;const action=e.purchaseItemId?'<br><label style="display:inline-flex;align-items:center;gap:5px;margin-top:5px"><input type="checkbox" '+(e.includedInOpening?'checked':'')+' onchange="setPurchaseIncludedInOpening(&quot;'+e.purchaseItemId+'&quot;,this.checked,&quot;'+p.id+'&quot;)"> محتسب ضمن الجرد</label>':'';return '<tr><td>'+esc(e.date)+'</td><td>'+esc(e.type)+'</td><td>'+esc(e.qty>0?e.qty:0)+'</td><td>'+esc(e.qty<0?Math.abs(e.qty):0)+'</td><td><strong>'+esc(balance)+'</strong></td><td>'+esc(e.note)+action+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="muted">لا توجد حركات مسجلة لهذا الصنف ضمن الفترة المعروضة.</p>')+
  '<p><strong>الرصيد الحالي حسب السجل: '+esc(balance)+' '+esc(p.unit||'')+'</strong></p><button class="light" onclick="$(\'itemMovementPanel\').style.display=\'none\'">إغلاق السجل</button>';
  panel.scrollIntoView({behavior:'smooth',block:'start'});
 }
