@@ -128,7 +128,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <button class="light" onclick="loadOpeningInventory()">تحديث القائمة</button><div id="invMsg" class="muted"></div></div>
 <div id="inventoryTable"></div></section>
 <section id="production" class="view"><h1>التحميص والإنتاج والتعبئة</h1><div class="box production-hero"><h2>إدارة تشغيلات التحميص</h2><p>سجّل وزن الخام والناتج وتكاليف التشغيل. يحسب النظام تكلفة الكيلو المحمّص تلقائياً، ويحدّث رصيد الصنف نفسه بعد اعتماد التشغيلة.</p></div><div id="productionStats" class="production-stats"></div><div class="box production-form"><h3 class="production-section-title">بيانات التشغيلة</h3><div class="grid">
-<div><label>تاريخ الإنتاج</label><input id="rDate" type="date"></div><div><label>رقم التشغيلة (اختياري)</label><input id="rNo" placeholder="مثال: PR-001"></div>
+<div><label>تاريخ الإنتاج</label><input id="rDate" type="date"></div><div><label>رقم التشغيلة</label><input id="rNo" value="يُنشأ تلقائياً عند الحفظ" readonly><small class="muted">يُمنح رقم متسلسل تلقائياً بعد اعتماد التشغيلة.</small></div>
 <div><label>الصنف الخام</label><select id="rRaw" onchange="updateProductionPreview()"><option value="">اختر الصنف الخام</option></select></div>
 <div><label>وزن الخام قبل التحميص (كغ)</label><input id="rBefore" type="number" min="0" step=".001" placeholder="مثال: 100" oninput="updateProductionPreview()"></div>
 <div><label>وزن الناتج بعد التحميص (كغ)</label><input id="rAfter" type="number" min="0" step=".001" placeholder="مثال: 90" oninput="updateProductionPreview()"></div>
@@ -936,7 +936,7 @@ function updateProductionPreview(){
  $('productionPreviewHint').textContent=!valid?'أدخل وزناً خاماً وناتجاً صحيحين (الناتج لا يتجاوز الخام) وسعر كيلو خام أكبر من صفر.':available===null?'اختر الصنف لعرض المخزون المتاح.':!enough?'تنبيه: كمية الخام المطلوبة أكبر من المخزون المتاح. لن يسمح النظام بحفظ التشغيلة.':'معاينة فقط: الحساب جاهز، والمخزون المتاح يكفي. لا يتغير المخزون قبل الحفظ.';
 }
 async function addProduction(){
- const date=v('rDate'),batchNo=v('rNo').trim(),rawId=v('rRaw'),outputId=rawId,before=num('rBefore'),after=num('rAfter'),rawUnitPrice=num('rCost'),ops=num('rOps'),currency=v('rCurrency'),notes=v('rNotes').trim();
+ const date=v('rDate'),rawId=v('rRaw'),outputId=rawId,before=num('rBefore'),after=num('rAfter'),rawUnitPrice=num('rCost'),ops=num('rOps'),currency=v('rCurrency'),notes=v('rNotes').trim();
  if(!date||!rawId||before<=0||after<=0||after>before||rawUnitPrice<=0||ops<0||!['ليرة سورية','دولار أمريكي'].includes(currency)){alert('تأكد من التاريخ والصنف والأوزان وتكلفة كيلو الخام وتكلفة التشغيل والعملة. يجب أن يكون الناتج أكبر من صفر.');return;}
  if(!supabaseClient){alert('تعذر الاتصال بقاعدة البيانات.');return;}
   const rawProduct=cloudItems.find(p=>String(p.id)===String(rawId));if(!rawProduct){alert('لم يتم العثور على الصنف الخام. حدّث الصفحة وحاول مجدداً.');return;}
@@ -945,7 +945,7 @@ async function addProduction(){
  if(!Number.isFinite(outputUnitCost)||outputUnitCost<=0){alert('تعذر حساب تكلفة كيلو الناتج.');return;}
  if(addProduction.saving)return;addProduction.saving=true;const saveBtn=$('productionSaveBtn');if(saveBtn)saveBtn.disabled=true;
  try{
-  const {error}=await supabaseClient.from('production_batches').insert({batch_no:batchNo||null,production_date:date,raw_product_id:rawId,raw_quantity:before,roasted_quantity:after,output_product_id:outputId,raw_cost:rawTotalCost,raw_unit_price:rawUnitPrice,raw_total_cost:rawTotalCost,output_unit_cost:outputUnitCost,operating_cost:ops,currency,notes:notes||null});
+  const {error}=await supabaseClient.from('production_batches').insert({batch_no:null,production_date:date,raw_product_id:rawId,raw_quantity:before,roasted_quantity:after,output_product_id:outputId,raw_cost:rawTotalCost,raw_unit_price:rawUnitPrice,raw_total_cost:rawTotalCost,output_unit_cost:outputUnitCost,operating_cost:ops,currency,notes:notes||null});
   if(error)throw error;
   $('rNo').value='';$('rBefore').value='';$('rAfter').value='';$('rCost').value='';$('rOps').value='';$('rNotes').value='';
   await loadCloudData();renderAll();alert('تم حفظ تشغيلة الإنتاج. تم احتساب تكلفة الكيلو وإدخال استهلاك الخام والناتج في المخزون وسجل الحركة.');
