@@ -718,81 +718,27 @@ function renderCloudItems(){
 }
 function getInventoryValuation(product){
  const inv=openingInventory.filter(x=>String(x.product_id)===String(product.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;
- const startDate=inv?.count_date||'';
  const purchases=cloudPurchases.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv));
  const sales=cloudSales.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv));
  const adjustments=inventoryAdjustments.filter(x=>String(x.product_id)===String(product.id)&&isAdjustmentAfterOpening(x,inv));
  const productions=cloudProductionBatches.filter(x=>x.is_test!==true&&isProductionAfterOpening(x,inv));
  const currencies=['ليرة سورية','دولار أمريكي'],qtyByCurrency={},costByCurrency={};
  currencies.forEach(c=>{qtyByCurrency[c]=0;costByCurrency[c]={qty:0,cost:0};});
- purchases.forEach(x=>{
-  if(currencies.includes(x.currency))qtyByCurrency[x.currency]+=Number(x.qty||0);
-  const price=Number(x.unitPrice);
-  if(currencies.includes(x.currency)&&Number.isFinite(price)&&price>=0){
-   costByCurrency[x.currency].qty+=Number(x.qty||0);
-   costByCurrency[x.currency].cost+=Number(x.qty||0)*price;
-  }
- });
- const knownQty=currencies.reduce((sum,c)=>sum+qtyByCurrency[c],0);
- const openingQty=Number(inv?.quantity||0),openingLots=[];
- if(openingQty>0&&knownQty>0){
-  currencies.forEach(c=>{
-   const q=openingQty*qtyByCurrency[c]/knownQty;
-   if(q>0){
-    const avg=costByCurrency[c].qty>0?costByCurrency[c].cost/costByCurrency[c].qty:null;
-    openingLots.push({currency:c,qty:q,unitCost:avg,opening:true});
-   }
-  });
- }else if(openingQty>0)openingLots.push({currency:'غير مسعّر',qty:openingQty,unitCost:null,opening:true});
+ purchases.forEach(x=>{const q=Number(x.qty||0),price=Number(x.unitPrice);if(currencies.includes(x.currency)&&q>0)qtyByCurrency[x.currency]+=q;if(currencies.includes(x.currency)&&q>0&&Number.isFinite(price)&&price>=0){costByCurrency[x.currency].qty+=q;costByCurrency[x.currency].cost+=q*price;}});
+ const knownQty=currencies.reduce((sum,c)=>sum+qtyByCurrency[c],0),openingQty=Number(inv?.quantity||0),openingLots=[];
+ if(openingQty>0&&knownQty>0){currencies.forEach(c=>{const q=openingQty*qtyByCurrency[c]/knownQty;if(q>0){const avg=costByCurrency[c].qty>0?costByCurrency[c].cost/costByCurrency[c].qty:null;openingLots.push({currency:c,qty:q,unitCost:avg});}});}else if(openingQty>0)openingLots.push({currency:'غير مسعّر',qty:openingQty,unitCost:null});
  const events=[];
  purchases.forEach(x=>events.push({date:String(x.date||''),kind:'purchase',row:x}));
  sales.forEach(x=>events.push({date:String(x.date||''),kind:'sale',row:x}));
  adjustments.forEach(x=>events.push({date:String(x.adjustment_date||''),kind:'adjustment',row:{...x,createdAt:x.created_at,qty:Number(x.quantity_change||0)}}));
  productions.forEach(x=>{if(String(x.raw_product_id)===String(product.id))events.push({date:String(x.production_date||''),kind:'production_raw',row:{...x,createdAt:x.created_at}});if(String(x.output_product_id)===String(product.id))events.push({date:String(x.production_date||''),kind:'production_output',row:{...x,createdAt:x.created_at}});});
- events.sort((a,b)=>a.date.localeCompare(b.date)||(Date.parse(a.row.createdAt||'')||0)-(Date.parse(b.row.createdAt||'')||0)||(({production_raw:0,purchase:1,adjustment:2,sale:3,production_output:4}[a.kind]??2)-({production_raw:0,purchase:1,adjustment:2,sale:3,production_output:4}[b.kind]??2)));((a,b)=>a.date.localeCompare(b.date)||(Date.parse(a.row.createdAt||'')||0)-(Date.parse(b.row.createdAt||'')||0)||(a.kind===b.kind?0:a.kind==='purchase'?-1:1));
- const lots=[],openingRemaining=openingLots.map(x=>({...x,remaining:x.qty}));
- let uncostedSales=0;
- function consume(qty){
-  let need=qty;
-  const openingLeft=openingRemaining.reduce((sum,x)=>sum+x.remaining,0);
-  if(openingLeft>0&&need>0){
-   const take=Math.min(need,openingLeft);
-   openingRemaining.forEach(x=>{
-    const part=take*(x.remaining/openingLeft);
-    x.remaining-=part;need-=part;
-   });
-  }
-  for(const lot of lots){
-   if(need<=1e-9)break;
-   if(lot.remaining<=0)continue;
-   const take=Math.min(need,lot.remaining);
-   lot.remaining-=take;need-=take;
-  }
-  if(need>1e-8)uncostedSales+=need;
- }
- events.forEach(e=>{
-  const x=e.row;
-  if(e.kind==='purchase'){
-   lots.push({currency:currencies.includes(x.currency)?x.currency:'غير مسعّر',qty:Number(x.qty),remaining:Number(x.qty),unitCost:Number.isFinite(Number(x.unitPrice))&&Number(x.unitPrice)>=0?Number(x.unitPrice):null,opening:false});
-  }else if(e.kind==='adjustment'&&Number(x.qty)>0){lots.push({currency:'غير مسعّر',qty:Number(x.qty),remaining:Number(x.qty),unitCost:null,opening:false});}
-  else if(e.kind==='production_raw')consume(Number(x.raw_quantity||0));
-  else if(e.kind==='production_output'){
-   const rawTotal=Number(x.raw_total_cost??x.raw_cost??0),ops=Number(x.operating_cost||0),outputQty=Number(x.roasted_quantity||0);
-   const unitCost=Number(x.output_unit_cost)>0?Number(x.output_unit_cost):(outputQty>0?(rawTotal+ops)/outputQty:null);
-   lots.push({currency:currencies.includes(x.currency)?x.currency:'غير مسعّر',qty:outputQty,remaining:outputQty,unitCost:Number.isFinite(unitCost)&&unitCost>=0?unitCost:null,opening:false});
-  }else consume(Math.abs(Number(x.qty)));
- });
- const valueByCurrency={'ليرة سورية':0,'دولار أمريكي':0};
- let unpricedQty=0;
- openingRemaining.concat(lots).forEach(lot=>{
-  if(lot.remaining<=1e-8)return;
-  if(valueByCurrency[lot.currency]!==undefined&&lot.unitCost!==null)valueByCurrency[lot.currency]+=lot.remaining*lot.unitCost;
-  else unpricedQty+=lot.remaining;
- });
- const openingNeedsEstimate=openingQty>0&&knownQty===0;
- const currentQty=getCurrentItemStock(product,inv);
- const layeredQty=openingRemaining.reduce((sum,x)=>sum+x.remaining,0)+lots.reduce((sum,x)=>sum+x.remaining,0);
- return {inv,currentQty,valueByCurrency,unpricedQty,uncostedSales,openingNeedsEstimate,layeredQty,openingQty};
+ const priority={production_raw:0,purchase:1,adjustment:2,sale:3,production_output:4};events.sort((a,b)=>a.date.localeCompare(b.date)||(Date.parse(a.row.createdAt||'')||0)-(Date.parse(b.row.createdAt||'')||0)||((priority[a.kind]??2)-(priority[b.kind]??2)));
+ const makeLot=(qty,currency,unitCost,unpricedQty=0,components=null)=>({qty,remaining:qty,unpricedRemaining:Math.min(qty,Math.max(0,unpricedQty)),components:components||[{currency,amount:unitCost===null?0:qty*unitCost}]});
+ const lots=openingLots.map(x=>makeLot(x.qty,x.currency,x.unitCost,x.unitCost===null?x.qty:0)),productionCosts=new Map();let uncostedSales=0,uncostedProductionRaw=0;
+ function consume(qty,purpose){let need=Math.max(0,Number(qty)||0);const consumed={qty:0,unpricedQty:0,components:{}};for(const lot of lots){if(need<=1e-9)break;if(lot.remaining<=1e-9)continue;const before=lot.remaining,take=Math.min(need,before),ratio=take/before;lot.components.forEach(c=>{if(c.amount>0)consumed.components[c.currency]=(consumed.components[c.currency]||0)+c.amount*ratio;c.amount*=1-ratio;});const unknown=lot.unpricedRemaining*ratio;lot.unpricedRemaining-=unknown;consumed.unpricedQty+=unknown;consumed.qty+=take;lot.remaining-=take;need-=take;}if(need>1e-8){if(purpose==='sale')uncostedSales+=need;else if(purpose==='production')uncostedProductionRaw+=need;}return consumed;}
+ events.forEach(e=>{const x=e.row;if(e.kind==='purchase'){const q=Number(x.qty||0),price=Number(x.unitPrice),valid=Number.isFinite(price)&&price>=0&&currencies.includes(x.currency);lots.push(makeLot(q,valid?x.currency:'غير مسعّر',valid?price:null,valid?0:q));}else if(e.kind==='adjustment'&&Number(x.qty)>0){lots.push(makeLot(Number(x.qty),'غير مسعّر',null,Number(x.qty)));}else if(e.kind==='production_raw'){productionCosts.set(String(x.id),consume(Number(x.raw_quantity||0),'production'));}else if(e.kind==='production_output'){const outputQty=Number(x.roasted_quantity||0),raw=productionCosts.get(String(x.id))||{qty:0,unpricedQty:0,components:{}},rawQty=Number(x.raw_quantity||0),ops=Number(x.operating_cost||0),opCurrency=currencies.includes(x.currency)?x.currency:null;if(outputQty>0){const components=Object.entries(raw.components).map(([currency,amount])=>({currency,amount}));if(ops>0&&opCurrency)components.push({currency:opCurrency,amount:ops});const unpricedOutput=rawQty>0?Math.min(outputQty,outputQty*raw.unpricedQty/rawQty):outputQty;lots.push(makeLot(outputQty,'غير مسعّر',null,unpricedOutput,components));}}else if(e.kind==='sale')consume(Math.abs(Number(x.qty||0)),'sale');});
+ const valueByCurrency={'ليرة سورية':0,'دولار أمريكي':0};let unpricedQty=0;lots.forEach(lot=>{if(lot.remaining<=1e-8)return;const ratio=lot.remaining/Math.max(lot.qty,1e-12);lot.components.forEach(c=>{if(valueByCurrency[c.currency]!==undefined)valueByCurrency[c.currency]+=c.amount*ratio;});unpricedQty+=lot.unpricedRemaining;});
+ const openingNeedsEstimate=openingQty>0&&knownQty===0,currentQty=getCurrentItemStock(product,inv),layeredQty=lots.reduce((sum,x)=>sum+x.remaining,0);return {inv,currentQty,valueByCurrency,unpricedQty,uncostedSales,uncostedProductionRaw,openingNeedsEstimate,layeredQty,openingQty};
 }
 function showInventoryValuation(){
  const panel=$('inventoryValuationPanel');if(!panel)return;
