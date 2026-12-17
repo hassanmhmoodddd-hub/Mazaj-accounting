@@ -156,7 +156,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div class="box"><h3 style="margin-top:0">التقرير اليومي للصندوق</h3><div><label>تاريخ التقرير</label><input id="cashReportDate" type="date" onchange="renderCashbox()"></div><div id="cashDailyReport" class="grid" style="margin-top:12px"></div></div>
  <div class="box"><h3 style="margin-top:0">كشف حركة الصندوق</h3><div class="grid">
 <div><label>من تاريخ</label><input id="cashFrom" type="date" onchange="renderCashbox()"></div><div><label>إلى تاريخ</label><input id="cashTo" type="date" onchange="renderCashbox()"></div>
-<div><label>العملة</label><select id="cashCurrencyFilter" onchange="renderCashbox()"><option value="">كل العملات</option><option value="SYP">ليرة سورية</option><option value="USD">دولار أمريكي</option></select></div><div><label>نوع الحركة</label><select id="cashTypeFilter" onchange="renderCashbox()"><option value="">كل الحركات</option><option value="income">مقبوضات فقط</option><option value="expense">مدفوعات فقط</option></select></div></div><div id="cashPeriodSummary" class="cards" style="margin-top:12px"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="light" type="button" onclick="exportCashReport()">تصدير كشف الصندوق CSV</button><button class="light" type="button" onclick="printCashReport()">طباعة / حفظ PDF</button></div><div id="cashTable"></div></div></section>
+<div><label>العملة</label><select id="cashCurrencyFilter" onchange="renderCashbox()"><option value="">كل العملات</option><option value="SYP">ليرة سورية</option><option value="USD">دولار أمريكي</option></select></div><div><label>نوع الحركة</label><select id="cashTypeFilter" onchange="renderCashbox()"><option value="">كل الحركات</option><option value="income">مقبوضات فقط</option><option value="expense">مدفوعات فقط</option></select></div></div><div id="cashPeriodSummary" class="cards" style="margin-top:12px"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="light" type="button" onclick="exportCashReport()">تصدير كشف الصندوق CSV</button><button class="light" type="button" onclick="printCashReport()">طباعة / حفظ PDF</button></div><div id="cashTable"></div></div><div class="box"><h3 style="margin-top:0">سجل تدقيق الصندوق</h3><p class="muted">آخر 100 عملية مسجلة: إنشاء أو تعديل أو حذف.</p><div id="cashAuditTable"></div></div></section>
 <section id="settings" class="view"><h1>إعدادات النظام</h1><div class="box"><div class="grid">
 <div><label>اسم النشاط</label><input id="businessName" value="محمصة مزاج"></div>
 <div><label>العملة الأولى</label><input value="الليرة السورية" disabled></div>
@@ -211,7 +211,7 @@ async function logoutMazaj(){
  try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;$('loginPassword').value='';}
  catch(error){alert('تعذر تسجيل الخروج. تحقق من الإنترنت.');}
 }
-let cloudPeople=[],cloudItems=[],cloudCashTransactions=[],cashOpeningBalances=[],openingInventory=[],inventoryAdjustments=[],cloudSales=[],cloudSalesInvoices=[],cloudPurchases=[],cloudPurchaseInvoices=[],cloudCustomerPayments=[],cloudSupplierPayments=[],cloudCustomerPaymentAllocations=[],cloudSupplierPaymentAllocations=[],cloudProductionBatches=[],cloudLoadInProgress=false;
+let cloudPeople=[],cloudItems=[],cloudCashTransactions=[],cashAuditRows=[],cashOpeningBalances=[],openingInventory=[],inventoryAdjustments=[],cloudSales=[],cloudSalesInvoices=[],cloudPurchases=[],cloudPurchaseInvoices=[],cloudCustomerPayments=[],cloudSupplierPayments=[],cloudCustomerPaymentAllocations=[],cloudSupplierPaymentAllocations=[],cloudProductionBatches=[],cloudLoadInProgress=false;
 async function loadCloudData(){
  if(cloudLoadInProgress)return;
  cloudLoadInProgress=true;
@@ -230,6 +230,9 @@ async function loadCloudData(){
   const {data:cashRows,error:cashError}=await supabaseClient.from('cash_transactions').select('id,transaction_type,description,amount,currency,created_at,notes').order('created_at',{ascending:false});
   if(cashError)throw cashError;
   cloudCashTransactions=cashRows||[];
+  const {data:cashAuditData,error:cashAuditError}=await supabaseClient.from('cash_transaction_audit').select('id,user_id,changed_by,transaction_id,action,old_data,new_data,changed_at').order('changed_at',{ascending:false}).limit(100);
+  if(cashAuditError)throw cashAuditError;
+  cashAuditRows=cashAuditData||[];
   const {data:cashOpeningRows,error:cashOpeningError}=await supabaseClient.from('cash_opening_balances').select('id,currency,amount,opening_date,notes').order('currency');
   if(cashOpeningError)throw cashOpeningError;
   cashOpeningBalances=cashOpeningRows||[];
@@ -1080,6 +1083,10 @@ function renderCashbox(){
   $('cashDailyReport').innerHTML=currencies.map(([code,label])=>{const list=daily.filter(x=>x.currency===code),income=list.filter(x=>x.transaction_type==='income').reduce((n,x)=>n+Number(x.amount||0),0),expense=list.filter(x=>x.transaction_type==='expense').reduce((n,x)=>n+Number(x.amount||0),0),openingRow=openingFor(code),opening=openingRow&&String(openingRow.opening_date||'').slice(0,10)<=day?Number(openingRow.amount||0):0,beforeDay=rows.filter(x=>x.currency===code&&String(x.created_at||'').slice(0,10)<day).reduce((n,x)=>n+(x.transaction_type==='income'?1:-1)*Number(x.amount||0),0),startBalance=opening+beforeDay,closingBalance=startBalance+income-expense;return '<div class="card"><small>تقرير '+esc(label)+' — '+esc(day||'')+'</small><strong>رصيد إقفال اليوم: '+formatMoney(closingBalance)+'</strong><small>رصيد بداية اليوم: '+formatMoney(startBalance)+'</small><small>إجمالي القبض: '+formatMoney(income)+'</small><small>إجمالي الدفع: '+formatMoney(expense)+'</small><small>عدد الحركات: '+list.length+'</small>'+(closingBalance<0?'<small style="color:#b42318;font-weight:700">تنبيه: رصيد الصندوق سالب</small>':'')+'</div>';}).join('');
   $('cashTable').innerHTML=!filtered.length?'<p class="muted">لا توجد حركات مطابقة للفلاتر.</p>':'<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>المبلغ</th><th>العملة</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+filtered.map(x=>'<tr><td>'+esc(String(x.created_at||'').slice(0,10))+'</td><td>'+esc(x.transaction_type==='income'?'قبض':'دفع')+'</td><td>'+esc(x.description||'—')+'</td><td>'+esc(x.amount)+'</td><td>'+esc(x.currency==='SYP'?'ليرة سورية':'دولار أمريكي')+'</td><td>'+esc(x.notes||'—')+'</td><td><button class="light" onclick="editCashTransaction(\''+x.id+'\')">تعديل</button> <button class="light" onclick="deleteCashTransaction(\''+x.id+'\')">حذف</button></td></tr>').join('')+'</tbody></table></div>';
   $('cashCount').textContent=rows.length;
+  const auditHost=$('cashAuditTable');
+  if(auditHost){
+    auditHost.innerHTML=!cashAuditRows.length?'<p class="muted">لا توجد عمليات تدقيق مسجلة بعد.</p>':'<div class="tablewrap"><table><thead><tr><th>التوقيت</th><th>العملية</th><th>معرّف الحركة</th><th>المستخدم</th><th>البيانات السابقة</th><th>البيانات الجديدة</th></tr></thead><tbody>'+cashAuditRows.map(a=>'<tr><td>'+esc(new Date(a.changed_at).toLocaleString('ar'))+'</td><td>'+esc(a.action==='INSERT'?'إنشاء':a.action==='UPDATE'?'تعديل':'حذف')+'</td><td>'+esc(a.transaction_id||'')+'</td><td>'+esc(a.changed_by||'غير محدد')+'</td><td style="max-width:260px;white-space:normal;word-break:break-word">'+esc(a.old_data?JSON.stringify(a.old_data):'—')+'</td><td style="max-width:260px;white-space:normal;word-break:break-word">'+esc(a.new_data?JSON.stringify(a.new_data):'—')+'</td></tr>').join('')+'</tbody></table></div>';
+  }
 }
 
 function getFilteredCashRows(){
