@@ -932,7 +932,7 @@ async function saveProductionBatchEdit(id,panel){
  if(!Number.isFinite(out)||out<=0||out>raw){showError('كمية الناتج يجب أن تكون أكبر من صفر ولا تتجاوز كمية الخام.');return;}
  if(!Number.isFinite(price)||price<=0){showError('سعر كيلو الخام يجب أن يكون أكبر من صفر.');return;}
  if(!Number.isFinite(ops)||ops<0||![labor,energy,packaging].every(x=>Number.isFinite(x)&&x>=0)){showError('تحقق من المصاريف؛ يجب أن تكون أرقاماً غير سالبة.');return;}
- if(!['ليرة سورية','دولار أمريكي'].includes(currency)){showError('العملة غير صحيحة.');return;}if(startTime&&endTime&&endTime<startTime){showError('وقت نهاية التحميص يجب أن يكون بعد وقت البداية.');return;}
+ if(!['SYP','USD'].includes(currency)){showError('العملة غير صحيحة.');return;}if(startTime&&endTime&&endTime<startTime){showError('وقت نهاية التحميص يجب أن يكون بعد وقت البداية.');return;}
  const opening=openingInventory.filter(x=>String(x.product_id)===String(b.raw_product_id)).sort((x,y)=>String(y.count_date||'').localeCompare(String(x.count_date||'')))[0]||null;
  const oldIncluded=!opening||String(b.production_date||'')>String(opening.count_date||''),newIncluded=!opening||date>String(opening.count_date||'');
  if(oldIncluded!==newIncluded){showError('لا يمكن نقل التشغيلة عبر تاريخ الجرد الافتتاحي؛ لأن ذلك يغيّر أساس رصيد المخزون.');return;}
