@@ -1029,8 +1029,12 @@ async function editCashTransaction(id){
  const amount=Number(amountText);if(!Number.isFinite(amount)||amount<=0){alert('أدخل مبلغاً صحيحاً.');return;}
  const currentType=row.transaction_type==='income'?'قبض':'دفع';const typeText=prompt('نوع الحركة (قبض أو دفع):',currentType);if(typeText===null)return;
  if(!['قبض','دفع'].includes(typeText)){alert('نوع الحركة يجب أن يكون قبض أو دفع.');return;}const type=typeText==='قبض'?'income':'expense';
+ const oldDate=String(row.created_at||'').slice(0,10);const date=prompt('تاريخ الحركة (YYYY-MM-DD):',oldDate);if(date===null)return;
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date))){alert('أدخل التاريخ بصيغة YYYY-MM-DD.');return;}
+ const currencyText=prompt('العملة (SYP أو USD):',row.currency||'SYP');if(currencyText===null)return;
+ const currency=currencyText.trim().toUpperCase();if(!['SYP','USD'].includes(currency)){alert('العملة يجب أن تكون SYP أو USD.');return;}
  const notes=prompt('ملاحظات:',row.notes||'');if(notes===null)return;
- try{const {error}=await supabaseClient.from('cash_transactions').update({description:description||null,amount,transaction_type:type,notes:notes||null}).eq('id',id);if(error)throw error;await loadCloudData();msg('cashMsg','تم تعديل الحركة.');}
+ try{const {error}=await supabaseClient.from('cash_transactions').update({description:description||null,amount,transaction_type:type,currency,created_at:new Date(date+'T12:00:00').toISOString(),notes:notes||null}).eq('id',id);if(error)throw error;await loadCloudData();msg('cashMsg','تم تعديل الحركة.');}
  catch(error){msg('cashMsg','تعذر تعديل الحركة: '+(error.message||'تحقق من الصلاحيات.'));}
 }
 function renderCashbox(){
@@ -1038,7 +1042,7 @@ function renderCashbox(){
  const filtered=rows.filter(x=>{const d=String(x.created_at||'').slice(0,10);return (!from||d>=from)&&(!to||d<=to)&&(!currency||x.currency===currency);});
  const currencies=[['SYP','ليرة سورية'],['USD','دولار أمريكي']];
  $('cashStats').innerHTML=currencies.map(([code,label])=>{const list=rows.filter(x=>x.currency===code),income=list.filter(x=>x.transaction_type==='income').reduce((n,x)=>n+Number(x.amount||0),0),expense=list.filter(x=>x.transaction_type==='expense').reduce((n,x)=>n+Number(x.amount||0),0);return '<div class="card"><small>رصيد الصندوق — '+esc(label)+'</small><strong>'+formatMoney(income-expense)+'</strong><small>قبض: '+formatMoney(income)+' | دفع: '+formatMoney(expense)+'</small></div>';}).join('');
- $('cashTable').innerHTML=!filtered.length?'<p class="muted">لا توجد حركات مطابقة للفلاتر.</p>':'<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>المبلغ</th><th>العملة</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+filtered.map(x=>'<tr><td>'+esc(String(x.created_at||'').slice(0,10))+'</td><td>'+esc(x.transaction_type==='income'?'قبض':'دفع')+'</td><td>'+esc(x.description||'—')+'</td><td>'+esc(x.amount)+'</td><td>'+esc(x.currency)+'</td><td>'+esc(x.notes||'—')+'</td><td><button class="light" onclick="editCashTransaction(\''+x.id+'\')">تعديل</button> <button class="light" onclick="deleteCashTransaction(\''+x.id+'\')">حذف</button></td></tr>').join('')+'</tbody></table></div>';
+ $('cashTable').innerHTML=!filtered.length?'<p class="muted">لا توجد حركات مطابقة للفلاتر.</p>':'<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>المبلغ</th><th>العملة</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+filtered.map(x=>'<tr><td>'+esc(String(x.created_at||'').slice(0,10))+'</td><td>'+esc(x.transaction_type==='income'?'قبض':'دفع')+'</td><td>'+esc(x.description||'—')+'</td><td>'+esc(x.amount)+'</td><td>'+esc(x.currency==='SYP'?'ليرة سورية':'دولار أمريكي')+'</td><td>'+esc(x.notes||'—')+'</td><td><button class="light" onclick="editCashTransaction(\''+x.id+'\')">تعديل</button> <button class="light" onclick="deleteCashTransaction(\''+x.id+'\')">حذف</button></td></tr>').join('')+'</tbody></table></div>';
  $('cashCount').textContent=rows.length;
 }
 function esc(x){return String(x??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));}
