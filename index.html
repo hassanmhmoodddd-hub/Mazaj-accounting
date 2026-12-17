@@ -105,7 +105,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <h3>حسابات الزبائن والموردين</h3><div id="paymentAccountsTable"></div>
 <details class="box"><summary>سجل الدفعات التفصيلي (للتعديل والحذف)</summary><h3>دفعات الزبائن</h3><div id="customerPaymentsTable"></div><h3>دفعات الموردين</h3><div id="supplierPaymentsTable"></div></details>
 </section>
-<section id="balances" class="view"><h1>أرصدة الزبائن والموردين</h1><div class="notice">الرصيد الموجب عند الزبون يعني مبلغاً مستحقاً لمحمصة مزاج، والرصيد الموجب عند المورد يعني مبلغاً مستحقاً لموردك. كل عملة محسوبة بشكل مستقل.</div><h3>أرصدة الزبائن</h3><div id="customerBalancesTable"></div><h3>أرصدة الموردين</h3><div id="supplierBalancesTable"></div><div class="box" style="margin-top:18px"><h3>كشف حساب تفصيلي</h3><div class="grid"><div><label for="statementKind">نوع الحساب</label><select id="statementKind"><option value="customer">زبون</option><option value="supplier">مورد</option></select></div><div><label for="statementPerson">الاسم</label><select id="statementPerson"><option value="">اختر الاسم</option></select></div><div><label for="statementCurrency">العملة</label><select id="statementCurrency"><option value="">كل العملات</option><option>ليرة سورية</option><option>دولار أمريكي</option></select></div></div><div id="statementMsg" class="muted" style="margin-top:10px">اختر نوع الحساب والاسم لعرض الحركات.</div><div id="statementTable"></div><button class="action" id="shareStatementBtn" type="button" onclick="shareStatementWhatsApp()" style="display:none;margin-top:12px">إرسال كشف الحساب عبر واتساب</button><div id="shareStatementMsg" class="muted"></div></div><div class="box" style="margin-top:18px"><h3>تنبيهات الديون</h3><div id="debtAlerts"></div></div></section>
+<section id="balances" class="view"><h1>أرصدة الزبائن والموردين</h1><div class="notice">الرصيد الموجب عند الزبون يعني مبلغاً مستحقاً لمحمصة مزاج، والرصيد الموجب عند المورد يعني مبلغاً مستحقاً لموردك. كل عملة محسوبة بشكل مستقل.</div><h3>أرصدة الزبائن</h3><div id="customerBalancesTable"></div><h3>أرصدة الموردين</h3><div id="supplierBalancesTable"></div><div class="box" style="margin-top:18px"><h3>كشف حساب تفصيلي</h3><div class="grid"><div><label for="statementKind">نوع الحساب</label><select id="statementKind"><option value="customer">زبون</option><option value="supplier">مورد</option></select></div><div><label for="statementPerson">الاسم</label><select id="statementPerson"><option value="">اختر الاسم</option></select></div><div><label for="statementCurrency">العملة</label><select id="statementCurrency"><option value="">كل العملات</option><option>ليرة سورية</option><option>دولار أمريكي</option></select></div></div><div id="statementMsg" class="muted" style="margin-top:10px">اختر نوع الحساب والاسم لعرض الحركات.</div><div id="statementTable"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="action" id="shareStatementBtn" type="button" onclick="shareStatementWhatsApp()" style="display:none;margin:0">إرسال كشف الحساب عبر واتساب</button><button class="light" id="exportStatementBtn" type="button" onclick="exportStatementCsv()" style="display:none">تصدير كشف الحساب إلى Excel</button><button class="light" id="printStatementBtn" type="button" onclick="printStatement()" style="display:none">طباعة / حفظ PDF</button></div><div id="shareStatementMsg" class="muted"></div></div><div class="box" style="margin-top:18px"><h3>تنبيهات الديون</h3><div id="debtAlerts"></div></div></section>
 <section id="people" class="view"><h1>الزبائن والموردون</h1><div class="box"><div class="grid">
 <div><label>الاسم</label><input id="personName"></div>
 <div><label>النوع</label><select id="personType"><option>زبون</option><option>مورد</option><option>زبون ومورد</option></select></div>
@@ -1028,6 +1028,7 @@ function renderStatement(){
  const host=$('statementTable'),message=$('statementMsg');
  if(!host||!message)return;
  host.innerHTML='';
+ ['shareStatementBtn','exportStatementBtn','printStatementBtn'].forEach(id=>{const button=$(id);if(button)button.style.display='none';});
  if(!personId){message.textContent='اختر الاسم لعرض كشف الحساب.';return;}
  const isCustomer=kind==='customer',person=cloudPeople.find(x=>String(x.id)===String(personId)&&x.type===(isCustomer?'زبون':'مورد'));
  if(!person){message.textContent='لم يتم العثور على الحساب. حدّث الصفحة وحاول مجدداً.';return;}
@@ -1056,7 +1057,29 @@ function renderStatement(){
  }).join('');
  message.textContent='كشف حساب: '+person.name+' — '+shown.length+' حركة. الرصيد الجاري محسوب بشكل مستقل لكل عملة.';
  host.innerHTML='<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>نوع الحركة</th><th>رقم الفاتورة</th><th>البيان</th><th>له / زيادة الرصيد</th><th>عليه / تخفيض الرصيد</th><th>الرصيد بعد الحركة</th><th>العملة</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
- const shareBtn=$('shareStatementBtn');if(shareBtn)shareBtn.style.display='inline-block';
+ ['shareStatementBtn','exportStatementBtn','printStatementBtn'].forEach(id=>{const button=$(id);if(button)button.style.display='inline-block';});
+}
+function exportStatementCsv(){
+ const table=$('statementTable')?.querySelector('table');
+ if(!table){alert('اعرض كشف الحساب أولاً.');return;}
+ const rows=[...table.querySelectorAll('tr')].map(row=>[...row.querySelectorAll('th,td')].map(cell=>'"'+String(cell.innerText||cell.textContent||'').replace(/"/g,'""')+'"').join(','));
+ if(rows.length<2){alert('لا توجد حركات لتصديرها.');return;}
+ const person=$('statementPerson')?.selectedOptions?.[0]?.textContent||'حساب';
+ const kind=$('statementKind')?.value==='customer'?'زبون':'مورد';
+ const csv='\uFEFF'+['كشف حساب محمصة مزاج','الاسم: '+person,'النوع: '+kind,'',...rows].join('\r\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='mazaj-statement-'+person.replace(/[\\/:*?"<>|]+/g,'-')+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function printStatement(){
+ const table=$('statementTable')?.innerHTML||'';
+ if(!table){alert('اعرض كشف الحساب أولاً.');return;}
+ const person=$('statementPerson')?.selectedOptions?.[0]?.textContent||'حساب';
+ const kind=$('statementKind')?.value==='customer'?'زبون':'مورد';
+ const summary=$('statementMsg')?.textContent||'';
+ const popup=window.open('','_blank','width=1000,height=750');
+ if(!popup){alert('يرجى السماح بفتح النوافذ المنبثقة لطباعة الكشف.');return;}
+ popup.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كشف حساب مزاج</title><style>body{font-family:Tahoma,Arial,sans-serif;padding:24px;color:#203432}h2{color:#123c3b}.summary{margin:12px 0;color:#52645f}.tablewrap{overflow:visible}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccd8d4;padding:8px;text-align:right;font-size:12px}th{background:#eff6f4}@media print{body{padding:0}}</style></head><body><h2>محمصة مزاج — كشف حساب</h2><p>الاسم: '+esc(person)+' | النوع: '+kind+'</p><p class="summary">'+esc(summary)+'</p>'+table+'</body></html>');
+ popup.document.close();popup.focus();setTimeout(()=>popup.print(),350);
 }
 function shareStatementWhatsApp(){
  const kind=$('statementKind')?.value||'customer',personId=$('statementPerson')?.value||'',currencyFilter=$('statementCurrency')?.value||'';
@@ -1107,7 +1130,9 @@ function renderDebtAlerts(){
   if(total>0.000001)due.push({...group,aging,total,oldest:unpaidDates.filter(Boolean).sort()[0]||'—'});
  }
  due.sort((a,b)=>b.total-a.total);
- host.innerHTML=due.length?'<div class="muted" style="margin-bottom:8px">توزيع أعمار الديون تقديري، وتُخصم الدفعات من أقدم الفواتير أولاً، مع فصل كل عملة.</div><div class="tablewrap"><table><thead><tr><th>النوع</th><th>الاسم</th><th>أقدم تاريخ مستحق</th><th>حتى 30 يوم</th><th>31–60 يوم</th><th>61–90 يوم</th><th>أكثر من 90 يوم</th><th>الإجمالي</th><th>العملة</th></tr></thead><tbody>'+due.map(x=>'<tr><td>'+x.kind+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.oldest)+'</td><td>'+formatMoney(x.aging.current)+'</td><td>'+formatMoney(x.aging.d30)+'</td><td>'+formatMoney(x.aging.d60)+'</td><td>'+formatMoney(x.aging.d90)+'</td><td><strong>'+formatMoney(x.total)+'</strong></td><td>'+esc(x.currency)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">لا توجد ديون مستحقة حالياً حسب الفواتير والدفعات المسجلة.</p>';
+ const summary=new Map();due.forEach(x=>{const key=x.kind+'|'+x.currency;if(!summary.has(key))summary.set(key,{kind:x.kind,currency:x.currency,total:0,old:0});const row=summary.get(key);row.total+=x.total;row.old+=x.aging.d90;});
+ const summaryHtml=summary.size?'<div class="cards" style="margin-bottom:12px">'+[...summary.values()].sort((a,b)=>a.kind.localeCompare(b.kind,'ar')||a.currency.localeCompare(b.currency,'ar')).map(x=>'<div class="card"><small>'+x.kind+' — '+esc(x.currency)+'</small><strong>'+formatMoney(x.total)+'</strong><small>منها أكثر من 90 يوم: '+formatMoney(x.old)+'</small></div>').join('')+'</div>':'<p class="muted">لا توجد أرصدة مدينة حالياً.</p>';
+ host.innerHTML=summaryHtml+(due.length?'<div class="muted" style="margin-bottom:8px">توزيع أعمار الديون تقديري؛ تُخصم الدفعات من أقدم الفواتير أولاً لكل شخص وعملة. لا يوجد ربط مباشر بين الدفعة والفاتورة.</div><div class="tablewrap"><table><thead><tr><th>النوع</th><th>الاسم</th><th>أقدم تاريخ مستحق</th><th>حتى 30 يوم</th><th>31–60 يوم</th><th>61–90 يوم</th><th>أكثر من 90 يوم</th><th>الإجمالي</th><th>العملة</th></tr></thead><tbody>'+due.map(x=>'<tr><td>'+x.kind+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.oldest)+'</td><td>'+formatMoney(x.aging.current)+'</td><td>'+formatMoney(x.aging.d30)+'</td><td>'+formatMoney(x.aging.d60)+'</td><td>'+formatMoney(x.aging.d90)+'</td><td><strong>'+formatMoney(x.total)+'</strong></td><td>'+esc(x.currency)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">لا توجد ديون مستحقة حالياً حسب الفواتير والدفعات المسجلة.</p>');
 }
 function renderBalances(){
  const currencyOf=x=>x.currency||'غير محددة';
