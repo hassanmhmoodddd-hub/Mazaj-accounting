@@ -393,7 +393,8 @@ async function addCloudPayment(){
   if(!authData?.user?.id)throw new Error('انتهت جلسة الدخول؛ سجّل الدخول من جديد.');
   const payload={[idColumn]:people[0].id,user_id:authData.user.id,amount,payment_date:date,notes,currency};
   const selected=[...document.querySelectorAll('[data-allocation-invoice]')].map(x=>({invoice_id:x.dataset.allocationInvoice,amount:Number(x.value||0)})).filter(x=>x.amount>0),sum=selected.reduce((n,x)=>n+x.amount,0);if(sum>amount+0.000001)throw new Error('مجموع التخصيصات أكبر من مبلغ الدفعة.');
-  const {data:paymentData,error}=await supabaseClient.from(paymentTable).insert(payload).select('id').single();if(error)throw error;const d=allocationTables(kind);for(const a of selected){const invoice=d.invoices.find(x=>String(x.id)===String(a.invoice_id));if(!invoice||String(invoice[d.field])!==String(people[0].id)||invoice.currency!==currency||a.amount>invoiceOutstanding(kind,invoice)+0.000001)throw new Error('قيمة أو فاتورة التخصيص غير صحيحة.');const {error:ae}=await supabaseClient.from(d.table).insert({...a,payment_id:paymentData.id,user_id:authData.user.id});if(ae)throw ae;}
+  const d=allocationTables(kind);for(const a of selected){const invoice=d.invoices.find(x=>String(x.id)===String(a.invoice_id));if(!invoice||String(invoice[d.field])!==String(people[0].id)||invoice.currency!==currency||a.amount>invoiceOutstanding(kind,invoice)+0.000001)throw new Error('قيمة أو فاتورة التخصيص غير صحيحة.');}
+  const {data:paymentData,error}=await supabaseClient.from(paymentTable).insert(payload).select('id').single();if(error)throw error;for(const a of selected){const {error:ae}=await supabaseClient.from(d.table).insert({...a,payment_id:paymentData.id,user_id:authData.user.id});if(ae)throw ae;}
   $('payPerson').value='';$('payAmount').value='';$('payNote').value='';
   await loadCloudData();
   msg('payMsg','تم حفظ الدفعة في السحابة بنجاح.');
@@ -1107,7 +1108,7 @@ function renderDebtAlerts(){
   const id=invoice[idField];if(!id)return;
   const currency=invoice.currency||'غير محددة',key=kind+'|'+id+'|'+currency;
   if(!groups.has(key))groups.set(key,{kind,id,name:cloudPeople.find(p=>p.type===kind&&String(p.id)===String(id))?.name||'—',currency,invoices:[],paid:0});
-  groups.get(key).invoices.push({date:invoice.invoice_date||'',amount:Math.max(0,Number(invoice.total)||0)});
+  groups.get(key).invoices.push({id:invoice.id,date:invoice.invoice_date||'',amount:Math.max(0,Number(invoice.total)||0)});
  };
  const addPayment=(kind,payment,idField)=>{
   const id=payment[idField];if(!id)return;
@@ -1122,12 +1123,17 @@ function renderDebtAlerts(){
  const today=new Date();today.setHours(0,0,0,0);
  const due=[];
  for(const group of groups.values()){
-  let remainingPaid=group.paid;
+  const customer=group.kind==='زبون',payments=customer?cloudCustomerPayments:cloudSupplierPayments,allocations=customer?cloudCustomerPaymentAllocations:cloudSupplierPaymentAllocations;
+  const explicitByInvoice=new Map();allocations.forEach(a=>explicitByInvoice.set(String(a.invoice_id),(explicitByInvoice.get(String(a.invoice_id))||0)+Number(a.amount||0)));
+  const remainingUnallocated=payments.filter(p=>String(p[customer?'customer_id':'supplier_id'])===String(group.id)&&(p.currency||'غير محددة')===group.currency).reduce((sum,p)=>sum+Math.max(0,Number(p.amount||0)-allocations.filter(a=>String(a.payment_id)===String(p.id)).reduce((n,a)=>n+Number(a.amount||0),0)),0);
+  let remainingPaid=remainingUnallocated;
   const invoices=group.invoices.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   const aging={current:0,d30:0,d60:0,d90:0},unpaidDates=[];
   invoices.forEach(invoice=>{
-   const open=Math.max(0,invoice.amount-Math.min(invoice.amount,remainingPaid));
-   remainingPaid=Math.max(0,remainingPaid-invoice.amount);
+   const afterExplicit=Math.max(0,invoice.amount-Math.min(invoice.amount,explicitByInvoice.get(String(invoice.id))||0));
+   const fifo=Math.min(afterExplicit,remainingPaid);
+   const open=Math.max(0,afterExplicit-fifo);
+   remainingPaid=Math.max(0,remainingPaid-afterExplicit);
    if(open<=0.000001)return;
    const validDate=typeof invoice.date==='string'&&invoice.date.length===10&&invoice.date.charAt(4)==='-'&&invoice.date.charAt(7)==='-';
    const parsed=validDate?new Date(invoice.date+'T12:00:00'):null;
@@ -1141,7 +1147,7 @@ function renderDebtAlerts(){
  due.sort((a,b)=>b.total-a.total);
  const summary=new Map();due.forEach(x=>{const key=x.kind+'|'+x.currency;if(!summary.has(key))summary.set(key,{kind:x.kind,currency:x.currency,total:0,old:0});const row=summary.get(key);row.total+=x.total;row.old+=x.aging.d90;});
  const summaryHtml=summary.size?'<div class="cards" style="margin-bottom:12px">'+[...summary.values()].sort((a,b)=>a.kind.localeCompare(b.kind,'ar')||a.currency.localeCompare(b.currency,'ar')).map(x=>'<div class="card"><small>'+x.kind+' — '+esc(x.currency)+'</small><strong>'+formatMoney(x.total)+'</strong><small>منها أكثر من 90 يوم: '+formatMoney(x.old)+'</small></div>').join('')+'</div>':'<p class="muted">لا توجد أرصدة مدينة حالياً.</p>';
- host.innerHTML=summaryHtml+(due.length?'<div class="muted" style="margin-bottom:8px">توزيع أعمار الديون تقديري؛ تُخصم الدفعات من أقدم الفواتير أولاً لكل شخص وعملة. لا يوجد ربط مباشر بين الدفعة والفاتورة.</div><div class="tablewrap"><table><thead><tr><th>النوع</th><th>الاسم</th><th>أقدم تاريخ مستحق</th><th>حتى 30 يوم</th><th>31–60 يوم</th><th>61–90 يوم</th><th>أكثر من 90 يوم</th><th>الإجمالي</th><th>العملة</th></tr></thead><tbody>'+due.map(x=>'<tr><td>'+x.kind+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.oldest)+'</td><td>'+formatMoney(x.aging.current)+'</td><td>'+formatMoney(x.aging.d30)+'</td><td>'+formatMoney(x.aging.d60)+'</td><td>'+formatMoney(x.aging.d90)+'</td><td><strong>'+formatMoney(x.total)+'</strong></td><td>'+esc(x.currency)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">لا توجد ديون مستحقة حالياً حسب الفواتير والدفعات المسجلة.</p>');
+ host.innerHTML=summaryHtml+(due.length?'<div class="muted" style="margin-bottom:8px">تُحتسب التخصيصات المرتبطة فعلياً على فواتيرها، أما الدفعات القديمة أو غير المخصصة فتوزّع تقديرياً FIFO على أقدم الفواتير.</div><div class="tablewrap"><table><thead><tr><th>النوع</th><th>الاسم</th><th>أقدم تاريخ مستحق</th><th>حتى 30 يوم</th><th>31–60 يوم</th><th>61–90 يوم</th><th>أكثر من 90 يوم</th><th>الإجمالي</th><th>العملة</th></tr></thead><tbody>'+due.map(x=>'<tr><td>'+x.kind+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.oldest)+'</td><td>'+formatMoney(x.aging.current)+'</td><td>'+formatMoney(x.aging.d30)+'</td><td>'+formatMoney(x.aging.d60)+'</td><td>'+formatMoney(x.aging.d90)+'</td><td><strong>'+formatMoney(x.total)+'</strong></td><td>'+esc(x.currency)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">لا توجد ديون مستحقة حالياً حسب الفواتير والدفعات المسجلة.</p>');
 }
 function renderBalances(){
  const currencyOf=x=>x.currency||'غير محددة';
