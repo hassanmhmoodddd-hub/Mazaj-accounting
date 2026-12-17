@@ -1005,7 +1005,7 @@ async function addProduction(){
 function addExpense(){if(num('eAmount')<=0){alert('أدخل مبلغاً صحيحاً.');return;}add('expenses',{date:v('eDate'),type:v('eType'),amount:num('eAmount'),currency:v('eCurrency'),note:v('eNote')});}
 async function addCash(){
  const amount=num('cAmount'),date=v('cDate')||new Date().toISOString().slice(0,10),type=v('cType'),currency=v('cCurrency'),description=v('cDesc');
- if(!Number.isFinite(amount)||amount<=0||!['قبض','دفع'].includes(type)||!['ليرة سورية','دولار أمريكي'].includes(currency)){msg('cashMsg','تحقق من نوع الحركة والمبلغ والعملة.');return;}
+ if(!Number.isFinite(amount)||amount<=0||!['قبض','دفع'].includes(type)||!['SYP','USD'].includes(currency)){msg('cashMsg','تحقق من نوع الحركة والمبلغ والعملة.');return;}
  if(!supabaseClient){msg('cashMsg','تعذر الاتصال بقاعدة البيانات.');return;}
  const btn=$('cashSaveBtn');if(btn)btn.disabled=true;msg('cashMsg','جارٍ حفظ الحركة سحابياً...');
  try{
