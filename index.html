@@ -394,11 +394,19 @@ async function addCloudPayment(){
   const payload={[idColumn]:people[0].id,user_id:authData.user.id,amount,payment_date:date,notes,currency};
   const selected=[...document.querySelectorAll('[data-allocation-invoice]')].map(x=>({invoice_id:x.dataset.allocationInvoice,amount:Number(x.value||0)})).filter(x=>x.amount>0),sum=selected.reduce((n,x)=>n+x.amount,0);if(sum>amount+0.000001)throw new Error('مجموع التخصيصات أكبر من مبلغ الدفعة.');
   const d=allocationTables(kind);for(const a of selected){const invoice=d.invoices.find(x=>String(x.id)===String(a.invoice_id));if(!invoice||String(invoice[d.field])!==String(people[0].id)||invoice.currency!==currency||a.amount>invoiceOutstanding(kind,invoice)+0.000001)throw new Error('قيمة أو فاتورة التخصيص غير صحيحة.');}
-  const {data:paymentData,error}=await supabaseClient.from(paymentTable).insert(payload).select('id').single();if(error)throw error;for(const a of selected){const {error:ae}=await supabaseClient.from(d.table).insert({...a,payment_id:paymentData.id,user_id:authData.user.id});if(ae)throw ae;}
+  const {data:paymentData,error}=await supabaseClient.from(paymentTable).insert(payload).select('id').single();if(error)throw error;
+  if(selected.length){
+   const {error:allocationError}=await supabaseClient.from(d.table).insert(selected.map(a=>({...a,payment_id:paymentData.id,user_id:authData.user.id})));
+   if(allocationError){
+    const {error:rollbackError}=await supabaseClient.from(paymentTable).delete().eq('id',paymentData.id);
+    if(rollbackError)throw new Error('حُفظت الدفعة لكن تعذر حفظ تخصيصاتها وتعذر التراجع عنها. لا تكرر الحفظ؛ راجع سجل الدفعات. التفاصيل: '+allocationError.message+' / '+rollbackError.message);
+    throw new Error('لم يكتمل تخصيص الدفعة، وتم التراجع عن حفظها تلقائياً. '+allocationError.message);
+   }
+  }
   $('payPerson').value='';$('payAmount').value='';$('payNote').value='';
   await loadCloudData();
   msg('payMsg','تم حفظ الدفعة في السحابة بنجاح.');
- }catch(error){msg('payMsg','لم يتم حفظ الدفعة: '+(error.message||'تحقق من الصلاحيات.'));}
+ }catch(error){msg('payMsg','تعذر إكمال الحفظ: '+(error.message||'تحقق من الصلاحيات.'));}
 }
 async function editCloudPayment(kind,id){
  const rows=kind==='customer'?cloudCustomerPayments:cloudSupplierPayments,p=rows.find(x=>String(x.id)===String(id));
