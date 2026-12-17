@@ -146,12 +146,15 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>العملة</label><select id="eCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div>
 <div><label>ملاحظات</label><input id="eNote"></div></div>
 <button class="action" onclick="addExpense()">حفظ المصروف</button></div><div id="expensesTable"></div></section>
-<section id="cash" class="view"><h1>حركة الصندوق</h1><div class="box"><div class="grid">
-<div><label>التاريخ</label><input id="cDate" type="date"></div>
-<div><label>نوع الحركة</label><select id="cType"><option>قبض</option><option>دفع</option><option>تحويل بين الصندوقين</option></select></div>
-<div><label>البيان</label><input id="cDesc"></div><div><label>المبلغ</label><input id="cAmount" type="number" min="0"></div>
-<div><label>العملة</label><select id="cCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div></div>
-<button class="action" onclick="addCash()">حفظ الحركة</button></div><div id="cashTable"></div></section>
+<section id="cash" class="view"><h1>حركة الصندوق</h1><div id="cashStats" class="grid" style="margin-bottom:14px"></div>
+<div class="box"><h3 style="margin-top:0">تسجيل حركة جديدة</h3><div class="grid">
+<div><label>التاريخ</label><input id="cDate" type="date"></div><div><label>نوع الحركة</label><select id="cType"><option value="قبض">قبض</option><option value="دفع">دفع</option></select></div>
+<div><label>البيان</label><input id="cDesc" placeholder="سبب القبض أو الدفع"></div><div><label>المبلغ</label><input id="cAmount" type="number" min="0" step="0.01"></div>
+<div><label>العملة</label><select id="cCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div><div><label>ملاحظات</label><input id="cNotes" placeholder="اختياري"></div></div>
+<button class="action" id="cashSaveBtn" onclick="addCash()">حفظ الحركة</button><p id="cashMsg" class="muted"></p></div>
+<div class="box"><h3 style="margin-top:0">كشف حركة الصندوق</h3><div class="grid">
+<div><label>من تاريخ</label><input id="cashFrom" type="date" onchange="renderCashbox()"></div><div><label>إلى تاريخ</label><input id="cashTo" type="date" onchange="renderCashbox()"></div>
+<div><label>العملة</label><select id="cashCurrencyFilter" onchange="renderCashbox()"><option value="">كل العملات</option><option>ليرة سورية</option><option>دولار أمريكي</option></select></div></div><div id="cashTable"></div></div></section>
 <section id="settings" class="view"><h1>إعدادات النظام</h1><div class="box"><div class="grid">
 <div><label>اسم النشاط</label><input id="businessName" value="محمصة مزاج"></div>
 <div><label>العملة الأولى</label><input value="الليرة السورية" disabled></div>
@@ -206,7 +209,7 @@ async function logoutMazaj(){
  try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;$('loginPassword').value='';}
  catch(error){alert('تعذر تسجيل الخروج. تحقق من الإنترنت.');}
 }
-let cloudPeople=[],cloudItems=[],openingInventory=[],inventoryAdjustments=[],cloudSales=[],cloudSalesInvoices=[],cloudPurchases=[],cloudPurchaseInvoices=[],cloudCustomerPayments=[],cloudSupplierPayments=[],cloudCustomerPaymentAllocations=[],cloudSupplierPaymentAllocations=[],cloudProductionBatches=[],cloudLoadInProgress=false;
+let cloudPeople=[],cloudItems=[],cloudCashTransactions=[],openingInventory=[],inventoryAdjustments=[],cloudSales=[],cloudSalesInvoices=[],cloudPurchases=[],cloudPurchaseInvoices=[],cloudCustomerPayments=[],cloudSupplierPayments=[],cloudCustomerPaymentAllocations=[],cloudSupplierPaymentAllocations=[],cloudProductionBatches=[],cloudLoadInProgress=false;
 async function loadCloudData(){
  if(cloudLoadInProgress)return;
  cloudLoadInProgress=true;
@@ -222,6 +225,9 @@ async function loadCloudData(){
    ...(suppliers||[]).map(x=>({...x,type:'مورد',cloud:true}))
   ];
   cloudItems=(products||[]).map(x=>({...x,cloud:true}));
+  const {data:cashRows,error:cashError}=await supabaseClient.from('cash_transactions').select('id,transaction_type,description,amount,currency,created_at,reference_number,notes').order('created_at',{ascending:false});
+  if(cashError)throw cashError;
+  cloudCashTransactions=cashRows||[];
   const {data:openingRows,error:openingError}=await supabaseClient.from('inventory_opening_balances').select('id,product_id,quantity,count_date,notes,created_at').order('count_date',{ascending:false});
   if(openingError)throw openingError;
   openingInventory=openingRows||[];
@@ -997,7 +1003,44 @@ async function addProduction(){
  }catch(error){console.error('Mazaj production save error:',error);alert('لم يتم حفظ التشغيلة: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}finally{addProduction.saving=false;const saveBtn=$('productionSaveBtn');if(saveBtn)saveBtn.disabled=false;}
 }
 function addExpense(){if(num('eAmount')<=0){alert('أدخل مبلغاً صحيحاً.');return;}add('expenses',{date:v('eDate'),type:v('eType'),amount:num('eAmount'),currency:v('eCurrency'),note:v('eNote')});}
-function addCash(){if(num('cAmount')<=0){alert('أدخل مبلغاً صحيحاً.');return;}add('cash',{date:v('cDate'),type:v('cType'),desc:v('cDesc'),amount:num('cAmount'),currency:v('cCurrency')});}
+async function addCash(){
+ const amount=num('cAmount'),date=v('cDate')||new Date().toISOString().slice(0,10),type=v('cType'),currency=v('cCurrency'),description=v('cDesc');
+ if(!Number.isFinite(amount)||amount<=0||!['قبض','دفع'].includes(type)||!['ليرة سورية','دولار أمريكي'].includes(currency)){msg('cashMsg','تحقق من نوع الحركة والمبلغ والعملة.');return;}
+ if(!supabaseClient){msg('cashMsg','تعذر الاتصال بقاعدة البيانات.');return;}
+ const btn=$('cashSaveBtn');if(btn)btn.disabled=true;msg('cashMsg','جارٍ حفظ الحركة سحابياً...');
+ try{
+  const {data:authData,error:authError}=await supabaseClient.auth.getUser();if(authError)throw authError;
+  if(!authData?.user?.id)throw new Error('انتهت جلسة الدخول؛ سجّل الدخول من جديد.');
+  const payload={transaction_type:type,description:description||null,amount,currency,created_at:new Date(date+'T12:00:00').toISOString(),notes:v('cNotes')||null,user_id:authData.user.id};
+  const {error}=await supabaseClient.from('cash_transactions').insert(payload);if(error)throw error;
+  $('cDesc').value='';$('cAmount').value='';$('cNotes').value='';await loadCloudData();msg('cashMsg','تم حفظ حركة الصندوق في السحابة بنجاح.');
+ }catch(error){console.error('Cashbox save error:',error);msg('cashMsg','تعذر حفظ الحركة: '+(error.message||'تحقق من الصلاحيات.'));}
+ finally{if(btn)btn.disabled=false;}
+}
+async function deleteCashTransaction(id){
+ if(!confirm('هل تريد حذف حركة الصندوق؟ لا يمكن التراجع عن الحذف.'))return;
+ try{const {error}=await supabaseClient.from('cash_transactions').delete().eq('id',id);if(error)throw error;await loadCloudData();msg('cashMsg','تم حذف الحركة وتحديث الرصيد.');}
+ catch(error){msg('cashMsg','تعذر حذف الحركة: '+(error.message||'تحقق من الصلاحيات.'));}
+}
+async function editCashTransaction(id){
+ const row=cloudCashTransactions.find(x=>String(x.id)===String(id));if(!row)return;
+ const description=prompt('البيان:',row.description||'');if(description===null)return;
+ const amountText=prompt('المبلغ:',String(row.amount));if(amountText===null)return;
+ const amount=Number(amountText);if(!Number.isFinite(amount)||amount<=0){alert('أدخل مبلغاً صحيحاً.');return;}
+ const type=prompt('نوع الحركة (قبض أو دفع):',row.transaction_type);if(type===null)return;
+ if(!['قبض','دفع'].includes(type)){alert('نوع الحركة يجب أن يكون قبض أو دفع.');return;}
+ const notes=prompt('ملاحظات:',row.notes||'');if(notes===null)return;
+ try{const {error}=await supabaseClient.from('cash_transactions').update({description:description||null,amount,transaction_type:type,notes:notes||null}).eq('id',id);if(error)throw error;await loadCloudData();msg('cashMsg','تم تعديل الحركة.');}
+ catch(error){msg('cashMsg','تعذر تعديل الحركة: '+(error.message||'تحقق من الصلاحيات.'));}
+}
+function renderCashbox(){
+ const rows=cloudCashTransactions||[],from=$('cashFrom')?.value||'',to=$('cashTo')?.value||'',currency=$('cashCurrencyFilter')?.value||'';
+ const filtered=rows.filter(x=>{const d=String(x.created_at||'').slice(0,10);return (!from||d>=from)&&(!to||d<=to)&&(!currency||x.currency===currency);});
+ const currencies=['ليرة سورية','دولار أمريكي'];
+ $('cashStats').innerHTML=currencies.map(cur=>{const list=rows.filter(x=>x.currency===cur),income=list.filter(x=>x.transaction_type==='قبض').reduce((n,x)=>n+Number(x.amount||0),0),expense=list.filter(x=>x.transaction_type==='دفع'||x.transaction_type==='صرف').reduce((n,x)=>n+Number(x.amount||0),0);return '<div class="card"><small>رصيد الصندوق — '+esc(cur)+'</small><strong>'+formatMoney(income-expense)+'</strong><small>قبض: '+formatMoney(income)+' | دفع: '+formatMoney(expense)+'</small></div>';}).join('');
+ $('cashTable').innerHTML=!filtered.length?'<p class="muted">لا توجد حركات مطابقة للفلاتر.</p>':'<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>المبلغ</th><th>العملة</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+filtered.map(x=>'<tr><td>'+esc(String(x.created_at||'').slice(0,10))+'</td><td>'+esc(x.transaction_type)+'</td><td>'+esc(x.description||'—')+'</td><td>'+esc(x.amount)+'</td><td>'+esc(x.currency)+'</td><td>'+esc(x.notes||'—')+'</td><td><button class="light" onclick="editCashTransaction(\''+x.id+'\')">تعديل</button> <button class="light" onclick="deleteCashTransaction(\''+x.id+'\')">حذف</button></td></tr>').join('')+'</tbody></table></div>';
+ $('cashCount').textContent=rows.length;
+}
 function esc(x){return String(x??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));}
 function table(k,cols,rows=db[k]){
  if(!rows.length)return '<p class="muted">لا توجد سجلات بعد.</p>';
@@ -1288,7 +1331,7 @@ function getLastInteraction(person){
  if(!person.cloud||!person.id)return '—';const dates=[];if(person.type==='زبون'){cloudSalesInvoices.filter(x=>String(x.customer_id)===String(person.id)).forEach(x=>dates.push(x.invoice_date));cloudCustomerPayments.filter(x=>String(x.customer_id)===String(person.id)).forEach(x=>dates.push(x.payment_date));}if(person.type==='مورد'){cloudPurchaseInvoices.filter(x=>String(x.supplier_id)===String(person.id)).forEach(x=>dates.push(x.invoice_date));cloudSupplierPayments.filter(x=>String(x.supplier_id)===String(person.id)).forEach(x=>dates.push(x.payment_date));}return dates.filter(Boolean).sort().pop()||'لا يوجد تعامل';
 }
 function renderAll(){
- $('salesCount').textContent=cloudSales.length?new Set(cloudSales.map(x=>x.no+'|'+x.date+'|'+x.person+'|'+x.total)).size:db.sales.length;$('purchaseCount').textContent=cloudPurchaseInvoices.length+db.purchases.length;$('itemCount').textContent=db.items.length+cloudItems.length;$('cashCount').textContent=db.cash.length;
+ $('salesCount').textContent=cloudSales.length?new Set(cloudSales.map(x=>x.no+'|'+x.date+'|'+x.person+'|'+x.total)).size:db.sales.length;$('purchaseCount').textContent=cloudPurchaseInvoices.length+db.purchases.length;$('itemCount').textContent=db.items.length+cloudItems.length;$('cashCount').textContent=cloudCashTransactions.length;
  const saleCols=[['date','التاريخ'],['no','الفاتورة'],['person','الزبون'],['item','الصنف'],['type','البيع'],['qty','الكمية'],['total','الإجمالي'],['currency','العملة'],['remaining','المتبقي']];
  const saleRows=[...db.sales,...cloudSales];
  $('salesTable').innerHTML=!saleRows.length?'<p class="muted">لا توجد سجلات بعد.</p>':'<div class="tablewrap"><table><thead><tr>'+saleCols.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>إجراء</th></tr></thead><tbody>'+saleRows.slice().reverse().map(r=>'<tr>'+saleCols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'<td>'+(r.cloud&&r.id?'<button class="action" onclick="editCloudSale(\''+r.id+'\')">تعديل</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
@@ -1314,7 +1357,7 @@ function renderAll(){
    $('productionTable').innerHTML=!batches.length?'<div class="box muted">لا توجد تشغيلات إنتاج مسجلة بعد.</div>':'<div class="tablewrap production-table"><table><thead><tr><th>التاريخ</th><th>رقم التشغيلة</th><th>الصنف</th><th>الخام كغ</th><th>سعر كيلو الخام</th><th>تكلفة الخام المدخلة</th><th>تكلفة الخام حسب FIFO</th><th>مصاريف أخرى</th><th>الأجور</th><th>الطاقة</th><th>التعبئة</th><th>الناتج كغ</th><th>الهدر كغ</th><th>تكلفة الكيلو الناتج</th><th>إجمالي التكلفة</th><th>المردود</th><th>الفاقد %</th><th>درجة التحميص</th><th>وقت التحميص</th><th>الجودة</th><th>العملة</th><th>ملاحظات</th><th>التفاصيل</th></tr></thead><tbody>'+batches.map(b=>{const raw=cloudItems.find(p=>String(p.id)===String(b.raw_product_id)),rawQty=Number(b.raw_quantity||0),outQty=Number(b.roasted_quantity||0),rawTotal=Number(b.raw_total_cost??b.raw_cost??0),ops=Number(b.operating_cost||0),unitCost=Number(b.output_unit_cost)>0?Number(b.output_unit_cost):(outQty>0?(rawTotal+ops)/outQty:0),fifoCost=raw?getInventoryValuation(raw).productionCosts.get(String(b.id)):null,fifoParts=fifoCost?Object.entries(fifoCost.components||{}).map(([cur,amount])=>formatMoney(amount)+' '+cur):[],fifoLabel=fifoCost?(fifoParts.length?fifoParts.join(' + '):'0')+(fifoCost.unpricedQty>0?' — غير مسعّر '+fifoCost.unpricedQty.toFixed(3)+' كغ':''):'—';return '<tr'+(b.is_test===true?' style="opacity:.72;background:#fff7ed"':'')+'><td>'+esc(b.production_date)+'</td><td>'+esc(b.batch_no||'—')+(b.is_test===true?' <strong style="color:#b45309">(تجريبي — مستبعد)</strong>':'')+'</td><td>'+esc(raw?.name||'صنف محذوف')+'</td><td>'+rawQty.toFixed(3)+'</td><td>'+Number(b.raw_unit_price||(rawQty?rawTotal/rawQty:0)).toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+rawTotal.toLocaleString('en-US',{maximumFractionDigits:2})+' '+esc(b.currency||'')+'</td><td>'+esc(fifoLabel)+'</td><td>'+ops.toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+Number(b.labor_cost||0).toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+Number(b.energy_cost||0).toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+Number(b.packaging_cost||0).toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+outQty.toFixed(3)+'</td><td>'+(rawQty-outQty).toFixed(3)+'</td><td>'+unitCost.toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+(rawTotal+ops+Number(b.labor_cost||0)+Number(b.energy_cost||0)+Number(b.packaging_cost||0)).toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+(rawQty>0?(outQty/rawQty*100).toFixed(2)+'%':'—')+'</td><td>'+(rawQty>0?((rawQty-outQty)/rawQty*100).toFixed(2)+'%':'—')+'</td><td>'+esc(b.roast_level||'—')+'</td><td>'+esc([b.start_time,b.end_time].filter(Boolean).join(' - ')||'—')+'</td><td>'+esc(b.quality_result||'—')+'</td><td>'+esc(b.currency)+'</td><td>'+esc(b.notes||'—')+(b.quality_notes?'<br>الجودة: '+esc(b.quality_notes):'')+'</td><td><button class="light" type="button" onclick="showProductionDetails(\''+b.id+'\')">عرض التفاصيل</button> <button class="light" type="button" onclick="editProductionBatch(\''+b.id+'\')">تعديل البيانات</button> <button class="light" type="button" onclick="editProductionNotes(\''+b.id+'\')">تعديل الملاحظات</button></td></tr>';}).join('')+'</tbody></table></div>';
    updateProductionPreview();
  $('expensesTable').innerHTML=table('expenses',[['date','التاريخ'],['type','البيان'],['amount','المبلغ'],['currency','العملة']]);
- $('cashTable').innerHTML=table('cash',[['date','التاريخ'],['type','الحركة'],['desc','البيان'],['amount','المبلغ'],['currency','العملة']]);
+ renderCashbox();
  const all=[...db.sales.map(x=>({d:x.date,t:'بيع: '+x.person+' — '+x.total+' '+x.currency})),...db.purchases.map(x=>({d:x.date,t:'شراء: '+x.person+' — '+x.total+' '+x.currency}))].slice(-6).reverse();
  $('recent').innerHTML=all.length?all.map(x=>'<div style="padding:8px;border-bottom:1px solid #eee">'+esc(x.d||'')+' — '+esc(x.t)+'</div>').join(''):'لا توجد حركات مسجلة بعد.';
 }
