@@ -72,7 +72,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
  <div class="box"><h3>نظرة عامة</h3><div id="recent" class="muted">لا توجد حركات مسجلة بعد.</div></div>
  <div class="notice">الزبائن والموردون والأصناف والمبيعات والمشتريات والدفعات والصندوق محفوظة سحابياً. المصروفات محفوظة على هذا الجهاز فقط، بينما بيانات الإنتاج محفوظة سحابياً.</div>
 </section>
-<section id="sales" class="view"><h1>المبيعات</h1><div class="cards"><div class="card"><small>عدد الفواتير</small><strong id="salesInvoiceCount">0</strong></div><div class="card"><small>إجمالي المبيعات — ليرة سورية</small><strong id="salesTotalSyp">0</strong></div><div class="card"><small>إجمالي المبيعات — دولار</small><strong id="salesTotalUsd">0</strong></div></div><div class="box"><h3>تسجيل فاتورة مبيعات</h3><div class="grid">
+<section id="sales" class="view"><h1>المبيعات</h1><div class="box"><h3>ملخص المبيعات حسب الفترة</h3><div class="grid"><div><label>من تاريخ</label><input id="salesFromDate" type="date" onchange="renderSalesTable()"></div><div><label>إلى تاريخ</label><input id="salesToDate" type="date" onchange="renderSalesTable()"></div></div><div class="cards" style="margin-top:12px"><div class="card"><small>عدد الفواتير</small><strong id="salesInvoiceCount">0</strong></div><div class="card"><small>إجمالي المبيعات — ليرة سورية</small><strong id="salesTotalSyp">0</strong></div><div class="card"><small>إجمالي المبيعات — دولار</small><strong id="salesTotalUsd">0</strong></div><div class="card"><small>الكمية المباعة — كغ</small><strong id="salesTotalKg">0</strong></div></div><p class="muted">الملخص يتغير حسب الفترة المحددة، ويشمل جميع أنواع البيع.</p></div><div class="box"><h3>تسجيل فاتورة مبيعات</h3><div class="grid">
 <div><label>التاريخ</label><input id="sDate" type="date"></div><div><label>رقم الفاتورة</label><input id="sNo"></div>
 <div><label>الزبون</label><input id="sPerson"></div><div><label>الصنف</label><input id="sItem"></div>
 <div><label>نوع البيع</label><select id="sType"><option>مفرق</option><option>جملة</option></select></div>
@@ -1414,11 +1414,15 @@ function renderSalesTable(){
  const unique=new Map();
  rows.forEach((r,i)=>unique.set(r.id||('local-'+i),r));
  const invoices=[...unique.values()];
- const sumFor=currency=>invoices.filter(r=>r.currency===currency).reduce((a,r)=>a+Number(r.total||0),0);
+ const from=$('salesFromDate')?.value||'',to=$('salesToDate')?.value||'';
+ const periodInvoices=cloudSalesInvoices.filter(x=>(!from||String(x.invoice_date||'')>=from)&&(!to||String(x.invoice_date||'')<=to));
+ const periodRows=cloudSales.filter(x=>(!from||String(x.date||'')>=from)&&(!to||String(x.date||'')<=to));
+ const sumFor=currency=>periodInvoices.filter(r=>r.currency===currency).reduce((a,r)=>a+Number(r.total||0),0);
  const countEl=$('salesInvoiceCount'),sypEl=$('salesTotalSyp'),usdEl=$('salesTotalUsd');
- if(countEl)countEl.textContent=String(invoices.length);
+ if(countEl)countEl.textContent=String(periodInvoices.length);
  if(sypEl)sypEl.textContent=sumFor('ليرة سورية').toLocaleString('en-US',{maximumFractionDigits:2});
  if(usdEl)usdEl.textContent=sumFor('دولار أمريكي').toLocaleString('en-US',{maximumFractionDigits:2});
+ const kgEl=$('salesTotalKg');const kg=periodRows.reduce((sum,r)=>sum+(Number(r.qty)>0?(r.unit==='ظرف'?Number(r.qty)*Number(r.packageWeight||0)/1000:Number(r.qty)):0),0);if(kgEl)kgEl.textContent=kg.toLocaleString('en-US',{maximumFractionDigits:3});
  const query=($('salesSearch')?.value||'').trim().toLocaleLowerCase();
  const currency=$('salesCurrencyFilter')?.value||'';
  const type=$('salesTypeFilter')?.value||'';
