@@ -354,6 +354,10 @@ async function addSale(){
   const {data:products,error:productError}=await supabaseClient.from('products').select('id,name').eq('name',productName);
   if(productError)throw productError;
   if(!products||products.length!==1)throw new Error(products&&products.length?'يوجد أكثر من صنف بهذا الاسم؛ يرجى تمييز الاسم.':'الصنف غير موجود في قائمة الأصناف.');
+  const opening=openingInventory.filter(x=>String(x.product_id)===String(products[0].id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;
+  const available=getCurrentItemStock(products[0],opening);
+  const requested=v('sUnit')==='ظرف'?(q*packageWeight/1000):q;
+  if(requested>available+0.000001)throw new Error('الكمية غير كافية في المخزون. المتوفر: '+Number(available.toFixed(3))+' كغ، والمطلوب: '+Number(requested.toFixed(3))+' كغ.');
   const salePayload={
    customer_id:customers[0].id,
    invoice_date:v('sDate')||new Date().toISOString().slice(0,10),
