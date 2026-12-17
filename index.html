@@ -459,13 +459,54 @@ async function editCloudSale(id){
  const sale=cloudSales.find(x=>String(x.id)===String(id));
  if(!sale){alert('لم يتم العثور على الفاتورة. حدّث الصفحة وحاول مجدداً.');return;}
  if(sale.qty==='—'){alert('لا يمكن تعديل هذه الفاتورة لأنها لا تحتوي على تفاصيل صنف محفوظة.');return;}
- const overlay=document.createElement('div');overlay.id='se-overlay';
- overlay.style.cssText='position:fixed;inset:0;background:#0009;z-index:10000;display:flex;align-items:center;justify-content:center;padding:12px';
- overlay.innerHTML='<div style="background:var(--panel,#f8fbfa);color:var(--text,#183b37);width:min(620px,100%);max-height:94vh;overflow:auto;padding:16px;border-radius:15px;box-shadow:0 12px 40px #0004"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">تعديل فاتورة المبيعات</h2><button type="button" class="light" onclick="closeSaleEditor()">إغلاق</button></div><p class="muted">'+esc(sale.person||'')+' — '+esc(sale.item||'')+'</p><div class="grid"><div><label>التاريخ</label><input id="se-date" type="date" value="'+esc(sale.date||'')+'"></div><div><label>رقم الفاتورة</label><input id="se-no" value="'+esc(sale.no||'')+'"></div><div><label>نوع البيع</label><select id="se-type"><option value="مفرق" '+(sale.type==='مفرق'?'selected':'')+'>مفرق</option><option value="جملة" '+(sale.type==='جملة'?'selected':'')+'>جملة</option></select></div><div><label>الكمية</label><input id="se-qty" type="number" min="0.001" step="any" value="'+esc(sale.qty)+'"></div><div><label>الوحدة</label><select id="se-unit" onchange="toggleSaleEditWeight()"><option value="كغ" '+(sale.unit==='كغ'?'selected':'')+'>كغ</option><option value="ظرف" '+(sale.unit==='ظرف'?'selected':'')+'>ظرف</option></select></div><div id="se-weight-wrap" style="display:'+(sale.unit==='ظرف'?'block':'none')+'"><label>وزن الظرف بالغرام</label><input id="se-weight" type="number" min="0.001" step="any" value="'+esc(sale.packageWeight||'')+'"></div><div><label>سعر الوحدة</label><input id="se-price" type="number" min="0" step="any" value="'+esc(sale.unitPrice??0)+'"></div></div><div class="notice" style="margin:12px 0">الإجمالي الجديد: <strong id="se-total">0</strong> <span>'+esc(sale.currency||'')+'</span></div><p class="muted">الزبون والصنف والعملة والدفعات المرتبطة لا تتغير عند تعديل الفاتورة.</p><button type="button" class="action" onclick="saveSaleEdit(\''+esc(id)+'\')">حفظ التعديلات</button> <button type="button" class="light" onclick="closeSaleEditor()">إلغاء</button><div id="se-msg" class="notice"></div></div>';
+ closeSaleEditor();
+ const overlay=document.createElement('div');
+ overlay.id='se-overlay';
+ overlay.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.68);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding: max(14px,env(safe-area-inset-top)) 12px max(18px,env(safe-area-inset-bottom));box-sizing:border-box;direction:rtl;-webkit-overflow-scrolling:touch';
+ overlay.innerHTML=`
+ <style>
+ #se-overlay *{box-sizing:border-box}
+ #se-overlay .se-panel{background:var(--panel,#fff);color:var(--text,#183b37);width:100%;max-width:560px;margin:auto;border-radius:18px;padding:18px;box-shadow:0 16px 48px #0006;max-height:none}
+ #se-overlay .se-head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--border,#d8e4df);padding-bottom:12px;margin-bottom:12px}
+ #se-overlay .se-head h2{font-size:19px;margin:0}
+ #se-overlay .se-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+ #se-overlay .se-field{min-width:0}
+ #se-overlay label{display:block;margin:0 0 6px;font-weight:600;font-size:14px}
+ #se-overlay input,#se-overlay select{display:block;width:100%;min-width:0;max-width:100%;height:44px;padding:9px 10px;border:1px solid var(--border,#cbd8d3);border-radius:10px;background:var(--input-bg,var(--bg,#fff));color:var(--text,#183b37);font:inherit;font-size:16px}
+ #se-overlay .se-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+ #se-overlay .se-actions button{min-height:44px;flex:1 1 130px}
+ #se-overlay .se-note{margin:12px 0;padding:11px;border-radius:10px;background:var(--soft,#edf5f1);line-height:1.7}
+ #se-overlay .se-sub{font-size:13px;line-height:1.7;margin:8px 0 14px}
+ #se-overlay #se-msg{margin-top:10px;overflow-wrap:anywhere}
+ @media(max-width:420px){#se-overlay .se-panel{padding:14px}#se-overlay .se-fields{grid-template-columns:minmax(0,1fr)}#se-overlay .se-head h2{font-size:17px}}
+ </style>
+ <section class="se-panel" role="dialog" aria-modal="true" aria-labelledby="se-title">
+  <div class="se-head"><h2 id="se-title">تعديل فاتورة المبيعات</h2><button type="button" class="light" id="se-close">إغلاق</button></div>
+  <p class="se-sub muted">${esc(sale.person||'')} — ${esc(sale.item||'')}</p>
+  <div class="se-fields">
+   <div class="se-field"><label for="se-date">التاريخ</label><input id="se-date" type="date" value="${esc(sale.date||'')}"></div>
+   <div class="se-field"><label for="se-no">رقم الفاتورة</label><input id="se-no" value="${esc(sale.no||'')}"></div>
+   <div class="se-field"><label for="se-type">نوع البيع</label><select id="se-type"><option value="مفرق" ${sale.type==='مفرق'?'selected':''}>مفرق</option><option value="جملة" ${sale.type==='جملة'?'selected':''}>جملة</option></select></div>
+   <div class="se-field"><label for="se-qty">الكمية</label><input id="se-qty" type="number" min="0.001" step="any" value="${esc(sale.qty)}"></div>
+   <div class="se-field"><label for="se-unit">الوحدة</label><select id="se-unit"><option value="كغ" ${sale.unit==='كغ'?'selected':''}>كغ</option><option value="ظرف" ${sale.unit==='ظرف'?'selected':''}>ظرف</option></select></div>
+   <div class="se-field" id="se-weight-wrap" style="display:${sale.unit==='ظرف'?'block':'none'}"><label for="se-weight">وزن الظرف بالغرام</label><input id="se-weight" type="number" min="0.001" step="any" value="${esc(sale.packageWeight||'')}"></div>
+   <div class="se-field"><label for="se-price">سعر الوحدة</label><input id="se-price" type="number" min="0" step="any" value="${esc(sale.unitPrice??0)}"></div>
+  </div>
+  <div class="se-note">الإجمالي الجديد: <strong id="se-total">0</strong> ${esc(sale.currency||'')}</div>
+  <p class="se-sub muted">الزبون والصنف والعملة والدفعات المرتبطة لا تتغير عند تعديل الفاتورة.</p>
+  <div class="se-actions"><button type="button" class="action" id="se-save">حفظ التعديلات</button><button type="button" class="light" id="se-cancel">إلغاء</button></div>
+  <div id="se-msg" class="notice" role="status"></div>
+ </section>`;
  document.body.appendChild(overlay);
- ['se-qty','se-price'].forEach(id=>$(id).addEventListener('input',calcSaleEditTotal));
+ overlay.querySelector('#se-close').addEventListener('click',closeSaleEditor);
+ overlay.querySelector('#se-cancel').addEventListener('click',closeSaleEditor);
+ overlay.querySelector('#se-save').addEventListener('click',()=>saveSaleEdit(id));
+ overlay.querySelector('#se-unit').addEventListener('change',toggleSaleEditWeight);
+ ['se-qty','se-price'].forEach(field=>$(field).addEventListener('input',calcSaleEditTotal));
+ overlay.addEventListener('click',event=>{if(event.target===overlay)closeSaleEditor();});
  calcSaleEditTotal();
 }
+
 function toggleSaleEditWeight(){const unit=$('se-unit').value;$('se-weight-wrap').style.display=unit==='ظرف'?'block':'none';calcSaleEditTotal();}
 function calcSaleEditTotal(){const q=Number($('se-qty')?.value||0),p=Number($('se-price')?.value||0),el=$('se-total');if(el)el.textContent=(q*p).toLocaleString('en-US',{maximumFractionDigits:2});}
 function closeSaleEditor(){$('se-overlay')?.remove();}
