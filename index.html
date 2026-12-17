@@ -101,7 +101,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>المبلغ</label><input id="payAmount" type="number" min="0.01" step="0.01"></div>
 <div><label>العملة</label><select id="payCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div>
 <div><label>ملاحظات</label><input id="payNote"></div></div>
-<button class="action" onclick="addCloudPayment()">حفظ الدفعة</button><div id="payMsg" class="muted"></div></div>
+<button class="action" onclick="addCloudPayment()">حفظ الدفعة</button><div id="payMsg" class="muted"></div><div id="paymentAllocationChoices" style="margin-top:12px"></div></div>
 <h3>حسابات الزبائن والموردين</h3><div id="paymentAccountsTable"></div>
 <details class="box"><summary>سجل الدفعات التفصيلي (للتعديل والحذف)</summary><h3>دفعات الزبائن</h3><div id="customerPaymentsTable"></div><h3>دفعات الموردين</h3><div id="supplierPaymentsTable"></div></details>
 </section>
@@ -205,7 +205,7 @@ async function logoutMazaj(){
  try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;$('loginPassword').value='';}
  catch(error){alert('تعذر تسجيل الخروج. تحقق من الإنترنت.');}
 }
-let cloudPeople=[],cloudItems=[],openingInventory=[],inventoryAdjustments=[],cloudSales=[],cloudSalesInvoices=[],cloudPurchases=[],cloudPurchaseInvoices=[],cloudCustomerPayments=[],cloudSupplierPayments=[],cloudProductionBatches=[],cloudLoadInProgress=false;
+let cloudPeople=[],cloudItems=[],openingInventory=[],inventoryAdjustments=[],cloudSales=[],cloudSalesInvoices=[],cloudPurchases=[],cloudPurchaseInvoices=[],cloudCustomerPayments=[],cloudSupplierPayments=[],cloudCustomerPaymentAllocations=[],cloudSupplierPaymentAllocations=[],cloudProductionBatches=[],cloudLoadInProgress=false;
 async function loadCloudData(){
  if(cloudLoadInProgress)return;
  cloudLoadInProgress=true;
@@ -239,6 +239,9 @@ async function loadCloudData(){
   if(customerPaymentsError)throw customerPaymentsError;
   const {data:supplierPayments,error:supplierPaymentsError}=await supabaseClient.from('supplier_payments').select('id,supplier_id,amount,payment_date,notes,currency').order('payment_date',{ascending:false});
   if(supplierPaymentsError)throw supplierPaymentsError;
+  const {data:ca,error:cae}=await supabaseClient.from('customer_payment_allocations').select('id,payment_id,invoice_id,amount,user_id,created_at');if(cae)throw cae;
+  const {data:sa,error:sae}=await supabaseClient.from('supplier_payment_allocations').select('id,payment_id,invoice_id,amount,user_id,created_at');if(sae)throw sae;
+  cloudCustomerPaymentAllocations=ca||[];cloudSupplierPaymentAllocations=sa||[];
   const {data:purchasesData,error:purchasesError}=await supabaseClient.from('purchases').select('id,supplier_id,invoice_date,invoice_no,total,currency,notes,created_at').order('invoice_date',{ascending:false});
   if(purchasesError)throw purchasesError;
   const {data:purchaseItems,error:purchaseItemsError}=await supabaseClient.from('purchase_items').select('id,purchase_id,product_id,quantity,unit_price,total,included_in_opening');
@@ -353,14 +356,15 @@ async function addSale(){
    const {data:authData,error:authError}=await supabaseClient.auth.getUser();
    if(authError)throw authError;
    if(!authData?.user?.id)throw new Error('انتهت جلسة الدخول؛ سجّل الدخول من جديد.');
-   const {error:paymentError}=await supabaseClient.from('customer_payments').insert({
+   const {data:paymentData,error:paymentError}=await supabaseClient.from('customer_payments').insert({
     customer_id:customers[0].id,user_id:authData.user.id,amount:paid,payment_date:v('sDate')||new Date().toISOString().slice(0,10),
     notes:'دفعة على فاتورة '+(v('sNo')||''),currency:v('sCurrency')
-   });
+   }).select('id').single();
    if(paymentError){
     msg('sMsg','تم حفظ الفاتورة وتفاصيلها، لكن لم تُسجّل الدفعة: '+paymentError.message+' — لا تعِد حفظ الفاتورة.');
     return;
    }
+   const {error:ae}=await supabaseClient.from('customer_payment_allocations').insert({payment_id:paymentData.id,invoice_id:savedSaleId,amount:paid,user_id:authData.user.id});if(ae){msg('sMsg','تم حفظ الفاتورة والدفعة لكن تعذر ربطهما: '+ae.message+' — لا تعِد الحفظ.');return;}
   }
   await loadCloudData();
   $('sPerson').value='';$('sItem').value='';$('sQty').value='';$('sPrice').value='';$('sPaid').value='0';
@@ -370,6 +374,11 @@ async function addSale(){
   msg('sMsg',(savedSaleId?'تم إنشاء سجل الفاتورة لكن حدث خطأ لاحق: ':'لم يتم حفظ الفاتورة: ')+(error.message||'تحقق من الاتصال والصلاحيات.'));
  }
 }
+
+function allocationTables(kind){return kind==='customer'?{payments:cloudCustomerPayments,allocations:cloudCustomerPaymentAllocations,invoices:cloudSalesInvoices,field:'customer_id',table:'customer_payment_allocations'}:{payments:cloudSupplierPayments,allocations:cloudSupplierPaymentAllocations,invoices:cloudPurchaseInvoices,field:'supplier_id',table:'supplier_payment_allocations'};}
+function invoiceOutstanding(kind,invoice){const d=allocationTables(kind),pid=invoice[d.field],cur=invoice.currency||'غير محددة',invs=d.invoices.filter(x=>String(x[d.field])===String(pid)&&(x.currency||'غير محددة')===cur).slice().sort((a,b)=>String(a.invoice_date).localeCompare(String(b.invoice_date))),allocated=new Map();d.allocations.forEach(a=>allocated.set(String(a.invoice_id),(allocated.get(String(a.invoice_id))||0)+Number(a.amount||0)));let credit=d.payments.filter(p=>String(p[d.field])===String(pid)&&(p.currency||'غير محددة')===cur).reduce((n,p)=>n+Math.max(0,Number(p.amount||0)-d.allocations.filter(a=>String(a.payment_id)===String(p.id)).reduce((z,a)=>z+Number(a.amount||0),0)),0),result=0;for(const x of invs){const left=Math.max(0,Number(x.total||0)-Math.min(Number(x.total||0),allocated.get(String(x.id))||0)),fifo=Math.min(left,credit);credit-=fifo;if(String(x.id)===String(invoice.id))result=left-fifo;}return Math.max(0,result);}
+function renderPaymentAllocationChoices(){const host=$('paymentAllocationChoices');if(!host)return;const kind=v('payKind'),name=v('payPerson'),currency=v('payCurrency'),amount=num('payAmount');if(!name||amount<=0){host.innerHTML='<p class="muted">أدخل الحساب والمبلغ لعرض الفواتير المفتوحة وتخصيص الدفعة اختيارياً.</p>';return;}const people=cloudPeople.filter(p=>p.type===(kind==='customer'?'زبون':'مورد')&&p.name===name);if(people.length!==1){host.innerHTML='<p class="muted">اكتب الاسم كما هو مسجل لعرض فواتيره.</p>';return;}const d=allocationTables(kind),open=d.invoices.filter(i=>String(i[d.field])===String(people[0].id)&&i.currency===currency).map(invoice=>({invoice,remaining:invoiceOutstanding(kind,invoice)})).filter(x=>x.remaining>0.000001);if(!open.length){host.innerHTML='<p class="muted">لا توجد فواتير مفتوحة بهذه العملة. يمكنك حفظ الدفعة دون تخصيص.</p>';return;}host.innerHTML='<div class="notice"><strong>تخصيص الدفعة (اختياري)</strong><div class="muted">وزّع المبلغ على فاتورة أو أكثر. الدفعات السابقة غير المخصصة تُخصم FIFO تقديرياً.</div></div><div class="tablewrap"><table><thead><tr><th>الفاتورة</th><th>التاريخ</th><th>المتبقي</th><th>المبلغ المخصص</th></tr></thead><tbody>'+open.map(x=>'<tr><td>'+esc(x.invoice.invoice_no||'بدون رقم')+'</td><td>'+esc(x.invoice.invoice_date||'')+'</td><td>'+formatMoney(x.remaining)+'</td><td><input data-allocation-invoice="'+esc(x.invoice.id)+'" type="number" min="0" max="'+x.remaining+'" step="0.01"></td></tr>').join('')+'</tbody></table></div><div id="allocationTotalPreview" class="muted">إجمالي التخصيص: 0 من '+formatMoney(amount)+'</div>';host.querySelectorAll('[data-allocation-invoice]').forEach(el=>el.addEventListener('input',()=>{const n=[...host.querySelectorAll('[data-allocation-invoice]')].reduce((z,x)=>z+Number(x.value||0),0);$('allocationTotalPreview').textContent='إجمالي التخصيص: '+formatMoney(n)+' من '+formatMoney(amount);$('allocationTotalPreview').style.color=n>amount?'#b42318':'';}));}
+
 async function addCloudPayment(){
  const kind=v('payKind'),name=v('payPerson'),amount=num('payAmount'),date=v('payDate')||new Date().toISOString().slice(0,10),currency=v('payCurrency'),notes=v('payNote');
  if(!name||amount<=0){msg('payMsg','أدخل الاسم والمبلغ بشكل صحيح.');return;}
@@ -383,8 +392,8 @@ async function addCloudPayment(){
   if(authError)throw authError;
   if(!authData?.user?.id)throw new Error('انتهت جلسة الدخول؛ سجّل الدخول من جديد.');
   const payload={[idColumn]:people[0].id,user_id:authData.user.id,amount,payment_date:date,notes,currency};
-  const {error}=await supabaseClient.from(paymentTable).insert(payload);
-  if(error)throw error;
+  const selected=[...document.querySelectorAll('[data-allocation-invoice]')].map(x=>({invoice_id:x.dataset.allocationInvoice,amount:Number(x.value||0)})).filter(x=>x.amount>0),sum=selected.reduce((n,x)=>n+x.amount,0);if(sum>amount+0.000001)throw new Error('مجموع التخصيصات أكبر من مبلغ الدفعة.');
+  const {data:paymentData,error}=await supabaseClient.from(paymentTable).insert(payload).select('id').single();if(error)throw error;const d=allocationTables(kind);for(const a of selected){const invoice=d.invoices.find(x=>String(x.id)===String(a.invoice_id));if(!invoice||String(invoice[d.field])!==String(people[0].id)||invoice.currency!==currency||a.amount>invoiceOutstanding(kind,invoice)+0.000001)throw new Error('قيمة أو فاتورة التخصيص غير صحيحة.');const {error:ae}=await supabaseClient.from(d.table).insert({...a,payment_id:paymentData.id,user_id:authData.user.id});if(ae)throw ae;}
   $('payPerson').value='';$('payAmount').value='';$('payNote').value='';
   await loadCloudData();
   msg('payMsg','تم حفظ الدفعة في السحابة بنجاح.');
@@ -552,7 +561,7 @@ async function addPurchase(){
   const {data:purchaseData,error:purchaseError}=await supabaseClient.from('purchases').insert({supplier_id:suppliers[0].id,invoice_date:invoiceDate,invoice_no:v('pNo')||null,total,currency,notes:null,user_id:authData.user.id}).select('id').single();if(purchaseError)throw purchaseError;savedPurchaseId=purchaseData.id;
   const itemRows=purchaseDraftItems.map(item=>({purchase_id:savedPurchaseId,product_id:item.productId,quantity:item.quantity,unit_price:item.unitPrice,total:item.total,user_id:authData.user.id}));
   const {error:itemError}=await supabaseClient.from('purchase_items').insert(itemRows);if(itemError){msg('pMsg','تم إنشاء الفاتورة في السحابة، لكن لم تُحفظ تفاصيل الأصناف: '+itemError.message+' — لا تعِد حفظ الفاتورة. أخبرني بالخطأ.');return;}
-  if(paid>0){const {error:paymentError}=await supabaseClient.from('supplier_payments').insert({supplier_id:suppliers[0].id,user_id:authData.user.id,amount:paid,payment_date:invoiceDate,notes:'دفعة على فاتورة '+(v('pNo')||''),currency});if(paymentError){msg('pMsg','تم حفظ الفاتورة وأصنافها، لكن لم تُسجّل الدفعة: '+paymentError.message+' — لا تعِد حفظ الفاتورة.');return;}}
+  if(paid>0){const {data:paymentData,error:paymentError}=await supabaseClient.from('supplier_payments').insert({supplier_id:suppliers[0].id,user_id:authData.user.id,amount:paid,payment_date:invoiceDate,notes:'دفعة على فاتورة '+(v('pNo')||''),currency}).select('id').single();if(paymentError){msg('pMsg','تم حفظ الفاتورة وأصنافها، لكن لم تُسجّل الدفعة: '+paymentError.message+' — لا تعِد حفظ الفاتورة.');return;}const {error:ae}=await supabaseClient.from('supplier_payment_allocations').insert({payment_id:paymentData.id,invoice_id:savedPurchaseId,amount:paid,user_id:authData.user.id});if(ae){msg('pMsg','تم حفظ الفاتورة والدفعة لكن تعذر ربطهما: '+ae.message+' — لا تعِد الحفظ.');return;}}
   $('pPerson').value='';$('pNo').value='';$('pPaid').value='0';purchaseDraftItems=[];renderPurchaseDraftItems();await loadCloudData();msg('pMsg','تم حفظ فاتورة الشراء وجميع أصنافها وإجماليها ودفعتها في السحابة بنجاح.');
  }catch(error){console.error('Mazaj save purchase error:',error);msg('pMsg',(savedPurchaseId?'تم إنشاء الفاتورة لكن تعذر إكمال الحفظ: ':'لم يتم حفظ الفاتورة: ')+(error.message||'تحقق من الاتصال والصلاحيات.')+(savedPurchaseId?' — لا تعِد حفظها.':''));}
 }
@@ -1039,14 +1048,14 @@ function renderStatement(){
    const description=lines.length&&lines[0].qty!=='—'?lines.map(x=>x.item+' ('+x.qty+' × '+formatMoney(x.unitPrice)+')').join('، '):'فاتورة مبيعات';
    movements.push({date:invoice.invoice_date,type:'فاتورة مبيعات',number:invoice.invoice_no||'—',description,currency:invoice.currency||'غير محددة',change:Number(invoice.total)||0});
   });
-  cloudCustomerPayments.filter(x=>String(x.customer_id)===String(personId)).forEach(p=>movements.push({date:p.payment_date,type:'قبض من الزبون',number:'—',description:p.notes||'دفعة',currency:p.currency||'غير محددة',change:-Number(p.amount||0)}));
+  cloudCustomerPayments.filter(x=>String(x.customer_id)===String(personId)).forEach(p=>{const linked=cloudCustomerPaymentAllocations.filter(a=>String(a.payment_id)===String(p.id)).map(a=>cloudSalesInvoices.find(i=>String(i.id)===String(a.invoice_id))).filter(Boolean).map(i=>'فاتورة '+(i.invoice_no||'بدون رقم')).join('، ');movements.push({date:p.payment_date,type:'قبض من الزبون',number:'—',description:(p.notes||'دفعة')+(linked?' — مخصصة لـ '+linked:' — غير مخصصة'),currency:p.currency||'غير محددة',change:-Number(p.amount||0)});});
  }else{
   cloudPurchaseInvoices.filter(x=>String(x.supplier_id)===String(personId)).forEach(invoice=>{
    const lines=cloudPurchases.filter(x=>String(x.id)===String(invoice.id));
    const description=lines.length&&lines[0].qty!=='—'?lines.map(x=>x.item+' ('+x.qty+' × '+formatMoney(x.unitPrice)+')').join('، '):'فاتورة مشتريات';
    movements.push({date:invoice.invoice_date,type:'فاتورة مشتريات',number:invoice.invoice_no||'—',description,currency:invoice.currency||'غير محددة',change:Number(invoice.total)||0});
   });
-  cloudSupplierPayments.filter(x=>String(x.supplier_id)===String(personId)).forEach(p=>movements.push({date:p.payment_date,type:'دفعة للمورد',number:'—',description:p.notes||'دفعة',currency:p.currency||'غير محددة',change:-Number(p.amount||0)}));
+  cloudSupplierPayments.filter(x=>String(x.supplier_id)===String(personId)).forEach(p=>{const linked=cloudSupplierPaymentAllocations.filter(a=>String(a.payment_id)===String(p.id)).map(a=>cloudPurchaseInvoices.find(i=>String(i.id)===String(a.invoice_id))).filter(Boolean).map(i=>'فاتورة '+(i.invoice_no||'بدون رقم')).join('، ');movements.push({date:p.payment_date,type:'دفعة للمورد',number:'—',description:(p.notes||'دفعة')+(linked?' — مخصصة لـ '+linked:' — غير مخصصة'),currency:p.currency||'غير محددة',change:-Number(p.amount||0)});});
  }
  const shown=movements.filter(x=>!currencyFilter||x.currency===currencyFilter).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||a.type.localeCompare(b.type,'ar'));
  if(!shown.length){message.textContent='لا توجد حركات مسجلة لهذا الحساب ضمن العملة المحددة.';return;}
@@ -1252,6 +1261,7 @@ function renderAll(){
  $('recent').innerHTML=all.length?all.map(x=>'<div style="padding:8px;border-bottom:1px solid #eee">'+esc(x.d||'')+' — '+esc(x.t)+'</div>').join(''):'لا توجد حركات مسجلة بعد.';
 }
 $('statementKind').addEventListener('change',()=>{refreshStatementPeople();renderStatement();});$('statementPerson').addEventListener('change',renderStatement);$('statementCurrency').addEventListener('change',renderStatement);
+['payKind','payPerson','payCurrency','payAmount'].forEach(id=>$(id).addEventListener('input',renderPaymentAllocationChoices));$('payKind').addEventListener('change',renderPaymentAllocationChoices);$('payCurrency').addEventListener('change',renderPaymentAllocationChoices);
 $('purchaseSearch').addEventListener('input',renderPurchasesTable);$('purchaseCurrencyFilter').addEventListener('change',renderPurchasesTable);$('peopleSearch').addEventListener('input',renderAll);$('peopleTypeFilter').addEventListener('change',renderAll);
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
