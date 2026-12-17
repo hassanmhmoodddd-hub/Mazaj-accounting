@@ -1085,7 +1085,20 @@ function renderCashbox(){
   $('cashCount').textContent=rows.length;
   const auditHost=$('cashAuditTable');
   if(auditHost){
-    auditHost.innerHTML=!cashAuditRows.length?'<p class="muted">لا توجد عمليات تدقيق مسجلة بعد.</p>':'<div class="tablewrap"><table><thead><tr><th>التوقيت</th><th>العملية</th><th>معرّف الحركة</th><th>المستخدم</th><th>البيانات السابقة</th><th>البيانات الجديدة</th></tr></thead><tbody>'+cashAuditRows.map(a=>'<tr><td>'+esc(new Date(a.changed_at).toLocaleString('ar'))+'</td><td>'+esc(a.action==='INSERT'?'إنشاء':a.action==='UPDATE'?'تعديل':'حذف')+'</td><td>'+esc(a.transaction_id||'')+'</td><td>'+esc(a.changed_by||'غير محدد')+'</td><td style="max-width:260px;white-space:normal;word-break:break-word">'+esc(a.old_data?JSON.stringify(a.old_data):'—')+'</td><td style="max-width:260px;white-space:normal;word-break:break-word">'+esc(a.new_data?JSON.stringify(a.new_data):'—')+'</td></tr>').join('')+'</tbody></table></div>';
+    const auditLabels={id:'رقم الحركة',user_id:'معرّف صاحب الحركة',transaction_type:'نوع الحركة',description:'البيان',amount:'المبلغ',currency:'العملة',created_at:'تاريخ التسجيل',notes:'ملاحظات',reference_number:'رقم المرجع',transaction_no:'رقم الحركة'};
+    const auditValue=(key,value)=>{
+      if(value===null||value===undefined||value==='')return '—';
+      if(key==='transaction_type')return value==='income'?'قبض':value==='expense'?'دفع':String(value);
+      if(key==='currency')return value==='SYP'?'ليرة سورية':value==='USD'?'دولار أمريكي':String(value);
+      if(key==='created_at'||key==='changed_at'){const d=new Date(value);return Number.isNaN(d.getTime())?String(value):d.toLocaleString('ar');}
+      if(typeof value==='object')return JSON.stringify(value);
+      return String(value);
+    };
+    const auditSnapshot=data=>{
+      if(!data)return '<p class="muted" style="margin:0">لا توجد بيانات في هذه المرحلة.</p>';
+      return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px">'+Object.entries(data).map(([key,value])=>'<div style="background:#f7faf9;border:1px solid #e3ece9;border-radius:9px;padding:9px;min-width:0"><small style="display:block;color:#60736e;margin-bottom:4px">'+esc(auditLabels[key]||key)+'</small><strong style="display:block;white-space:normal;overflow-wrap:anywhere;font-size:13px;font-weight:600">'+esc(auditValue(key,value))+'</strong></div>').join('')+'</div>';
+    };
+    auditHost.innerHTML=!cashAuditRows.length?'<p class="muted">لا توجد عمليات تدقيق مسجلة بعد.</p>':'<div style="display:grid;gap:12px">'+cashAuditRows.map(a=>'<article style="border:1px solid #dfe9e6;border-radius:12px;padding:12px;background:#fff"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:10px"><strong>'+esc(a.action==='INSERT'?'إنشاء حركة':a.action==='UPDATE'?'تعديل حركة':'حذف حركة')+'</strong><small class="muted">'+esc(new Date(a.changed_at).toLocaleString('ar'))+'</small></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-bottom:12px"><div><small class="muted">معرّف الحركة</small><div style="overflow-wrap:anywhere;font-size:12px">'+esc(a.transaction_id||'—')+'</div></div><div><small class="muted">المستخدم</small><div style="overflow-wrap:anywhere;font-size:12px">'+esc(a.changed_by||'غير محدد')+'</div></div></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px"><section><strong style="display:block;margin-bottom:7px;color:#8a5a32">البيانات السابقة</strong>'+auditSnapshot(a.old_data)+'</section><section><strong style="display:block;margin-bottom:7px;color:#176b58">البيانات الجديدة</strong>'+auditSnapshot(a.new_data)+'</section></div></article>').join('')+'</div>';
   }
 }
 
