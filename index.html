@@ -155,7 +155,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div class="box"><h3 style="margin-top:0">التقرير اليومي للصندوق</h3><div><label>تاريخ التقرير</label><input id="cashReportDate" type="date" onchange="renderCashbox()"></div><div id="cashDailyReport" class="grid" style="margin-top:12px"></div></div>
  <div class="box"><h3 style="margin-top:0">كشف حركة الصندوق</h3><div class="grid">
 <div><label>من تاريخ</label><input id="cashFrom" type="date" onchange="renderCashbox()"></div><div><label>إلى تاريخ</label><input id="cashTo" type="date" onchange="renderCashbox()"></div>
-<div><label>العملة</label><select id="cashCurrencyFilter" onchange="renderCashbox()"><option value="">كل العملات</option><option value="SYP">ليرة سورية</option><option value="USD">دولار أمريكي</option></select></div></div><div id="cashTable"></div></div></section>
+<div><label>العملة</label><select id="cashCurrencyFilter" onchange="renderCashbox()"><option value="">كل العملات</option><option value="SYP">ليرة سورية</option><option value="USD">دولار أمريكي</option></select></div></div><div id="cashPeriodSummary" class="cards" style="margin-top:12px"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="light" type="button" onclick="exportCashReport()">تصدير كشف الصندوق CSV</button><button class="light" type="button" onclick="printCashReport()">طباعة / حفظ PDF</button></div><div id="cashTable"></div></div></section>
 <section id="settings" class="view"><h1>إعدادات النظام</h1><div class="box"><div class="grid">
 <div><label>اسم النشاط</label><input id="businessName" value="محمصة مزاج"></div>
 <div><label>العملة الأولى</label><input value="الليرة السورية" disabled></div>
@@ -1043,12 +1043,37 @@ function renderCashbox(){
   const reportDate=$('cashReportDate');
   if(reportDate&&!reportDate.value){const now=new Date();reportDate.value=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');}
   const day=reportDate?.value||'',daily=rows.filter(x=>String(x.created_at||'').slice(0,10)===day);
-  const filtered=rows.filter(x=>{const d=String(x.created_at||'').slice(0,10);return (!from||d>=from)&&(!to||d<=to)&&(!currency||x.currency===currency);});
+
+  const invalidRange=!!(from&&to&&from>to);
+  const filtered=invalidRange?[]:rows.filter(x=>{const d=String(x.created_at||'').slice(0,10);return (!from||d>=from)&&(!to||d<=to)&&(!currency||x.currency===currency);});
+  const periodHost=$('cashPeriodSummary');
+  if(periodHost){periodHost.innerHTML=invalidRange?'<p class="notice">تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.</p>':currencies.map(([code,label])=>{const list=filtered.filter(x=>x.currency===code),income=list.filter(x=>x.transaction_type==='income').reduce((n,x)=>n+Number(x.amount||0),0),expense=list.filter(x=>x.transaction_type==='expense').reduce((n,x)=>n+Number(x.amount||0),0);return '<div class="card"><small>ملخص الفترة — '+esc(label)+'</small><strong>الصافي: '+formatMoney(income-expense)+'</strong><small>قبض: '+formatMoney(income)+' | دفع: '+formatMoney(expense)+'</small><small>عدد الحركات: '+list.length+'</small></div>';}).join('');}
+
   const currencies=[['SYP','ليرة سورية'],['USD','دولار أمريكي']];
   $('cashStats').innerHTML=currencies.map(([code,label])=>{const list=rows.filter(x=>x.currency===code),income=list.filter(x=>x.transaction_type==='income').reduce((n,x)=>n+Number(x.amount||0),0),expense=list.filter(x=>x.transaction_type==='expense').reduce((n,x)=>n+Number(x.amount||0),0);return '<div class="card"><small>رصيد الصندوق — '+esc(label)+'</small><strong>'+formatMoney(income-expense)+'</strong><small>قبض: '+formatMoney(income)+' | دفع: '+formatMoney(expense)+'</small></div>';}).join('');
   $('cashDailyReport').innerHTML=currencies.map(([code,label])=>{const list=daily.filter(x=>x.currency===code),income=list.filter(x=>x.transaction_type==='income').reduce((n,x)=>n+Number(x.amount||0),0),expense=list.filter(x=>x.transaction_type==='expense').reduce((n,x)=>n+Number(x.amount||0),0);return '<div class="card"><small>تقرير '+esc(label)+' — '+esc(day||'')+'</small><strong>صافي اليوم: '+formatMoney(income-expense)+'</strong><small>إجمالي القبض: '+formatMoney(income)+'</small><small>إجمالي الدفع: '+formatMoney(expense)+'</small><small>عدد الحركات: '+list.length+'</small></div>';}).join('');
   $('cashTable').innerHTML=!filtered.length?'<p class="muted">لا توجد حركات مطابقة للفلاتر.</p>':'<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>المبلغ</th><th>العملة</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+filtered.map(x=>'<tr><td>'+esc(String(x.created_at||'').slice(0,10))+'</td><td>'+esc(x.transaction_type==='income'?'قبض':'دفع')+'</td><td>'+esc(x.description||'—')+'</td><td>'+esc(x.amount)+'</td><td>'+esc(x.currency==='SYP'?'ليرة سورية':'دولار أمريكي')+'</td><td>'+esc(x.notes||'—')+'</td><td><button class="light" onclick="editCashTransaction(\''+x.id+'\')">تعديل</button> <button class="light" onclick="deleteCashTransaction(\''+x.id+'\')">حذف</button></td></tr>').join('')+'</tbody></table></div>';
   $('cashCount').textContent=rows.length;
+}
+
+function getFilteredCashRows(){
+ const from=$('cashFrom')?.value||'',to=$('cashTo')?.value||'',currency=$('cashCurrencyFilter')?.value||'';
+ if(from&&to&&from>to){alert('تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.');return null;}
+ return (cloudCashTransactions||[]).filter(x=>{const d=String(x.created_at||'').slice(0,10);return (!from||d>=from)&&(!to||d<=to)&&(!currency||x.currency===currency);}).slice().sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
+}
+function exportCashReport(){
+ const rows=getFilteredCashRows();if(!rows)return;if(!rows.length){alert('لا توجد حركات لتصديرها.');return;}
+ const data=[['التاريخ','النوع','البيان','المبلغ','العملة','ملاحظات'],...rows.map(x=>[String(x.created_at||'').slice(0,10),x.transaction_type==='income'?'قبض':'دفع',x.description||'',x.amount,x.currency,x.notes||''])];
+ const csv='\\uFEFF'+data.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mazaj-cash-report.csv';a.click();URL.revokeObjectURL(url);
+}
+function printCashReport(){
+ const rows=getFilteredCashRows();if(!rows)return;if(!rows.length){alert('لا توجد حركات للطباعة.');return;}
+ const totals={};rows.forEach(x=>{const c=x.currency||'—';totals[c]??={income:0,expense:0};totals[c][x.transaction_type==='income'?'income':'expense']+=Number(x.amount)||0;});
+ const summary=Object.entries(totals).map(([c,t])=>'<p>'+esc(c)+' — قبض: '+formatMoney(t.income)+' | دفع: '+formatMoney(t.expense)+' | صافي: '+formatMoney(t.income-t.expense)+'</p>').join('');
+ const table='<table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>المبلغ</th><th>العملة</th><th>ملاحظات</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(String(x.created_at||'').slice(0,10))+'</td><td>'+(x.transaction_type==='income'?'قبض':'دفع')+'</td><td>'+esc(x.description||'—')+'</td><td>'+esc(x.amount)+'</td><td>'+esc(x.currency||'')+'</td><td>'+esc(x.notes||'')+'</td></tr>').join('')+'</tbody></table>';
+ const w=window.open('','_blank');if(!w){alert('اسمح بفتح النوافذ المنبثقة للطباعة.');return;}
+ w.document.write('<html lang="ar" dir="rtl"><meta charset="utf-8"><title>كشف حركة صندوق مزاج</title><style>body{font-family:Tahoma,Arial;padding:24px;color:#203432}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:8px;text-align:right;font-size:12px}th{background:#edf5f2}</style><h2>مزاج — كشف حركة الصندوق</h2>'+summary+table+'</html>');w.document.close();w.focus();w.print();
 }
 function esc(x){return String(x??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));}
 function table(k,cols,rows=db[k]){
