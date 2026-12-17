@@ -72,7 +72,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
  <div class="box"><h3>نظرة عامة</h3><div id="recent" class="muted">لا توجد حركات مسجلة بعد.</div></div>
  <div class="notice">الزبائن والموردون والأصناف والمبيعات والمشتريات والدفعات والصندوق محفوظة سحابياً. المصروفات محفوظة على هذا الجهاز فقط، بينما بيانات الإنتاج محفوظة سحابياً.</div>
 </section>
-<section id="sales" class="view"><h1>تسجيل فاتورة مبيعات</h1><div class="box"><div class="grid">
+<section id="sales" class="view"><h1>المبيعات</h1><div class="cards"><div class="card"><small>عدد الفواتير</small><strong id="salesInvoiceCount">0</strong></div><div class="card"><small>إجمالي المبيعات — ليرة سورية</small><strong id="salesTotalSyp">0</strong></div><div class="card"><small>إجمالي المبيعات — دولار</small><strong id="salesTotalUsd">0</strong></div></div><div class="box"><h3>تسجيل فاتورة مبيعات</h3><div class="grid">
 <div><label>التاريخ</label><input id="sDate" type="date"></div><div><label>رقم الفاتورة</label><input id="sNo"></div>
 <div><label>الزبون</label><input id="sPerson"></div><div><label>الصنف</label><input id="sItem"></div>
 <div><label>نوع البيع</label><select id="sType"><option>مفرق</option><option>جملة</option></select></div>
@@ -82,7 +82,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>العملة</label><select id="sCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div>
 <div><label>المقبوض</label><input id="sPaid" type="number" min="0" value="0"></div>
 <div><label>ملاحظات</label><input id="sNote"></div></div>
-<button class="action" onclick="addSale()">حفظ فاتورة البيع</button><div id="sMsg"></div></div><div id="salesTable"></div></section>
+<button class="action" onclick="addSale()">حفظ فاتورة البيع</button><div id="sMsg" class="notice"></div></div><div class="box"><h3>سجل فواتير المبيعات</h3><div class="grid" style="margin-bottom:12px"><div><label>بحث</label><input id="salesSearch" type="search" placeholder="رقم الفاتورة أو الزبون أو الصنف" oninput="renderSalesTable()"></div><div><label>العملة</label><select id="salesCurrencyFilter" onchange="renderSalesTable()"><option value="">كل العملات</option><option>ليرة سورية</option><option>دولار أمريكي</option></select></div><div><label>نوع البيع</label><select id="salesTypeFilter" onchange="renderSalesTable()"><option value="">الكل</option><option>مفرق</option><option>جملة</option></select></div></div><div id="salesTable"></div></div></section>
 <section id="purchases" class="view"><h1>تسجيل فاتورة مشتريات</h1><div class="box"><div class="grid">
 <div><label>التاريخ</label><input id="pDate" type="date"></div><div><label>رقم الفاتورة</label><input id="pNo"></div>
 <div><label>المورد</label><input id="pPerson" list="purchaseSuppliers" placeholder="اختر أو اكتب اسم المورد"><datalist id="purchaseSuppliers"></datalist></div><div><label>الصنف</label><input id="pItem" list="purchaseProducts" placeholder="اختر أو اكتب اسم الصنف"><datalist id="purchaseProducts"></datalist></div>
@@ -1398,11 +1398,26 @@ function deleteLocalPurchase(index){
 function getLastInteraction(person){
  if(!person.cloud||!person.id)return '—';const dates=[];if(person.type==='زبون'){cloudSalesInvoices.filter(x=>String(x.customer_id)===String(person.id)).forEach(x=>dates.push(x.invoice_date));cloudCustomerPayments.filter(x=>String(x.customer_id)===String(person.id)).forEach(x=>dates.push(x.payment_date));}if(person.type==='مورد'){cloudPurchaseInvoices.filter(x=>String(x.supplier_id)===String(person.id)).forEach(x=>dates.push(x.invoice_date));cloudSupplierPayments.filter(x=>String(x.supplier_id)===String(person.id)).forEach(x=>dates.push(x.payment_date));}return dates.filter(Boolean).sort().pop()||'لا يوجد تعامل';
 }
+function renderSalesTable(){
+ const rows=[...db.sales,...cloudSales];
+ const unique=new Map();
+ rows.forEach((r,i)=>unique.set(r.id||('local-'+i),r));
+ const invoices=[...unique.values()];
+ const sumFor=currency=>invoices.filter(r=>r.currency===currency).reduce((a,r)=>a+Number(r.total||0),0);
+ const countEl=$('salesInvoiceCount'),sypEl=$('salesTotalSyp'),usdEl=$('salesTotalUsd');
+ if(countEl)countEl.textContent=String(invoices.length);
+ if(sypEl)sypEl.textContent=sumFor('ليرة سورية').toLocaleString('en-US',{maximumFractionDigits:2});
+ if(usdEl)usdEl.textContent=sumFor('دولار أمريكي').toLocaleString('en-US',{maximumFractionDigits:2});
+ const query=($('salesSearch')?.value||'').trim().toLocaleLowerCase();
+ const currency=$('salesCurrencyFilter')?.value||'';
+ const type=$('salesTypeFilter')?.value||'';
+ const visible=rows.filter(r=>(!currency||r.currency===currency)&&(!type||r.type===type)&&(!query||[r.no,r.person,r.item,r.date].some(x=>String(x||'').toLocaleLowerCase().includes(query))));
+ if(!visible.length){$('salesTable').innerHTML='<p class="muted">لا توجد فواتير مطابقة للبحث.</p>';return;}
+ $('salesTable').innerHTML='<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>رقم الفاتورة</th><th>الزبون</th><th>الصنف</th><th>نوع البيع</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>العملة</th><th>إجراء</th></tr></thead><tbody>'+visible.slice().reverse().map(r=>'<tr><td>'+esc(r.date||'')+'</td><td>'+esc(r.no||'—')+'</td><td>'+esc(r.person||'—')+'</td><td>'+esc(r.item||'—')+'</td><td>'+esc(r.type||'—')+'</td><td>'+esc(r.qty??'—')+'</td><td>'+esc(r.unitPrice??'—')+'</td><td>'+esc(r.total??'—')+'</td><td>'+esc(r.currency||'—')+'</td><td>'+(r.cloud&&r.id?'<button class="action" onclick="editCloudSale(\''+r.id+'\')">تعديل</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
+}
 function renderAll(){
  $('salesCount').textContent=cloudSales.length?new Set(cloudSales.map(x=>x.no+'|'+x.date+'|'+x.person+'|'+x.total)).size:db.sales.length;$('purchaseCount').textContent=cloudPurchaseInvoices.length+db.purchases.length;$('itemCount').textContent=db.items.length+cloudItems.length;$('cashCount').textContent=cloudCashTransactions.length;
- const saleCols=[['date','التاريخ'],['no','الفاتورة'],['person','الزبون'],['item','الصنف'],['type','البيع'],['qty','الكمية'],['total','الإجمالي'],['currency','العملة'],['remaining','المتبقي']];
- const saleRows=[...db.sales,...cloudSales];
- $('salesTable').innerHTML=!saleRows.length?'<p class="muted">لا توجد سجلات بعد.</p>':'<div class="tablewrap"><table><thead><tr>'+saleCols.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>إجراء</th></tr></thead><tbody>'+saleRows.slice().reverse().map(r=>'<tr>'+saleCols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'<td>'+(r.cloud&&r.id?'<button class="action" onclick="editCloudSale(\''+r.id+'\')">تعديل</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
+ renderSalesTable();
  $('customerPaymentsTable').innerHTML=renderPayments(cloudCustomerPayments,'customer');
  $('supplierPaymentsTable').innerHTML=renderPayments(cloudSupplierPayments,'supplier');
  renderPaymentMovementReport();
