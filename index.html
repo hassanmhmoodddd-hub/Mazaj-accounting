@@ -150,11 +150,11 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div class="box"><h3 style="margin-top:0">تسجيل حركة جديدة</h3><div class="grid">
 <div><label>التاريخ</label><input id="cDate" type="date"></div><div><label>نوع الحركة</label><select id="cType"><option value="قبض">قبض</option><option value="دفع">دفع</option></select></div>
 <div><label>البيان</label><input id="cDesc" placeholder="سبب القبض أو الدفع"></div><div><label>المبلغ</label><input id="cAmount" type="number" min="0" step="0.01"></div>
-<div><label>العملة</label><select id="cCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div><div><label>ملاحظات</label><input id="cNotes" placeholder="اختياري"></div></div>
+<div><label>العملة</label><select id="cCurrency"><option value="SYP">ليرة سورية</option><option value="USD">دولار أمريكي</option></select></div><div><label>ملاحظات</label><input id="cNotes" placeholder="اختياري"></div></div>
 <button class="action" id="cashSaveBtn" onclick="addCash()">حفظ الحركة</button><p id="cashMsg" class="muted"></p></div>
 <div class="box"><h3 style="margin-top:0">كشف حركة الصندوق</h3><div class="grid">
 <div><label>من تاريخ</label><input id="cashFrom" type="date" onchange="renderCashbox()"></div><div><label>إلى تاريخ</label><input id="cashTo" type="date" onchange="renderCashbox()"></div>
-<div><label>العملة</label><select id="cashCurrencyFilter" onchange="renderCashbox()"><option value="">كل العملات</option><option>ليرة سورية</option><option>دولار أمريكي</option></select></div></div><div id="cashTable"></div></div></section>
+<div><label>العملة</label><select id="cashCurrencyFilter" onchange="renderCashbox()"><option value="">كل العملات</option><option value="SYP">ليرة سورية</option><option value="USD">دولار أمريكي</option></select></div></div><div id="cashTable"></div></div></section>
 <section id="settings" class="view"><h1>إعدادات النظام</h1><div class="box"><div class="grid">
 <div><label>اسم النشاط</label><input id="businessName" value="محمصة مزاج"></div>
 <div><label>العملة الأولى</label><input value="الليرة السورية" disabled></div>
@@ -491,7 +491,7 @@ function editCloudPurchase(id){
 }
 async function saveCloudPurchaseEdit(id){
   const date=document.getElementById('pe-date').value,supplier_id=document.getElementById('pe-supplier').value,currency=document.getElementById('pe-currency').value,invoice_no=document.getElementById('pe-no').value.trim();
-  if(!date||!supplier_id||!['ليرة سورية','دولار أمريكي'].includes(currency)){alert('تأكد من التاريخ والمورد والعملة.');return;}
+  if(!date||!supplier_id||!['SYP','USD'].includes(currency)){alert('تأكد من التاريخ والمورد والعملة.');return;}
   const lines=[...document.querySelectorAll('#pe-rows .pe-row')],items=[];
   if(!lines.length){alert('أضف صنفاً واحداً على الأقل.');return;}
   for(const r of lines){const product_id=r.querySelector('.pe-product').value,quantity=Number(r.querySelector('.pe-qty').value),unit_price=Number(r.querySelector('.pe-price').value);if(!product_id||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unit_price)||unit_price<0){alert('راجع الصنف والكمية والسعر في كل سطر.');return;}items.push({item_id:r.dataset.itemId||null,product_id,quantity,unit_price,total:Number((quantity*unit_price).toFixed(2))});}
@@ -1036,8 +1036,8 @@ async function editCashTransaction(id){
 function renderCashbox(){
  const rows=cloudCashTransactions||[],from=$('cashFrom')?.value||'',to=$('cashTo')?.value||'',currency=$('cashCurrencyFilter')?.value||'';
  const filtered=rows.filter(x=>{const d=String(x.created_at||'').slice(0,10);return (!from||d>=from)&&(!to||d<=to)&&(!currency||x.currency===currency);});
- const currencies=['ليرة سورية','دولار أمريكي'];
- $('cashStats').innerHTML=currencies.map(cur=>{const list=rows.filter(x=>x.currency===cur),income=list.filter(x=>x.transaction_type==='قبض').reduce((n,x)=>n+Number(x.amount||0),0),expense=list.filter(x=>x.transaction_type==='دفع'||x.transaction_type==='صرف').reduce((n,x)=>n+Number(x.amount||0),0);return '<div class="card"><small>رصيد الصندوق — '+esc(cur)+'</small><strong>'+formatMoney(income-expense)+'</strong><small>قبض: '+formatMoney(income)+' | دفع: '+formatMoney(expense)+'</small></div>';}).join('');
+ const currencies=[['SYP','ليرة سورية'],['USD','دولار أمريكي']];
+ $('cashStats').innerHTML=currencies.map(([code,label])=>{const list=rows.filter(x=>x.currency===code),income=list.filter(x=>x.transaction_type==='قبض').reduce((n,x)=>n+Number(x.amount||0),0),expense=list.filter(x=>x.transaction_type==='دفع'||x.transaction_type==='صرف').reduce((n,x)=>n+Number(x.amount||0),0);return '<div class="card"><small>رصيد الصندوق — '+esc(label)+'</small><strong>'+formatMoney(income-expense)+'</strong><small>قبض: '+formatMoney(income)+' | دفع: '+formatMoney(expense)+'</small></div>';}).join('');
  $('cashTable').innerHTML=!filtered.length?'<p class="muted">لا توجد حركات مطابقة للفلاتر.</p>':'<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>المبلغ</th><th>العملة</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+filtered.map(x=>'<tr><td>'+esc(String(x.created_at||'').slice(0,10))+'</td><td>'+esc(x.transaction_type)+'</td><td>'+esc(x.description||'—')+'</td><td>'+esc(x.amount)+'</td><td>'+esc(x.currency)+'</td><td>'+esc(x.notes||'—')+'</td><td><button class="light" onclick="editCashTransaction(\''+x.id+'\')">تعديل</button> <button class="light" onclick="deleteCashTransaction(\''+x.id+'\')">حذف</button></td></tr>').join('')+'</tbody></table></div>';
  $('cashCount').textContent=rows.length;
 }
