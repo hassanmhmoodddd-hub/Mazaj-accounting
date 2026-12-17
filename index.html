@@ -1069,9 +1069,45 @@ function shareStatementWhatsApp(){
  const phone=String(person.phone||'').replace(/[^0-9+]/g,'').replace(/^00/,'+');if(!phone){if(note)note.textContent='لا يوجد رقم هاتف مسجل لهذا الحساب. أضف الرقم ثم أعد المحاولة.';return;}window.open('https://wa.me/'+phone.replace(/\D/g,'')+'?text='+encodeURIComponent(message),'_blank','noopener');if(note)note.textContent='تم تجهيز رسالة كشف الحساب في واتساب؛ راجعها واضغط إرسال.';
 }
 function renderDebtAlerts(){
- const host=$('debtAlerts');if(!host)return;const map=new Map();const add=(kind,id,name,currency,field,amount)=>{if(!id)return;const key=kind+'|'+id+'|'+currency;if(!map.has(key))map.set(key,{kind,id,name:name||'—',currency,invoice:0,paid:0});map.get(key)[field]+=Number(amount||0);};
- cloudSalesInvoices.forEach(x=>add('زبون',x.customer_id,cloudPeople.find(p=>p.type==='زبون'&&p.id===x.customer_id)?.name,x.currency||'غير محددة','invoice',x.total));cloudCustomerPayments.forEach(x=>add('زبون',x.customer_id,x.person,x.currency||'غير محددة','paid',x.amount));cloudPurchaseInvoices.forEach(x=>add('مورد',x.supplier_id,cloudPeople.find(p=>p.type==='مورد'&&p.id===x.supplier_id)?.name,x.currency||'غير محددة','invoice',x.total));cloudSupplierPayments.forEach(x=>add('مورد',x.supplier_id,x.person,x.currency||'غير محددة','paid',x.amount));
- const due=[...map.values()].filter(x=>x.invoice-x.paid>0.000001).sort((a,b)=>(b.invoice-b.paid)-(a.invoice-a.paid));host.innerHTML=due.length?'<div class="tablewrap"><table><thead><tr><th>النوع</th><th>الاسم</th><th>المبلغ المستحق</th><th>العملة</th><th>التنبيه</th></tr></thead><tbody>'+due.map(x=>'<tr><td>'+x.kind+'</td><td>'+esc(x.name)+'</td><td><strong>'+formatMoney(x.invoice-x.paid)+'</strong></td><td>'+esc(x.currency)+'</td><td>'+(x.kind==='زبون'?'مبلغ مستحق لمحمصة مزاج':'مبلغ مستحق للمورد')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">لا توجد ديون مستحقة حالياً حسب الفواتير والدفعات المسجلة.</p>';
+ const host=$('debtAlerts');if(!host)return;
+ const groups=new Map();
+ const addInvoice=(kind,invoice,idField)=>{
+  const id=invoice[idField];if(!id)return;
+  const currency=invoice.currency||'غير محددة',key=kind+'|'+id+'|'+currency;
+  if(!groups.has(key))groups.set(key,{kind,id,name:cloudPeople.find(p=>p.type===kind&&String(p.id)===String(id))?.name||'—',currency,invoices:[],paid:0});
+  groups.get(key).invoices.push({date:invoice.invoice_date||'',amount:Math.max(0,Number(invoice.total)||0)});
+ };
+ const addPayment=(kind,payment,idField)=>{
+  const id=payment[idField];if(!id)return;
+  const currency=payment.currency||'غير محددة',key=kind+'|'+id+'|'+currency;
+  if(!groups.has(key))groups.set(key,{kind,id,name:cloudPeople.find(p=>p.type===kind&&String(p.id)===String(id))?.name||payment.person||'—',currency,invoices:[],paid:0});
+  groups.get(key).paid+=Math.max(0,Number(payment.amount)||0);
+ };
+ cloudSalesInvoices.forEach(x=>addInvoice('زبون',x,'customer_id'));
+ cloudCustomerPayments.forEach(x=>addPayment('زبون',x,'customer_id'));
+ cloudPurchaseInvoices.forEach(x=>addInvoice('مورد',x,'supplier_id'));
+ cloudSupplierPayments.forEach(x=>addPayment('مورد',x,'supplier_id'));
+ const today=new Date();today.setHours(0,0,0,0);
+ const due=[];
+ for(const group of groups.values()){
+  let remainingPaid=group.paid;
+  const invoices=group.invoices.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const aging={current:0,d30:0,d60:0,d90:0},unpaidDates=[];
+  invoices.forEach(invoice=>{
+   const open=Math.max(0,invoice.amount-Math.min(invoice.amount,remainingPaid));
+   remainingPaid=Math.max(0,remainingPaid-invoice.amount);
+   if(open<=0.000001)return;
+   const validDate=typeof invoice.date==='string'&&invoice.date.length===10&&invoice.date.charAt(4)==='-'&&invoice.date.charAt(7)==='-';
+   const parsed=validDate?new Date(invoice.date+'T12:00:00'):null;
+   const days=parsed&&!Number.isNaN(parsed.getTime())?Math.max(0,Math.floor((today-parsed)/86400000)):0;
+   const bucket=days<=30?'current':days<=60?'d30':days<=90?'d60':'d90';
+   aging[bucket]+=open;unpaidDates.push(invoice.date);
+  });
+  const total=aging.current+aging.d30+aging.d60+aging.d90;
+  if(total>0.000001)due.push({...group,aging,total,oldest:unpaidDates.filter(Boolean).sort()[0]||'—'});
+ }
+ due.sort((a,b)=>b.total-a.total);
+ host.innerHTML=due.length?'<div class="muted" style="margin-bottom:8px">توزيع أعمار الديون تقديري، وتُخصم الدفعات من أقدم الفواتير أولاً، مع فصل كل عملة.</div><div class="tablewrap"><table><thead><tr><th>النوع</th><th>الاسم</th><th>أقدم تاريخ مستحق</th><th>حتى 30 يوم</th><th>31–60 يوم</th><th>61–90 يوم</th><th>أكثر من 90 يوم</th><th>الإجمالي</th><th>العملة</th></tr></thead><tbody>'+due.map(x=>'<tr><td>'+x.kind+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.oldest)+'</td><td>'+formatMoney(x.aging.current)+'</td><td>'+formatMoney(x.aging.d30)+'</td><td>'+formatMoney(x.aging.d60)+'</td><td>'+formatMoney(x.aging.d90)+'</td><td><strong>'+formatMoney(x.total)+'</strong></td><td>'+esc(x.currency)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">لا توجد ديون مستحقة حالياً حسب الفواتير والدفعات المسجلة.</p>';
 }
 function renderBalances(){
  const currencyOf=x=>x.currency||'غير محددة';
