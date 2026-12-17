@@ -226,7 +226,7 @@ async function loadCloudData(){
    ...(suppliers||[]).map(x=>({...x,type:'مورد',cloud:true}))
   ];
   cloudItems=(products||[]).map(x=>({...x,cloud:true}));
-  const {data:cashRows,error:cashError}=await supabaseClient.from('cash_transactions').select('id,transaction_type,description,amount,currency,created_at,reference_number,notes').order('created_at',{ascending:false});
+  const {data:cashRows,error:cashError}=await supabaseClient.from('cash_transactions').select('id,transaction_type,description,amount,currency,created_at,notes').order('created_at',{ascending:false});
   if(cashError)throw cashError;
   cloudCashTransactions=cashRows||[];
   const {data:openingRows,error:openingError}=await supabaseClient.from('inventory_opening_balances').select('id,product_id,quantity,count_date,notes,created_at').order('count_date',{ascending:false});
