@@ -1014,8 +1014,11 @@ async function addCash(){
   if(!authData?.user?.id)throw new Error('انتهت جلسة الدخول؛ سجّل الدخول من جديد.');
   const payload={transaction_type:type,description:description||null,amount,currency,created_at:new Date(date+'T12:00:00').toISOString(),notes:v('cNotes')||null,user_id:authData.user.id};
   const {error}=await supabaseClient.from('cash_transactions').insert(payload);if(error)throw error;
-  $('cDesc').value='';$('cAmount').value='';$('cNotes').value='';await loadCloudData();msg('cashMsg','تم حفظ حركة الصندوق في السحابة بنجاح.');
- }catch(error){console.error('Cashbox save error:',error);msg('cashMsg','تعذر حفظ الحركة: '+(error.message||'تحقق من الصلاحيات.'));}
+  $('cDesc').value='';$('cAmount').value='';$('cNotes').value='';
+  msg('cashMsg','تم حفظ الحركة في السحابة بنجاح.');
+  try{await loadCloudData();msg('cashMsg','تم حفظ الحركة وتحديث بيانات الصندوق بنجاح.');}
+  catch(refreshError){console.error('Cashbox refresh error:',refreshError);msg('cashMsg','تم حفظ الحركة بنجاح، لكن تعذر تحديث العرض بسبب الاتصال. حدّث الصفحة لاحقاً.');}
+ }catch(error){console.error('Cashbox save error:',error);msg('cashMsg','تعذر حفظ الحركة: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}
  finally{if(btn)btn.disabled=false;}
 }
 async function deleteCashTransaction(id){
