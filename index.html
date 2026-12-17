@@ -1062,13 +1062,13 @@ function getFilteredCashRows(){
  return (cloudCashTransactions||[]).filter(x=>{const d=String(x.created_at||'').slice(0,10);return (!from||d>=from)&&(!to||d<=to)&&(!currency||x.currency===currency);}).slice().sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
 }
 function exportCashReport(){
- const rows=getFilteredCashRows();if(!rows)return;if(!rows.length){alert('لا توجد حركات لتصديرها.');return;}
+ const rows=getFilteredCashRows();if(!rows)return;if(!rows.length){alert('كشف الصندوق فارغ ضمن الفترة والعملة المحددتين. سجّل حركة قبض أو دفع أولاً، ثم أعد التصدير.');return;}
  const data=[['التاريخ','النوع','البيان','المبلغ','العملة','ملاحظات'],...rows.map(x=>[String(x.created_at||'').slice(0,10),x.transaction_type==='income'?'قبض':'دفع',x.description||'',x.amount,x.currency,x.notes||''])];
  const csv='\uFEFF'+data.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mazaj-cash-report.csv';a.click();URL.revokeObjectURL(url);
 }
 function printCashReport(){
- const rows=getFilteredCashRows();if(!rows)return;if(!rows.length){alert('لا توجد حركات للطباعة.');return;}
+ const rows=getFilteredCashRows();if(!rows)return;if(!rows.length){alert('لا يمكن إنشاء كشف PDF لأن الصندوق فارغ ضمن الفترة والعملة المحددتين. سجّل حركة قبض أو دفع أولاً، ثم أعد الطباعة.');return;}
  const totals={};rows.forEach(x=>{const c=x.currency||'—';totals[c]??={income:0,expense:0};totals[c][x.transaction_type==='income'?'income':'expense']+=Number(x.amount)||0;});
  const summary=Object.entries(totals).map(([c,t])=>'<p>'+esc(c)+' — قبض: '+formatMoney(t.income)+' | دفع: '+formatMoney(t.expense)+' | صافي: '+formatMoney(t.income-t.expense)+'</p>').join('');
  const table='<table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>المبلغ</th><th>العملة</th><th>ملاحظات</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(String(x.created_at||'').slice(0,10))+'</td><td>'+(x.transaction_type==='income'?'قبض':'دفع')+'</td><td>'+esc(x.description||'—')+'</td><td>'+esc(x.amount)+'</td><td>'+esc(x.currency||'')+'</td><td>'+esc(x.notes||'')+'</td></tr>').join('')+'</tbody></table>';
