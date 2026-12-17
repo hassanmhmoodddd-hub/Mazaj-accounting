@@ -882,7 +882,7 @@ async function saveInventoryAdjustment(){
  if(!p){alert('اختر الصنف أولاً.');return;}if(raw===''||!Number.isFinite(counted)||counted<0){alert('أدخل كمية فعلية صحيحة.');return;}
  const inv=openingInventory.filter(x=>String(x.product_id)===String(id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null,system=getCurrentItemStock(p,inv),diff=counted-system;
  if(Math.abs(diff)<0.0000001){alert('الكمية مطابقة للنظام؛ لا توجد تسوية.');return;}
- let unitCost=null,currency=null;if(diff>0&&costRaw!==''){unitCost=Number(costRaw);currency=costCurrency;if(!Number.isFinite(unitCost)||unitCost<0){alert('تكلفة الوحدة غير صحيحة.');return;}if(!['ليرة سورية','دولار أمريكي'].includes(currency)){alert('اختر عملة تكلفة الزيادة.');return;}}
+ let unitCost=null,currency=null;if(diff>0&&costRaw!==''){unitCost=Number(costRaw);currency=costCurrency;if(!Number.isFinite(unitCost)||unitCost<0){alert('تكلفة الوحدة غير صحيحة.');return;}if(!['SYP','USD'].includes(currency)){alert('اختر عملة تكلفة الزيادة.');return;}}
  if(!confirm('تأكيد تسوية الصنف '+p.name+'؟\\nكمية النظام: '+system+'\\nالكمية الفعلية: '+counted+'\\nالفرق: '+diff))return;
  try{const {error}=await supabaseClient.from('inventory_adjustments').insert({product_id:p.id,adjustment_date:date,system_quantity:system,counted_quantity:counted,quantity_change:diff,unit_cost:unitCost,currency,notes});if(error)throw error;await loadCloudData();showInventoryAdjustment();alert('تم حفظ تسوية الجرد وتحديث المخزون.');}
  catch(error){alert('تعذر حفظ التسوية: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}
