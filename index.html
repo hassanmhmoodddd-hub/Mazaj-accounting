@@ -750,7 +750,7 @@ function isProductionAfterOpening(b,o){if(!o)return true;return String(b.product
 function getCurrentItemStock(product,opening){
  const base=Number(opening?.quantity||0);
  const bought=cloudPurchases.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,opening)).reduce((sum,x)=>sum+Number(x.qty||0),0);
- const sold=cloudSales.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,opening)).reduce((sum,x)=>sum+Number(x.qty||0),0);
+ const sold=cloudSales.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,opening)).reduce((sum,x)=>sum+(x.unit==='ظرف'?(Number(x.qty||0)*Number(x.packageWeight||0)/1000):Number(x.qty||0)),0);
  const adjusted=inventoryAdjustments.filter(x=>String(x.product_id)===String(product.id)&&isAdjustmentAfterOpening(x,opening)).reduce((sum,x)=>sum+Number(x.quantity_change||0),0);
  const produced=cloudProductionBatches.filter(x=>x.is_test!==true&&isProductionAfterOpening(x,opening)).reduce((sum,x)=>sum+(String(x.output_product_id)===String(product.id)?Number(x.roasted_quantity||0):0)-(String(x.raw_product_id)===String(product.id)?Number(x.raw_quantity||0):0),0);
  return base+bought-sold+adjusted+produced;
