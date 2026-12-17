@@ -409,6 +409,7 @@ async function editCloudPayment(kind,id){
  const currency=prompt('العملة:',p.currency||'ليرة سورية');if(currency===null)return;
  const notes=prompt('ملاحظات الدفعة:',p.notes||'');if(notes===null)return;
  if(!confirm('تأكيد حفظ تعديل الدفعة؟'))return;
+ const links=(kind==='customer'?cloudCustomerPaymentAllocations:cloudSupplierPaymentAllocations).filter(a=>String(a.payment_id)===String(id));const linkedTotal=links.reduce((n,a)=>n+Number(a.amount||0),0);if(amount+0.000001<linkedTotal){alert('لا يمكن تخفيض الدفعة عن المبلغ المخصص لفواتيرها: '+formatMoney(linkedTotal));return;}const linkedInvoices=links.map(a=>(kind==='customer'?cloudSalesInvoices:cloudPurchaseInvoices).find(x=>String(x.id)===String(a.invoice_id))).filter(Boolean);if(links.length&&linkedInvoices.some(x=>x.currency!==currency)){alert('لا يمكن تغيير عملة دفعة مرتبطة بفواتير بعملة مختلفة.');return;}
  const tableName=kind==='customer'?'customer_payments':'supplier_payments';
  try{
   const {error}=await supabaseClient.from(tableName).update({payment_date:date,amount,currency,notes}).eq('id',id);
