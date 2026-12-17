@@ -1464,6 +1464,24 @@ function exportSalesReport(){
  a.href=url;a.download='mazaj-sales'+(from?'_'+from:'')+(to?'_'+to:'')+'.csv';
  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+
+function printSaleInvoice(id){
+ const sale=cloudSales.find(x=>String(x.id)===String(id));
+ if(!sale){alert('لم يتم العثور على الفاتورة.');return;}
+ const invoice=cloudSalesInvoices.find(x=>String(x.id)===String(id));
+ const customer=cloudPeople.find(x=>x.type==='زبون'&&String(x.id)===String(invoice?.customer_id));
+ const allocated=cloudCustomerPaymentAllocations.filter(x=>String(x.invoice_id)===String(id)).reduce((n,x)=>n+Number(x.amount||0),0);
+ const total=Number(invoice?.total??sale.total??0),remaining=Math.max(0,total-allocated);
+ const qty=Number(sale.qty||0),unit=sale.unit||'كغ',weight=Number(sale.packageWeight||0);
+ const quantityLabel=unit==='ظرف'?qty.toLocaleString('en-US')+' ظرف':qty.toLocaleString('en-US',{maximumFractionDigits:3})+' كغ';
+ const details=unit==='ظرف'?'وزن الظرف: '+weight.toLocaleString('en-US')+' غرام — الوزن الإجمالي: '+(qty*weight/1000).toLocaleString('en-US',{maximumFractionDigits:3})+' كغ':'—';
+ const eh=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const money=n=>Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const win=window.open('','_blank','width=850,height=700');
+ if(!win){alert('المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة لهذا الموقع ثم أعد المحاولة.');return;}
+ const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>فاتورة مبيعات '+eh(sale.no||'')+'</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#183b37;margin:28px}.head{text-align:center;border-bottom:3px solid #176f69;padding-bottom:14px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:22px 0}.meta div,.totals{padding:10px;background:#f1f7f5;border-radius:8px}table{width:100%;border-collapse:collapse;margin:18px 0}th,td{border:1px solid #ccd9d5;padding:11px;text-align:right}th{background:#eaf4f1}.totals{max-width:380px;margin-right:auto;line-height:2}.foot{text-align:center;margin-top:35px;color:#60736e;font-size:12px}@media print{body{margin:12mm}.noprint{display:none}}</style></head><body><div class="head"><h1>محمصة مزاج</h1><div>فاتورة مبيعات</div></div><div class="meta"><div><b>رقم الفاتورة:</b> '+eh(sale.no||'—')+'</div><div><b>التاريخ:</b> '+eh(sale.date||'—')+'</div><div><b>الزبون:</b> '+eh(sale.person||'—')+'</div><div><b>الهاتف:</b> '+eh(customer?.phone||'—')+'</div><div><b>نوع البيع:</b> '+eh(sale.type||'—')+'</div><div><b>العملة:</b> '+eh(sale.currency||'—')+'</div></div><table><thead><tr><th>الصنف</th><th>الكمية</th><th>تفاصيل الوزن</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead><tbody><tr><td>'+eh(sale.item||'—')+'</td><td>'+eh(quantityLabel)+'</td><td>'+eh(details)+'</td><td>'+money(sale.unitPrice)+'</td><td>'+money(total)+'</td></tr></tbody></table><div class="totals"><div><b>إجمالي الفاتورة:</b> '+money(total)+' '+eh(sale.currency||'')+'</div><div><b>المدفوع المخصص لهذه الفاتورة:</b> '+money(allocated)+' '+eh(sale.currency||'')+'</div><div><b>المتبقي:</b> '+money(remaining)+' '+eh(sale.currency||'')+'</div></div><p class="foot">شكراً لتعاملكم مع محمصة مزاج</p><button class="noprint" onclick="window.print()">طباعة / حفظ PDF</button></body></html>';
+ win.document.open();win.document.write(html);win.document.close();win.focus();
+}
 function renderSalesTable(){
  const rows=[...db.sales,...cloudSales];
  const unique=new Map();
@@ -1483,7 +1501,7 @@ function renderSalesTable(){
  const type=$('salesTypeFilter')?.value||'';
  const visible=rows.filter(r=>(!currency||r.currency===currency)&&(!type||r.type===type)&&(!query||[r.no,r.person,r.item,r.date].some(x=>String(x||'').toLocaleLowerCase().includes(query))));
  if(!visible.length){$('salesTable').innerHTML='<p class="muted">لا توجد فواتير مطابقة للبحث.</p>';return;}
- $('salesTable').innerHTML='<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>رقم الفاتورة</th><th>الزبون</th><th>الصنف</th><th>نوع البيع</th><th>الكمية</th><th>الوحدة</th><th>سعر الوحدة</th><th>الإجمالي</th><th>العملة</th><th>إجراء</th></tr></thead><tbody>'+visible.slice().reverse().map(r=>'<tr><td>'+esc(r.date||'')+'</td><td>'+esc(r.no||'—')+'</td><td>'+esc(r.person||'—')+'</td><td>'+esc(r.item||'—')+'</td><td>'+esc(r.type||'—')+'</td><td>'+esc(r.qty??'—')+'</td><td>'+esc(r.unit||'كغ')+'</td><td>'+esc(r.unit==='ظرف'?(r.packageWeight||'—'):'—')+'</td><td>'+esc(r.unitPrice??'—')+'</td><td>'+esc(r.total??'—')+'</td><td>'+esc(r.currency||'—')+'</td><td>'+(r.cloud&&r.id?'<button class="action" onclick="editCloudSale(\''+r.id+'\')">تعديل</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
+ $('salesTable').innerHTML='<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>رقم الفاتورة</th><th>الزبون</th><th>الصنف</th><th>نوع البيع</th><th>الكمية</th><th>الوحدة</th><th>سعر الوحدة</th><th>الإجمالي</th><th>العملة</th><th>إجراء</th></tr></thead><tbody>'+visible.slice().reverse().map(r=>'<tr><td>'+esc(r.date||'')+'</td><td>'+esc(r.no||'—')+'</td><td>'+esc(r.person||'—')+'</td><td>'+esc(r.item||'—')+'</td><td>'+esc(r.type||'—')+'</td><td>'+esc(r.qty??'—')+'</td><td>'+esc(r.unit||'كغ')+'</td><td>'+esc(r.unit==='ظرف'?(r.packageWeight||'—'):'—')+'</td><td>'+esc(r.unitPrice??'—')+'</td><td>'+esc(r.total??'—')+'</td><td>'+esc(r.currency||'—')+'</td><td>'+(r.cloud&&r.id?'<button class="action" onclick="editCloudSale(\''+r.id+'\')">تعديل</button> <button class="light" onclick="printSaleInvoice(\''+r.id+'\')">طباعة</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
 }
 function renderAll(){
  $('salesCount').textContent=cloudSales.length?new Set(cloudSales.map(x=>x.no+'|'+x.date+'|'+x.person+'|'+x.total)).size:db.sales.length;$('purchaseCount').textContent=cloudPurchaseInvoices.length+db.purchases.length;$('itemCount').textContent=db.items.length+cloudItems.length;$('cashCount').textContent=cloudCashTransactions.length;
