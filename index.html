@@ -103,6 +103,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>ملاحظات</label><input id="payNote"></div></div>
 <button class="action" onclick="addCloudPayment()">حفظ الدفعة</button><div id="payMsg" class="muted"></div><div id="paymentAllocationChoices" style="margin-top:12px"></div></div>
 <h3>حسابات الزبائن والموردين</h3><div id="paymentAccountsTable"></div>
+<div class="box" style="margin-top:14px"><h3>تقرير حركة القبض والدفع</h3><div class="grid"><div><label>من تاريخ</label><input id="paymentReportFrom" type="date"></div><div><label>إلى تاريخ</label><input id="paymentReportTo" type="date"></div><div><label>نوع الحركة</label><select id="paymentReportKind"><option value="all">الكل</option><option value="customer">قبض من زبائن</option><option value="supplier">دفع للموردين</option></select></div><div><label>العملة</label><select id="paymentReportCurrency"><option value="">كل العملات</option><option>ليرة سورية</option><option>دولار أمريكي</option></select></div></div><div id="paymentMovementReport" style="margin-top:12px"></div><button class="light" type="button" onclick="exportPaymentMovementReport()">تصدير إلى Excel</button> <button class="light" type="button" onclick="printPaymentMovementReport()">طباعة / PDF</button></div>
 <details class="box"><summary>سجل الدفعات التفصيلي (للتعديل والحذف)</summary><h3>دفعات الزبائن</h3><div id="customerPaymentsTable"></div><h3>دفعات الموردين</h3><div id="supplierPaymentsTable"></div></details>
 </section>
 <section id="balances" class="view"><h1>أرصدة الزبائن والموردين</h1><div class="notice">الرصيد الموجب عند الزبون يعني مبلغاً مستحقاً لمحمصة مزاج، والرصيد الموجب عند المورد يعني مبلغاً مستحقاً لموردك. كل عملة محسوبة بشكل مستقل.</div><h3>أرصدة الزبائن</h3><div id="customerBalancesTable"></div><h3>أرصدة الموردين</h3><div id="supplierBalancesTable"></div><div class="box" style="margin-top:18px"><h3>كشف حساب تفصيلي</h3><div class="grid"><div><label for="statementKind">نوع الحساب</label><select id="statementKind"><option value="customer">زبون</option><option value="supplier">مورد</option></select></div><div><label for="statementPerson">الاسم</label><select id="statementPerson"><option value="">اختر الاسم</option></select></div><div><label for="statementCurrency">العملة</label><select id="statementCurrency"><option value="">كل العملات</option><option>ليرة سورية</option><option>دولار أمريكي</option></select></div></div><div id="statementMsg" class="muted" style="margin-top:10px">اختر نوع الحساب والاسم لعرض الحركات.</div><div id="statementTable"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="action" id="shareStatementBtn" type="button" onclick="shareStatementWhatsApp()" style="display:none;margin:0">إرسال كشف الحساب عبر واتساب</button><button class="light" id="exportStatementBtn" type="button" onclick="exportStatementCsv()" style="display:none">تصدير كشف الحساب إلى Excel</button><button class="light" id="printStatementBtn" type="button" onclick="printStatement()" style="display:none">طباعة / حفظ PDF</button></div><div id="shareStatementMsg" class="muted"></div></div><div class="box" style="margin-top:18px"><h3>تنبيهات الديون</h3><div id="debtAlerts"></div></div></section>
@@ -1006,8 +1007,49 @@ function table(k,cols,rows=db[k]){
 function renderPayments(rows,kind){
  if(!rows.length)return '<p class="muted">لا توجد دفعات مسجلة.</p>';
  return '<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الاسم</th><th>المبلغ</th><th>العملة</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+
- rows.map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.person)+'</td><td>'+esc(p.amount)+'</td><td>'+esc(p.currency||'')+'</td><td>'+esc(p.notes||'')+'</td><td><button class="light" onclick="editCloudPayment(\''+kind+'\',\''+p.id+'\')">تعديل</button> <button class="light" onclick="deleteCloudPayment(\''+kind+'\',\''+p.id+'\')">حذف</button></td></tr>').join('')+
+ rows.map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(cloudPeople.find(x=>String(x.id)===String(kind==='customer'?p.customer_id:p.supplier_id)&&x.type===(kind==='customer'?'زبون':'مورد'))?.name||'—')+'</td><td>'+esc(p.amount)+'</td><td>'+esc(p.currency||'')+'</td><td>'+esc(p.notes||'')+'</td><td><button class="light" onclick="printPaymentReceipt(&quot;'+kind+'&quot;,&quot;'+p.id+'&quot;)">إيصال</button> <button class="light" onclick="editCloudPayment(&quot;'+kind+'&quot;,&quot;'+p.id+'&quot;)">تعديل</button> <button class="light" onclick="deleteCloudPayment(&quot;'+kind+'&quot;,&quot;'+p.id+'&quot;)">حذف</button></td></tr>').join('')+
  '</tbody></table></div>';
+}
+function paymentRowsForReport(){
+ const rows=[];
+ cloudCustomerPayments.forEach(p=>rows.push({kind:'customer',date:p.payment_date||'',person:cloudPeople.find(x=>x.type==='زبون'&&String(x.id)===String(p.customer_id))?.name||'—',amount:Number(p.amount)||0,currency:p.currency||'غير محددة',notes:p.notes||''}));
+ cloudSupplierPayments.forEach(p=>rows.push({kind:'supplier',date:p.payment_date||'',person:cloudPeople.find(x=>x.type==='مورد'&&String(x.id)===String(p.supplier_id))?.name||'—',amount:Number(p.amount)||0,currency:p.currency||'غير محددة',notes:p.notes||''}));
+ return rows;
+}
+function getFilteredPaymentReportRows(){
+ const f=$('paymentReportFrom').value,t=$('paymentReportTo').value,k=$('paymentReportKind').value,c=$('paymentReportCurrency').value;
+ if(f&&t&&f>t)return [];
+ return paymentRowsForReport().filter(x=>(!f||x.date>=f)&&(!t||x.date<=t)&&(k==='all'||x.kind===k)&&(!c||x.currency===c)).sort((a,b)=>a.date.localeCompare(b.date)||a.person.localeCompare(b.person,'ar'));
+}
+function renderPaymentMovementReport(){
+ const host=$('paymentMovementReport');if(!host)return;
+ const f=$('paymentReportFrom').value,t=$('paymentReportTo').value;
+ if(f&&t&&f>t){host.textContent='تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.';return;}
+ const rows=getFilteredPaymentReportRows();if(!rows.length){host.innerHTML='<p class="muted">لا توجد حركات ضمن الفترة المحددة.</p>';return;}
+ const totals={};rows.forEach(x=>{totals[x.currency]??={in:0,out:0};totals[x.currency][x.kind==='customer'?'in':'out']+=x.amount;});
+ const cards=Object.entries(totals).map(([c,x])=>'<div class="card"><strong>'+esc(c)+'</strong><p>القبض: '+formatMoney(x.in)+'</p><p>الدفع: '+formatMoney(x.out)+'</p><p>الصافي: '+formatMoney(x.in-x.out)+'</p></div>').join('');
+ host.innerHTML='<div class="cards">'+cards+'</div><div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الحركة</th><th>الاسم</th><th>المبلغ</th><th>العملة</th><th>ملاحظات</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+(x.kind==='customer'?'قبض':'دفع')+'</td><td>'+esc(x.person)+'</td><td>'+formatMoney(x.amount)+'</td><td>'+esc(x.currency)+'</td><td>'+esc(x.notes)+'</td></tr>').join('')+'</tbody></table></div>';
+}
+function exportPaymentMovementReport(){
+ const rows=getFilteredPaymentReportRows();if(!rows.length){alert('لا توجد حركات لتصديرها.');return;}
+ const data=[['التاريخ','الحركة','الاسم','المبلغ','العملة','ملاحظات'],...rows.map(x=>[x.date,x.kind==='customer'?'قبض':'دفع',x.person,x.amount,x.currency,x.notes])];
+ const csv='\uFEFF'+data.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mazaj-payment-movements.csv';a.click();URL.revokeObjectURL(url);
+}
+function printPaymentMovementReport(){
+ const host=$('paymentMovementReport');if(!host||!host.innerHTML){alert('اعرض التقرير أولاً.');return;}
+ const w=window.open('','_blank');if(!w){alert('اسمح بفتح النوافذ المنبثقة للطباعة.');return;}
+ w.document.write('<html lang="ar" dir="rtl"><meta charset="utf-8"><title>تقرير القبض والدفع</title><style>body{font-family:Arial;padding:24px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #aaa;padding:7px;text-align:right}</style><h2>محمصة مزاج — تقرير القبض والدفع</h2>'+host.innerHTML+'</html>');w.document.close();w.print();
+}
+function printPaymentReceipt(kind,id){
+ const rows=kind==='customer'?cloudCustomerPayments:cloudSupplierPayments,p=rows.find(x=>String(x.id)===String(id));if(!p){alert('الدفعة غير موجودة.');return;}
+ const isCustomer=kind==='customer',pid=isCustomer?p.customer_id:p.supplier_id,person=cloudPeople.find(x=>String(x.id)===String(pid)&&x.type===(isCustomer?'زبون':'مورد'));
+ const allocations=(isCustomer?cloudCustomerPaymentAllocations:cloudSupplierPaymentAllocations).filter(x=>String(x.payment_id)===String(id));
+ const invoices=isCustomer?cloudSalesInvoices:cloudPurchaseInvoices;
+ const refs=allocations.map(a=>{const inv=invoices.find(x=>String(x.id)===String(a.invoice_id));return inv?'فاتورة '+(inv.invoice_no||'بدون رقم')+' — '+formatMoney(a.amount)+' '+(inv.currency||p.currency||''):'';}).filter(Boolean);
+ const w=window.open('','_blank');if(!w){alert('اسمح بفتح النوافذ المنبثقة لطباعة الإيصال.');return;}
+ const html='<html lang="ar" dir="rtl"><meta charset="utf-8"><title>إيصال مزاج</title><style>body{font-family:Arial;padding:30px;max-width:700px;margin:auto}.receipt{border:1px solid #888;padding:25px}.line{padding:12px;border-bottom:1px solid #ddd}.amount{font-size:22px;font-weight:bold}.sign{margin-top:55px;display:flex;justify-content:space-between}</style><div class="receipt"><h2 style="text-align:center">محمصة مزاج</h2><h3 style="text-align:center">'+(isCustomer?'إيصال قبض من زبون':'إيصال دفع لمورد')+'</h3><div class="line">رقم الإيصال: '+String(id).slice(0,8)+'</div><div class="line">التاريخ: '+(p.payment_date||'—')+'</div><div class="line">الاسم: '+(person?.name||'—')+'</div><div class="line amount">المبلغ: '+formatMoney(p.amount)+' '+(p.currency||'')+'</div><div class="line">البيان: '+(p.notes||'—')+'</div><div class="line">'+(refs.length?'الفواتير المرتبطة: '+refs.join('، '):'دفعة غير مخصصة لفاتورة محددة')+'</div><div class="sign"><span>توقيع المستلم: __________</span><span>توقيع المحاسب: __________</span></div></div></html>';
+ w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),300);
 }
 function formatMoney(value){return Number(value||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
 function renderBalanceRows(rows){
@@ -1252,6 +1294,7 @@ function renderAll(){
  $('salesTable').innerHTML=!saleRows.length?'<p class="muted">لا توجد سجلات بعد.</p>':'<div class="tablewrap"><table><thead><tr>'+saleCols.map(c=>'<th>'+c[1]+'</th>').join('')+'<th>إجراء</th></tr></thead><tbody>'+saleRows.slice().reverse().map(r=>'<tr>'+saleCols.map(c=>'<td>'+esc(r[c[0]])+'</td>').join('')+'<td>'+(r.cloud&&r.id?'<button class="action" onclick="editCloudSale(\''+r.id+'\')">تعديل</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
  $('customerPaymentsTable').innerHTML=renderPayments(cloudCustomerPayments,'customer');
  $('supplierPaymentsTable').innerHTML=renderPayments(cloudSupplierPayments,'supplier');
+ renderPaymentMovementReport();
  renderPaymentAccounts();
   renderBalances();
   refreshStatementPeople();
@@ -1277,6 +1320,7 @@ function renderAll(){
 }
 $('statementKind').addEventListener('change',()=>{refreshStatementPeople();renderStatement();});$('statementPerson').addEventListener('change',renderStatement);$('statementCurrency').addEventListener('change',renderStatement);
 ['payKind','payPerson','payCurrency','payAmount'].forEach(id=>$(id).addEventListener('input',renderPaymentAllocationChoices));$('payKind').addEventListener('change',renderPaymentAllocationChoices);$('payCurrency').addEventListener('change',renderPaymentAllocationChoices);
+['paymentReportFrom','paymentReportTo','paymentReportKind','paymentReportCurrency'].forEach(id=>$(id).addEventListener('change',renderPaymentMovementReport));
 $('purchaseSearch').addEventListener('input',renderPurchasesTable);$('purchaseCurrencyFilter').addEventListener('change',renderPurchasesTable);$('peopleSearch').addEventListener('input',renderAll);$('peopleTypeFilter').addEventListener('change',renderAll);
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
