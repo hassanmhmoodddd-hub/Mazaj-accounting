@@ -545,7 +545,7 @@ async function deleteCloudPurchase(id){
 function renderPurchaseDraftItems(){
  const host=$('purchaseDraftItems');if(!host)return;
  if(!purchaseDraftItems.length){host.innerHTML='<p class="muted">لم تضف أصنافاً بعد.</p>';$('purchaseDraftTotal').textContent='إجمالي الأصناف: 0';return;}
- host.innerHTML='<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>وزن الظرف (غ)</th><th>سعر الوحدة</th><th>إجمالي الصنف</th><th>إجراء</th></tr></thead><tbody>'+purchaseDraftItems.map((x,i)=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(x.unit||'—')+'</td><td>—</td><td>'+formatMoney(x.unitPrice)+'</td><td><strong>'+formatMoney(x.total)+'</strong></td><td><button class="light" type="button" onclick="removePurchaseDraftItem('+i+')">حذف</button></td></tr>').join('')+'</tbody></table></div>';
+ host.innerHTML='<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>سعر الوحدة</th><th>إجمالي الصنف</th><th>إجراء</th></tr></thead><tbody>'+purchaseDraftItems.map((x,i)=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(x.unit||'—')+'</td><td>'+formatMoney(x.unitPrice)+'</td><td><strong>'+formatMoney(x.total)+'</strong></td><td><button class="light" type="button" onclick="removePurchaseDraftItem('+i+')">حذف</button></td></tr>').join('')+'</tbody></table></div>';
  const total=purchaseDraftItems.reduce((sum,x)=>sum+x.total,0);$('purchaseDraftTotal').textContent='إجمالي الفاتورة: '+formatMoney(total)+' '+v('pCurrency');
 }
 function normalizePurchaseProductName(value){
@@ -1418,7 +1418,7 @@ function exportSalesReport(){
  const headers=['التاريخ','رقم الفاتورة','الزبون','الصنف','نوع البيع','الكمية','الوحدة','وزن الظرف بالغرام','سعر الوحدة','الإجمالي','العملة','ملاحظات'];
  const quote=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
  const data=rows.map(r=>[r.date,r.no,r.person,r.item,r.type,r.qty,r.unit||'كغ',r.packageWeight,r.unitPrice,r.total,r.currency,r.notes].map(quote).join(','));
- const csv='\\uFEFF'+[headers.map(quote).join(','),...data].join('\\r\\n');
+ const csv='\uFEFF'+[headers.map(quote).join(','),...data].join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='mazaj-sales'+(from?'_'+from:'')+(to?'_'+to:'')+'.csv';
  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -1475,7 +1475,7 @@ function exportSalesAnalysisReport(){
  const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  const headers=['الاسم','عدد الفواتير','الكمية بالكغ','إجمالي المبيعات','العملة'];
  const rows=result.data.map(x=>[x.name,x.invoices.size,x.kg.toFixed(3),x.total.toFixed(2),x.currency].map(quote).join(','));
- const csv='\\uFEFF'+[headers.map(quote).join(','),...rows].join('\\r\\n');
+ const csv='\uFEFF'+[headers.map(quote).join(','),...rows].join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='mazaj-sales-analysis.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
