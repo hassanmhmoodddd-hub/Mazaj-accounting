@@ -1278,13 +1278,13 @@ function renderDebtAlerts(){
  const groups=new Map();
  const addInvoice=(kind,invoice,idField)=>{
   const id=invoice[idField];if(!id)return;
-  const currency=invoice.currency||'غير محددة',key=kind+'|'+id+'|'+currency;
+  const currency=accountCurrencyKey(invoice.currency),key=kind+'|'+id+'|'+currency;
   if(!groups.has(key))groups.set(key,{kind,id,name:cloudPeople.find(p=>p.type===kind&&String(p.id)===String(id))?.name||'—',currency,invoices:[],paid:0});
   groups.get(key).invoices.push({id:invoice.id,date:invoice.invoice_date||'',amount:Math.max(0,Number(invoice.total)||0)});
  };
  const addPayment=(kind,payment,idField)=>{
   const id=payment[idField];if(!id)return;
-  const currency=payment.currency||'غير محددة',key=kind+'|'+id+'|'+currency;
+  const currency=accountCurrencyKey(payment.currency),key=kind+'|'+id+'|'+currency;
   if(!groups.has(key))groups.set(key,{kind,id,name:cloudPeople.find(p=>p.type===kind&&String(p.id)===String(id))?.name||payment.person||'—',currency,invoices:[],paid:0});
   groups.get(key).paid+=Math.max(0,Number(payment.amount)||0);
  };
@@ -1297,7 +1297,7 @@ function renderDebtAlerts(){
  for(const group of groups.values()){
   const customer=group.kind==='زبون',payments=customer?cloudCustomerPayments:cloudSupplierPayments,allocations=customer?cloudCustomerPaymentAllocations:cloudSupplierPaymentAllocations;
   const explicitByInvoice=new Map();allocations.forEach(a=>explicitByInvoice.set(String(a.invoice_id),(explicitByInvoice.get(String(a.invoice_id))||0)+Number(a.amount||0)));
-  const remainingUnallocated=payments.filter(p=>String(p[customer?'customer_id':'supplier_id'])===String(group.id)&&(p.currency||'غير محددة')===group.currency).reduce((sum,p)=>sum+Math.max(0,Number(p.amount||0)-allocations.filter(a=>String(a.payment_id)===String(p.id)).reduce((n,a)=>n+Number(a.amount||0),0)),0);
+  const remainingUnallocated=payments.filter(p=>String(p[customer?'customer_id':'supplier_id'])===String(group.id)&&accountCurrencyKey(p.currency)===group.currency).reduce((sum,p)=>sum+Math.max(0,Number(p.amount||0)-allocations.filter(a=>String(a.payment_id)===String(p.id)).reduce((n,a)=>n+Number(a.amount||0),0)),0);
   let remainingPaid=remainingUnallocated;
   const invoices=group.invoices.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   const aging={current:0,d30:0,d60:0,d90:0},unpaidDates=[];
