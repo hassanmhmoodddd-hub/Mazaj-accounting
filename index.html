@@ -521,7 +521,8 @@ function closeSaleEditor(){$('se-overlay')?.remove();}
 async function saveSaleEdit(id){
  const old=cloudSales.filter(x=>String(x.id)===String(id)),sale=old[0],date=v('se-date'),no=v('se-no'),type=v('se-type'),rows=[...document.querySelectorAll('#se-lines .se-line')].map(r=>({id:r.dataset.id||null,product:r.querySelector('.se-product').value,qty:Number(r.querySelector('.se-qty').value||0),unit:r.querySelector('.se-unit').value,weight:Number(r.querySelector('.se-weight').value||0),price:Number(r.querySelector('.se-price').value||0)}));
  if(!date||!rows.length||rows.some(x=>!x.product||x.qty<=0||x.price<0||(x.unit==='ظرف'&&x.weight<=0))){msg('se-msg','تحقق من التاريخ والأصناف والكميات والأسعار والأوزان.');return;}
- if(no&&cloudSalesInvoices.some(x=>String(x.id)!==String(id)&&String(x.invoice_no||'')===no)){msg('se-msg','رقم الفاتورة مستخدم مسبقاً.');return;}
+ const invoiceNo=no.trim();
+ if(invoiceNo){const dup=await supabaseClient.from('sales').select('id').eq('invoice_no',invoiceNo).neq('id',id);if(dup.error){msg('se-msg','تعذر التحقق من رقم الفاتورة: '+dup.error.message);return;}if(dup.data?.length){msg('se-msg','رقم الفاتورة مستخدم في فاتورة أخرى.');return;}}
  const oldKg={},newKg={};old.forEach(x=>oldKg[x.productId]=(oldKg[x.productId]||0)+(x.unit==='ظرف'?Number(x.qty)*Number(x.packageWeight||0)/1000:Number(x.qty)));rows.forEach(x=>newKg[x.product]=(newKg[x.product]||0)+(x.unit==='ظرف'?x.qty*x.weight/1000:x.qty));
  for(const pid of Object.keys(newKg)){const p=cloudItems.find(x=>String(x.id)===pid),opening=openingInventory.filter(x=>String(x.product_id)===pid).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null,available=p?getCurrentItemStock(p,opening)+(oldKg[pid]||0):0;if(!p||newKg[pid]>available+1e-6){msg('se-msg','المخزون غير كافٍ أو الصنف غير موجود: '+(p?.name||''));return;}}
  const total=Number(rows.reduce((n,x)=>n+x.qty*x.price,0).toFixed(2));
@@ -534,7 +535,7 @@ async function saveSaleEdit(id){
   const h=await supabaseClient.from('sales').select('*').eq('id',id).single();if(h.error)throw h.error;beforeSale=h.data;
   const d=await supabaseClient.from('sale_items').select('*').eq('sale_id',id);if(d.error)throw d.error;beforeItems=d.data||[];
   writeStarted=true;
-  const head=await supabaseClient.from('sales').update({invoice_date:date,invoice_no:no||null,sale_type:type,total}).eq('id',id).select('id');if(head.error)throw head.error;if(!head.data?.length)throw new Error('لم يتم العثور على الفاتورة أو لا تملك صلاحية تعديلها.');
+  const head=await supabaseClient.from('sales').update({invoice_date:date,invoice_no:invoiceNo||null,sale_type:type,total}).eq('id',id).select('id');if(head.error)throw head.error;if(!head.data?.length)throw new Error('لم يتم العثور على الفاتورة أو لا تملك صلاحية تعديلها.');
   const keep=[];
   for(const x of rows){const payload={sale_id:id,product_id:x.product,quantity:x.qty,unit:x.unit,package_weight_g:x.unit==='ظرف'?x.weight:null,unit_price:x.price,total:Number((x.qty*x.price).toFixed(2))};if(x.id){const z=await supabaseClient.from('sale_items').update(payload).eq('id',x.id).eq('sale_id',id).select('id');if(z.error)throw z.error;if(!z.data?.length)throw new Error('تعذر تحديث أحد أصناف الفاتورة.');keep.push(x.id);}else{const z=await supabaseClient.from('sale_items').insert(payload).select('id').single();if(z.error)throw z.error;keep.push(z.data.id);}}
   for(const x of beforeItems)if(!keep.includes(x.id)){const z=await supabaseClient.from('sale_items').delete().eq('id',x.id).eq('sale_id',id).select('id');if(z.error)throw z.error;if(!z.data?.length)throw new Error('تعذر حذف صنف محذوف من التعديل.');}
