@@ -298,16 +298,22 @@ async function loadCloudData(){
   msg('itemsMsg','تم تحميل الأصناف من السحابة.');
  }catch(error){
   console.error('Mazaj cloud load error:',error);
-  // احتفظ بالأصناف التي تم تحميلها بالفعل وأبقِ قوائمها متاحة حتى لو تعثر جدول لاحق.
+  // محاولة مستقلة لتحميل الأصناف حتى لو تعثر تحميل الزبائن أو الموردين أو أي جدول آخر.
+  let productLoadError=null;
+  try{
+   const {data:products,error:productError}=await supabaseClient.from('products').select('id,name,category,unit,purchase_price,sale_price,min_stock,created_at').order('created_at',{ascending:false});
+   if(productError)throw productError;
+   cloudItems=(products||[]).map(x=>({...x,cloud:true}));
+  }catch(retryError){productLoadError=retryError;}
   const purchaseItemSelect=$('pItem');
-  if(purchaseItemSelect&&cloudItems.length){
+  if(purchaseItemSelect){
    const selected=purchaseItemSelect.value;
    purchaseItemSelect.innerHTML='<option value="">اختر الصنف</option>'+cloudItems.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' ('+esc(x.unit||'')+')</option>').join('');
    if(cloudItems.some(x=>String(x.id)===String(selected)))purchaseItemSelect.value=selected;
   }
   if($('itemCount'))$('itemCount').textContent=String(db.items.length+cloudItems.length);
   msg('peopleMsg','تعذر إكمال تحميل بعض بيانات السحابة: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
-  msg('itemsMsg',cloudItems.length?'تم تحميل '+cloudItems.length+' صنفاً. تعثر تحميل جزء آخر من البيانات: '+(error.message||''):'تعذر تحميل الأصناف: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
+  msg('itemsMsg',productLoadError?'تعذر تحميل الأصناف: '+(productLoadError.message||'تحقق من الصلاحيات.'):cloudItems.length?'تم تحميل '+cloudItems.length+' صنفاً. تعثر تحميل قسم آخر: '+(error.message||''):'لا توجد أصناف مسجلة في قاعدة البيانات.');
  }finally{cloudLoadInProgress=false;}
 }
 if(supabaseClient){
