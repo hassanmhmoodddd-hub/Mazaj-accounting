@@ -486,7 +486,6 @@ async function deleteCloudPayment(kind,id){
   await loadCloudData();msg('payMsg','تم حذف الدفعة وتحديث البيانات.');
  }catch(error){msg('payMsg','تعذر حذف الدفعة: '+(error.message||'تحقق من الصلاحيات.'));}
 }
-async 
 async function deleteCloudSale(id){
  const invoice=cloudSalesInvoices.find(x=>String(x.id)===String(id));
  if(!invoice){alert('لم يتم العثور على الفاتورة. حدّث سجل المبيعات وحاول مجدداً.');return;}
