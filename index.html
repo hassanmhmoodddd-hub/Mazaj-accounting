@@ -247,7 +247,7 @@ async function loadCloudData(){
   if(salesError)throw salesError;
   cloudSalesInvoices=salesData||[];
   const {data:saleItems,error:saleItemsError}=await supabaseClient.from('sale_items')
-   .select('sale_id,product_id,quantity,unit,package_weight_g,unit_price,total');
+   .select('id,sale_id,product_id,quantity,unit,package_weight_g,unit_price,total');
   if(saleItemsError)throw saleItemsError;
   const {data:customerPayments,error:customerPaymentsError}=await supabaseClient.from('customer_payments').select('id,customer_id,amount,payment_date,notes,currency').order('payment_date',{ascending:false});
   if(customerPaymentsError)throw customerPaymentsError;
@@ -1418,13 +1418,25 @@ function formatSalesDateInput(input,targetId){
  }else hidden.value='';
 }
 function renderSalesTable(){
- const from=$('salesFromDate')?.value||'',to=$('salesToDate')?.value||'',pi=cloudSalesInvoices.filter(x=>(!from||String(x.invoice_date||'')>=from)&&(!to||String(x.invoice_date||'')<=to)),pr=cloudSales.filter(x=>(!from||String(x.date||'')>=from)&&(!to||String(x.date||'')<=to)),sum=c=>pi.filter(x=>x.currency===c).reduce((n,x)=>n+Number(x.total||0),0);
- if($('salesInvoiceCount'))$('salesInvoiceCount').textContent=pi.length;if($('salesTotalSyp'))$('salesTotalSyp').textContent=sum('ليرة سورية').toLocaleString('en-US');if($('salesTotalUsd'))$('salesTotalUsd').textContent=sum('دولار أمريكي').toLocaleString('en-US');
+ const from=$('salesFromDate')?.value||'',to=$('salesToDate')?.value||'';
+ const pi=cloudSalesInvoices.filter(x=>(!from||String(x.invoice_date||'')>=from)&&(!to||String(x.invoice_date||'')<=to));
+ const pr=cloudSales.filter(x=>(!from||String(x.date||'')>=from)&&(!to||String(x.date||'')<=to));
+ const sum=c=>pi.filter(x=>x.currency===c).reduce((n,x)=>n+Number(x.total||0),0);
+ if($('salesInvoiceCount'))$('salesInvoiceCount').textContent=pi.length;
+ if($('salesTotalSyp'))$('salesTotalSyp').textContent=sum('ليرة سورية').toLocaleString('en-US');
+ if($('salesTotalUsd'))$('salesTotalUsd').textContent=sum('دولار أمريكي').toLocaleString('en-US');
  if($('salesTotalKg'))$('salesTotalKg').textContent=pr.reduce((n,x)=>n+(x.unit==='ظرف'?Number(x.qty)*Number(x.packageWeight||0)/1000:Number(x.qty||0)),0).toLocaleString('en-US',{maximumFractionDigits:3});
- const q=($('salesSearch')?.value||'').toLowerCase(),c=$('salesCurrencyFilter')?.value||'',t=$('salesTypeFilter')?.value||'',groups=new Map();cloudSales.forEach(x=>{if(!groups.has(String(x.id)))groups.set(String(x.id),[]);groups.get(String(x.id)).push(x);});
- const visible=[...groups.entries()].map(([id,items])=>({id,items,h:items[0]})).filter(g=>(!c||g.h.currency===c)&&(!t||g.h.type===t)&&(!q||[g.h.no,g.h.person,g.h.date,...g.items.map(x=>x.item)].some(x=>String(x||'').toLowerCase().includes(q))));
+ if(from&&to&&from>to){$('salesTable').innerHTML='<p class="muted">تاريخ البداية يجب أن يسبق تاريخ النهاية أو يساويه.</p>';return;}
+ const q=($('salesSearch')?.value||'').trim().toLocaleLowerCase(),c=$('salesCurrencyFilter')?.value||'',t=$('salesTypeFilter')?.value||'',groups=new Map();
+ cloudSales.forEach(x=>{if(!groups.has(String(x.id)))groups.set(String(x.id),[]);groups.get(String(x.id)).push(x);});
+ const visible=[...groups.entries()].map(([id,items])=>({id,items,h:items[0],invoice:cloudSalesInvoices.find(x=>String(x.id)===id)}))
+ .filter(g=>(!from||String(g.h.date||'')>=from)&&(!to||String(g.h.date||'')<=to)&&(!c||g.h.currency===c)&&(!t||g.h.type===t)&&(!q||[g.h.no,g.h.person,g.h.date,...g.items.map(x=>x.item)].some(x=>String(x||'').toLocaleLowerCase().includes(q))));
  if(!visible.length){$('salesTable').innerHTML='<p class="muted">لا توجد فواتير مطابقة للبحث.</p>';return;}
- $('salesTable').innerHTML='<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>رقم الفاتورة</th><th>الزبون</th><th>الأصناف</th><th>عددها</th><th>نوع البيع</th><th>الإجمالي</th><th>العملة</th><th>إجراء</th></tr></thead><tbody>'+visible.reverse().map(g=>'<tr><td>'+esc(g.h.date||'')+'</td><td>'+esc(g.h.no||'—')+'</td><td>'+esc(g.h.person||'—')+'</td><td>'+g.items.map(x=>esc(x.item)+' ('+esc(x.qty)+' '+esc(x.unit||'كغ')+(x.unit==='ظرف'?' / '+esc(x.packageWeight)+'غ':'' )+')').join('<br>')+'</td><td>'+g.items.length+'</td><td>'+esc(g.h.type||'')+'</td><td>'+esc(g.h.total)+'</td><td>'+esc(g.h.currency)+'</td><td><button class="action" onclick="editCloudSale(\''+g.id+'\')">تعديل</button> <button class="light" onclick="printSaleInvoice(\''+g.id+'\')">طباعة</button></td></tr>').join('')+'</tbody></table></div>';
+ visible.sort((a,b)=>String(b.h.date||'').localeCompare(String(a.h.date||'')));
+ $('salesTable').innerHTML='<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>رقم الفاتورة</th><th>الزبون</th><th>الأصناف</th><th>عددها</th><th>نوع البيع</th><th>الإجمالي</th><th>المتبقي</th><th>العملة</th><th>إجراء</th></tr></thead><tbody>'+visible.map(g=>{
+ const outstanding=g.invoice?invoiceOutstanding('customer',g.invoice):Number(g.h.total||0);
+ return '<tr><td>'+esc(g.h.date||'')+'</td><td>'+esc(g.h.no||'—')+'</td><td>'+esc(g.h.person||'—')+'</td><td>'+g.items.map(x=>esc(x.item)+' ('+esc(x.qty)+' '+esc(x.unit||'كغ')+(x.unit==='ظرف'?' / '+esc(x.packageWeight)+'غ':'' )+')').join('<br>')+'</td><td>'+g.items.length+'</td><td>'+esc(g.h.type||'')+'</td><td>'+Number(g.h.total||0).toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+Number(outstanding||0).toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+esc(g.h.currency)+'</td><td><button class="action" onclick="editCloudSale('+JSON.stringify(g.id)+')">تعديل</button> <button class="light" onclick="printSaleInvoice('+JSON.stringify(g.id)+')">طباعة</button></td></tr>';
+ }).join('')+'</tbody></table></div>';
 }
 function renderAll(){
  $('salesCount').textContent=cloudSales.length?new Set(cloudSales.map(x=>x.no+'|'+x.date+'|'+x.person+'|'+x.total)).size:db.sales.length;$('purchaseCount').textContent=cloudPurchaseInvoices.length+db.purchases.length;$('itemCount').textContent=db.items.length+cloudItems.length;$('cashCount').textContent=cloudCashTransactions.length;
