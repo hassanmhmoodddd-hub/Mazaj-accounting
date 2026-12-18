@@ -1176,7 +1176,7 @@ function formatMoney(value){return Number(value||0).toLocaleString('en-US',{mini
 function renderBalanceRows(rows){
  if(!rows.length)return '<p class="muted">لا توجد أرصدة مسجلة.</p>';
  return '<div class="tablewrap"><table><thead><tr><th>الاسم</th><th>العملة</th><th>إجمالي الفواتير</th><th>إجمالي الدفعات</th><th>الرصيد المتبقي</th></tr></thead><tbody>'+
- rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.currency)+'</td><td>'+formatMoney(r.invoices)+'</td><td>'+formatMoney(r.paid)+'</td><td><strong>'+formatMoney(r.balance)+'</strong></td></tr>').join('')+'</tbody></table></div>';
+ rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(accountCurrencyLabel(r.currency))+'</td><td>'+formatMoney(r.invoices)+'</td><td>'+formatMoney(r.paid)+'</td><td><strong>'+formatMoney(r.balance)+'</strong></td></tr>').join('')+'</tbody></table></div>';
 }
 function renderPaymentAccounts(){
  const map=new Map();
