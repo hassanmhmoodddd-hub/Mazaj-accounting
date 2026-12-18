@@ -80,7 +80,14 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>العملة</label><select id="sCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div>
 <div><label>المقبوض</label><input id="sPaid" type="number" min="0" value="0"></div>
 <div><label>ملاحظات</label><input id="sNote"></div></div>
-<button class="action" onclick="addSale()">حفظ فاتورة البيع</button><div id="sMsg" class="notice"></div></div><div class="box"><h3>سجل فواتير المبيعات</h3><div class="grid" style="margin-bottom:12px"><div><label>بحث</label><input id="salesSearch" type="search" placeholder="رقم الفاتورة أو الزبون أو الصنف" oninput="renderSalesTable()"></div><div><label>العملة</label><select id="salesCurrencyFilter" onchange="renderSalesTable()"><option value="">كل العملات</option><option>ليرة سورية</option><option>دولار أمريكي</option></select></div><div><label>نوع البيع</label><select id="salesTypeFilter" onchange="renderSalesTable()"><option value="">الكل</option><option>مفرق</option><option>جملة</option></select></div></div><button class="light" type="button" onclick="exportSalesReport()">تصدير سجل المبيعات Excel (CSV)</button><div id="salesTable"></div></div></section>
+<button class="action" onclick="addSale()">حفظ فاتورة البيع</button><div id="sMsg" class="notice"></div></div><div class="box"><h3>سجل فواتير المبيعات</h3><div class="grid" style="margin-bottom:12px"><div><label>بحث</label><input id="salesSearch" type="search" placeholder="رقم الفاتورة أو الزبون أو الصنف" oninput="renderSalesTable()"></div><div><label>العملة</label><select id="salesCurrencyFilter" onchange="renderSalesTable()"><option value="">كل العملات</option><option>ليرة سورية</option><option>دولار أمريكي</option></select></div><div><label>نوع البيع</label><select id="salesTypeFilter" onchange="renderSalesTable()"><option value="">الكل</option><option>مفرق</option><option>جملة</option></select></div></div><button class="light" type="button" onclick="exportSalesReport()">تصدير سجل المبيعات Excel (CSV)</button><div id="salesTable"></div></div>
+<div class="box"><h3>تحليل المبيعات التفصيلي</h3><p class="muted">اعرض ترتيب الأصناف الأكثر مبيعاً أو الزبائن حسب قيمة مشترياتهم، مع فصل كل عملة.</p>
+<div class="grid">
+<div><label>التجميع</label><select id="salesAnalysisGroup" onchange="renderSalesAnalysis()"><option value="item">حسب الصنف</option><option value="person">حسب الزبون</option></select></div>
+<div><label>من تاريخ</label><input id="salesAnalysisFrom" type="date" lang="en-GB" dir="ltr" onchange="renderSalesAnalysis()"></div>
+<div><label>إلى تاريخ</label><input id="salesAnalysisTo" type="date" lang="en-GB" dir="ltr" onchange="renderSalesAnalysis()"></div>
+<div><label>العملة</label><select id="salesAnalysisCurrency" onchange="renderSalesAnalysis()"><option value="">كل العملات</option><option>ليرة سورية</option><option>دولار أمريكي</option></select></div>
+</div><div id="salesAnalysisTable" style="margin-top:12px"></div><button class="light" type="button" onclick="exportSalesAnalysisReport()">تصدير التحليل Excel (CSV)</button></div></section>
 <section id="purchases" class="view"><h1>تسجيل فاتورة مشتريات</h1><div class="box"><div class="grid">
 <div><label>التاريخ</label><input id="pDate" type="date" lang="en-GB" dir="ltr"></div><div><label>رقم الفاتورة</label><input id="pNo"></div>
 <div><label>المورد</label><input id="pPerson" list="purchaseSuppliers" placeholder="اختر أو اكتب اسم المورد"><datalist id="purchaseSuppliers"></datalist></div><div><label>الصنف</label><input id="pItem" list="purchaseProducts" placeholder="اختر أو اكتب اسم الصنف"><datalist id="purchaseProducts"></datalist></div>
@@ -1416,6 +1423,40 @@ function formatSalesDateInput(input,targetId){
   const test=new Date(year,month-1,day);
   hidden.value=test.getFullYear()===year&&test.getMonth()===month-1&&test.getDate()===day?[year,String(month).padStart(2,'0'),String(day).padStart(2,'0')].join('-'):'';
  }else hidden.value='';
+}
+
+function getSalesAnalysisRows(){
+ const mode=$('salesAnalysisGroup')?.value||'item',from=$('salesAnalysisFrom')?.value||'',to=$('salesAnalysisTo')?.value||'',currency=$('salesAnalysisCurrency')?.value||'';
+ if(from&&to&&from>to)return {error:'تاريخ البداية يجب أن يسبق تاريخ النهاية أو يساويه.',data:[]};
+ const source=cloudSales.length?cloudSales:db.sales;
+ const map=new Map();
+ source.filter(x=>(!from||String(x.date||'')>=from)&&(!to||String(x.date||'')<=to)&&(!currency||x.currency===currency)).forEach(x=>{
+  const name=String(mode==='item'?(x.item||'غير محدد'):(x.person||'زبون غير محدد')),cur=String(x.currency||'');
+  const key=name+'||'+cur;
+  if(!map.has(key))map.set(key,{name,currency:cur,invoices:new Set(),quantity:0,kg:0,total:0});
+  const a=map.get(key),qty=Number(x.qty||0),unit=x.unit||'كغ';
+  a.invoices.add(String(x.id||x.no||x.date||''));
+  a.quantity+=qty;
+  a.kg+=unit==='ظرف'?qty*Number(x.packageWeight||0)/1000:unit==='غرام'?qty/1000:qty;
+  a.total+=Number(x.lineTotal??x.total??0);
+ });
+ return {error:'',data:[...map.values()].sort((a,b)=>b.total-a.total)};
+}
+function renderSalesAnalysis(){
+ const target=$('salesAnalysisTable');if(!target)return;
+ const result=getSalesAnalysisRows();if(result.error){target.innerHTML='<p class="muted">'+esc(result.error)+'</p>';return;}
+ const data=result.data;if(!data.length){target.innerHTML='<p class="muted">لا توجد بيانات ضمن الفترة المحددة.</p>';return;}
+ target.innerHTML='<div class="tablewrap"><table><thead><tr><th>'+(($('salesAnalysisGroup')?.value||'item')==='item'?'الصنف':'الزبون')+'</th><th>عدد الفواتير</th><th>الكمية بالكغ</th><th>إجمالي المبيعات</th><th>العملة</th></tr></thead><tbody>'+data.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+x.invoices.size+'</td><td>'+x.kg.toLocaleString('en-US',{maximumFractionDigits:3})+'</td><td>'+x.total.toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+esc(x.currency)+'</td></tr>').join('')+'</tbody></table></div>';
+}
+function exportSalesAnalysisReport(){
+ const result=getSalesAnalysisRows();if(result.error){alert(result.error);return;}
+ if(!result.data.length){alert('لا توجد بيانات للتصدير.');return;}
+ const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const headers=['الاسم','عدد الفواتير','الكمية بالكغ','إجمالي المبيعات','العملة'];
+ const rows=result.data.map(x=>[x.name,x.invoices.size,x.kg.toFixed(3),x.total.toFixed(2),x.currency].map(quote).join(','));
+ const csv='\\uFEFF'+[headers.map(quote).join(','),...rows].join('\\r\\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='mazaj-sales-analysis.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function renderSalesTable(){
  const from=$('salesFromDate')?.value||'',to=$('salesToDate')?.value||'';
