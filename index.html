@@ -1200,18 +1200,19 @@ function renderPaymentAccounts(){
 function refreshStatementPeople(){
  const kind=$('statementKind')?.value||'customer',select=$('statementPerson');
  if(!select)return;
- const previous=select.value;
  const people=cloudPeople.filter(x=>x.type===(kind==='customer'?'زبون':'مورد')).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
- select.innerHTML='<option value="">اختر الاسم</option>'+people.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('');
- if(people.some(p=>String(p.id)===String(previous)))select.value=previous;
+ select.innerHTML='<option value="">اختر '+(kind==='customer'?'الزبون':'المورد')+'</option>'+people.map(p=>'<option value="'+kind+':'+esc(p.id)+'">'+esc(p.name)+'</option>').join('');
+ select.value='';
 }
 function renderStatement(){
- const kind=$('statementKind')?.value||'customer',personId=$('statementPerson')?.value||'',currencyFilter=accountCurrencyKey($('statementCurrency')?.value||'');
+ const kind=$('statementKind')?.value||'customer',selection=$('statementPerson')?.value||'',currencyFilter=accountCurrencyKey($('statementCurrency')?.value||'');
  const host=$('statementTable'),message=$('statementMsg');
  if(!host||!message)return;
  host.innerHTML='';
  ['shareStatementBtn','exportStatementBtn','printStatementBtn'].forEach(id=>{const button=$(id);if(button)button.style.display='none';});
- if(!personId){message.textContent='اختر الاسم لعرض كشف الحساب.';return;}
+ if(!selection){message.textContent='اختر '+(kind==='customer'?'الزبون':'المورد')+' لعرض كشف الحساب.';return;}
+ const [selectedKind,personId]=selection.split(':',2);
+ if(selectedKind!==kind||!personId){message.textContent='نوع الحساب تغيّر؛ اختر الاسم من القائمة المحدّثة.';return;}
  const isCustomer=kind==='customer',person=cloudPeople.find(x=>String(x.id)===String(personId)&&x.type===(isCustomer?'زبون':'مورد'));
  if(!person){message.textContent='لم يتم العثور على الحساب. حدّث الصفحة وحاول مجدداً.';return;}
  const movements=[];
@@ -1264,8 +1265,8 @@ function printStatement(){
  popup.document.close();popup.focus();setTimeout(()=>popup.print(),350);
 }
 function shareStatementWhatsApp(){
- const kind=$('statementKind')?.value||'customer',personId=$('statementPerson')?.value||'',currencyFilter=accountCurrencyKey($('statementCurrency')?.value||'');
- const person=cloudPeople.find(x=>String(x.id)===String(personId)&&x.type===(kind==='customer'?'زبون':'مورد'));const note=$('shareStatementMsg');if(!person){if(note)note.textContent='اختر الحساب أولاً.';return;}
+ const kind=$('statementKind')?.value||'customer',selection=$('statementPerson')?.value||'',currencyFilter=accountCurrencyKey($('statementCurrency')?.value||'');
+ const [selectedKind,personId]=selection.split(':',2);const person=selectedKind===kind&&personId?cloudPeople.find(x=>String(x.id)===String(personId)&&x.type===(kind==='customer'?'زبون':'مورد')):null;const note=$('shareStatementMsg');if(!person){if(note)note.textContent='اختر الحساب أولاً.';return;}
  const movements=[];
  if(kind==='customer'){cloudSalesInvoices.filter(x=>String(x.customer_id)===String(personId)).forEach(x=>movements.push({date:x.invoice_date,type:'فاتورة مبيعات',no:x.invoice_no||'—',currency:accountCurrencyKey(x.currency),amount:Number(x.total)||0}));cloudCustomerPayments.filter(x=>String(x.customer_id)===String(personId)).forEach(x=>movements.push({date:x.payment_date,type:'دفعة قبض',no:'—',currency:accountCurrencyKey(x.currency),amount:-Number(x.amount||0)}));}
  else{cloudPurchaseInvoices.filter(x=>String(x.supplier_id)===String(personId)).forEach(x=>movements.push({date:x.invoice_date,type:'فاتورة مشتريات',no:x.invoice_no||'—',currency:accountCurrencyKey(x.currency),amount:Number(x.total)||0}));cloudSupplierPayments.filter(x=>String(x.supplier_id)===String(personId)).forEach(x=>movements.push({date:x.payment_date,type:'دفعة للمورد',no:'—',currency:accountCurrencyKey(x.currency),amount:-Number(x.amount||0)}));}
