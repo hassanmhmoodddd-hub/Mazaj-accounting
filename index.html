@@ -1526,8 +1526,16 @@ function renderAll(){
    updateProductionPreview();
  $('expensesTable').innerHTML=table('expenses',[['date','التاريخ'],['type','البيان'],['amount','المبلغ'],['currency','العملة']]);
  renderCashbox();
- const all=[...db.sales.map(x=>({d:x.date,t:'بيع: '+x.person+' — '+x.total+' '+x.currency})),...db.purchases.map(x=>({d:x.date,t:'شراء: '+x.person+' — '+x.total+' '+x.currency}))].slice(-6).reverse();
- $('recent').innerHTML=all.length?all.map(x=>'<div style="padding:8px;border-bottom:1px solid #eee">'+esc(x.d||'')+' — '+esc(x.t)+'</div>').join(''):'لا توجد حركات مسجلة بعد.';
+ const recentRows=[
+  ...cloudSalesInvoices.map(x=>({d:x.invoice_date,t:'بيع: '+(cloudPeople.find(p=>p.type==='زبون'&&String(p.id)===String(x.customer_id))?.name||'—')+' — '+formatMoney(x.total)+' '+(x.currency||'')})),
+  ...cloudPurchaseInvoices.map(x=>({d:x.invoice_date,t:'شراء: '+(cloudPeople.find(p=>p.type==='مورد'&&String(p.id)===String(x.supplier_id))?.name||'—')+' — '+formatMoney(x.total)+' '+(x.currency||'')})),
+  ...cloudCustomerPayments.map(x=>({d:x.payment_date,t:'قبض من زبون: '+(x.person||'—')+' — '+formatMoney(x.amount)+' '+(x.currency||'')})),
+  ...cloudSupplierPayments.map(x=>({d:x.payment_date,t:'دفع لمورد: '+(x.person||'—')+' — '+formatMoney(x.amount)+' '+(x.currency||'')})),
+  ...cloudCashTransactions.map(x=>({d:String(x.created_at||'').slice(0,10),t:(x.transaction_type==='income'?'قبض صندوق: ':'دفع صندوق: ')+(x.description||'—')+' — '+formatMoney(x.amount)+' '+(x.currency||'')})),
+  ...db.sales.map(x=>({d:x.date,t:'بيع: '+x.person+' — '+x.total+' '+x.currency})),
+  ...db.purchases.map(x=>({d:x.date,t:'شراء: '+x.person+' — '+x.total+' '+x.currency}))
+].sort((a,b)=>String(b.d||'').localeCompare(String(a.d||''))).slice(0,6);
+$('recent').innerHTML=recentRows.length?recentRows.map(x=>'<div style="padding:8px;border-bottom:1px solid #eee">'+esc(x.d||'')+' — '+esc(x.t)+'</div>').join(''):'لا توجد حركات مسجلة بعد.';
 }
 $('statementKind').addEventListener('change',()=>{refreshStatementPeople();renderStatement();});$('statementPerson').addEventListener('change',renderStatement);$('statementCurrency').addEventListener('change',renderStatement);
 ['payKind','payPerson','payCurrency','payAmount'].forEach(id=>$(id).addEventListener('input',renderPaymentAllocationChoices));$('payKind').addEventListener('change',renderPaymentAllocationChoices);$('payCurrency').addEventListener('change',renderPaymentAllocationChoices);
