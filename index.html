@@ -774,7 +774,8 @@ async function editCloudItem(id){
  const category=prompt('التصنيف:',p.category||'أخرى');if(category===null)return;
  const unit=prompt('وحدة القياس (كغ، غرام، قطعة، كرتونة):',p.unit||'كغ');if(unit===null)return;
  if(!['كغ','غرام','قطعة','كرتونة'].includes(unit.trim())){alert('وحدة القياس غير معتمدة.');return;}
- const minStockText=prompt('حد تنبيه المخزون ('+(p.unit||'وحدة')+'):',String(p.min_stock??0));if(minStockText===null)return;
+ if(cloudItems.some(x=>String(x.id)!==String(id)&&String(x.name||'').trim().toLocaleLowerCase()===name.trim().toLocaleLowerCase())){alert('يوجد صنف آخر بالاسم نفسه. اختر اسماً مختلفاً لتجنب خلط حركات المخزون.');return;}
+ const minStockText=prompt('حد تنبيه المخزون ('+(unit.trim()||'وحدة')+'):',String(p.min_stock??0));if(minStockText===null)return;
  const minStock=Number(minStockText);if(!Number.isFinite(minStock)||minStock<0){alert('أدخل حد تنبيه صحيحاً (صفر أو أكثر).');return;}
  if(!confirm('تأكيد تعديل بيانات الصنف وحد التنبيه؟ لن تتغير كميات الجرد أو الفواتير المرتبطة به.'))return;
  try{
@@ -940,7 +941,7 @@ function showItemMovements(productId){
  const startDate=inv?.count_date||'',events=[];
  if(inv)events.push({date:startDate,type:'جرد افتتاحي',qty:Number(inv.quantity||0),note:inv.notes||''});
  cloudPurchases.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&(!inv||String(x.date||'')>String(inv.count_date||''))).forEach(x=>events.push({date:x.date||'',createdAt:x.createdAt||'',type:x.includedInOpening?'شراء محتسب ضمن الجرد':'شراء',qty:x.includedInOpening?0:Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||''),purchaseItemId:x.itemId,includedInOpening:x.includedInOpening===true}));
- cloudSales.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv)).forEach(x=>events.push({date:x.date||'',createdAt:x.createdAt||'',type:'بيع',qty:-Number(x.qty||0),note:'فاتورة '+(x.no||'')+' — '+(x.person||'')}));
+ cloudSales.filter(x=>String(x.productId)===String(p.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv)).forEach(x=>{const soldQty=x.unit==='ظرف'?(Number(x.qty||0)*Number(x.packageWeight||0)/1000):Number(x.qty||0);events.push({date:x.date||'',createdAt:x.createdAt||'',type:x.unit==='ظرف'?'بيع (أظرف محوّلة إلى كغ)':'بيع',qty:-soldQty,note:'فاتورة '+(x.no||'')+' — '+(x.person||'')+(x.unit==='ظرف'?' — '+x.qty+' ظرف × '+x.packageWeight+' غرام':'')});});
  inventoryAdjustments.filter(x=>String(x.product_id)===String(p.id)&&isAdjustmentAfterOpening(x,inv)).forEach(x=>events.push({date:x.adjustment_date||'',createdAt:x.created_at||'',type:Number(x.quantity_change)>=0?'تسوية زيادة':'تسوية نقص',qty:Number(x.quantity_change||0),note:(x.notes||'تسوية جرد')+' — النظام: '+x.system_quantity+'، الفعلي: '+x.counted_quantity+(Number(x.quantity_change)>0&&x.unit_cost!==null&&x.unit_cost!==undefined?' — تكلفة الوحدة: '+x.unit_cost+' '+(x.currency||''):' — غير مسعّرة')}));
  cloudProductionBatches.filter(x=>x.is_test!==true&&isProductionAfterOpening(x,inv)).forEach(x=>{if(String(x.raw_product_id)===String(p.id))events.push({date:x.production_date||'',createdAt:x.created_at||'',type:'استهلاك للتحميص',qty:-Number(x.raw_quantity||0),note:'تشغيلة '+(x.batch_no||'')+' — خام'});if(String(x.output_product_id)===String(p.id))events.push({date:x.production_date||'',createdAt:x.created_at||'',type:'ناتج التحميص',qty:Number(x.roasted_quantity||0),note:'تشغيلة '+(x.batch_no||'')+' — ناتج'});});
  events.sort((a,b)=>{const byDate=String(a.date||'').localeCompare(String(b.date||''));if(byDate)return byDate;const at=Date.parse(a.createdAt||''),bt=Date.parse(b.createdAt||'');if(Number.isFinite(at)&&Number.isFinite(bt)&&at!==bt)return at-bt;if(Number.isFinite(at)!==Number.isFinite(bt))return Number.isFinite(at)?1:-1;return 0;});
