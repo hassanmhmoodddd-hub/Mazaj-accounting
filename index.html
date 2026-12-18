@@ -54,12 +54,12 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 
 <div id="appLayout">
 <nav id="nav">
-<button class="active" data-view="home">لوحة التحكم</button>
-<button data-view="sales">المبيعات</button><button data-view="purchases">المشتريات</button><button data-view="payments">الدفعات</button>
-<button data-view="people">الزبائن والموردون</button><button data-view="balances">الأرصدة والديون</button><button data-view="items">الأصناف والمخزون</button>
-<button data-view="inventory">جرد المخزون</button>
-<button data-view="production">التحميص والإنتاج</button><button data-view="expenses">المصروفات</button>
-<button data-view="cash">حركة الصندوق</button><button data-view="settings">الإعدادات</button>
+<button type="button" class="active" data-view="home" onclick="showView('home')">لوحة التحكم</button>
+<button type="button" data-view="sales" onclick="showView('sales')">المبيعات</button><button type="button" data-view="purchases" onclick="showView('purchases')">المشتريات</button><button type="button" data-view="payments" onclick="showView('payments')">الدفعات</button>
+<button type="button" data-view="people" onclick="showView('people')">الزبائن والموردون</button><button type="button" data-view="balances" onclick="showView('balances')">الأرصدة والديون</button><button type="button" data-view="items" onclick="showView('items')">الأصناف والمخزون</button>
+<button type="button" data-view="inventory" onclick="showView('inventory')">جرد المخزون</button>
+<button type="button" data-view="production" onclick="showView('production')">التحميص والإنتاج</button><button type="button" data-view="expenses" onclick="showView('expenses')">المصروفات</button>
+<button type="button" data-view="cash" onclick="showView('cash')">حركة الصندوق</button><button type="button" data-view="settings" onclick="showView('settings')">الإعدادات</button>
 </nav>
 <main>
 <section id="home" class="view active">
@@ -300,11 +300,14 @@ keys.forEach(k=>{try{const saved=JSON.parse(localStorage.getItem('mazaj_'+k)||'[
 db.people=[];try{localStorage.removeItem('mazaj_people');}catch(error){}
 
 const $=id=>document.getElementById(id);
+function showView(id){
+ const target=document.getElementById(id);if(!target)return;
+ document.querySelectorAll('#nav button[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===id));
+ document.querySelectorAll('main .view').forEach(x=>x.classList.toggle('active',x.id===id));
+ target.scrollIntoView({block:'start',behavior:'instant'});
+}
 document.getElementById('nav')?.addEventListener('click',function(e){
- const button=e.target.closest('button[data-view]');if(!button)return;
- const target=document.getElementById(button.dataset.view);if(!target)return;
- document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('active',x===button));
- document.querySelectorAll('main .view').forEach(x=>x.classList.toggle('active',x===target));
+ const button=e.target.closest('button[data-view]');if(button)showView(button.dataset.view);
 });
 
 const v=id=>$(id).value.trim();
