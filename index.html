@@ -487,6 +487,28 @@ async function deleteCloudPayment(kind,id){
  }catch(error){msg('payMsg','تعذر حذف الدفعة: '+(error.message||'تحقق من الصلاحيات.'));}
 }
 async 
+async function deleteCloudSale(id){
+ const invoice=cloudSalesInvoices.find(x=>String(x.id)===String(id));
+ if(!invoice){alert('لم يتم العثور على الفاتورة. حدّث سجل المبيعات وحاول مجدداً.');return;}
+ const allocated=cloudCustomerPaymentAllocations.filter(x=>String(x.invoice_id)===String(id)).reduce((n,x)=>n+Number(x.amount||0),0);
+ if(allocated>0.000001){alert('لا يمكن حذف هذه الفاتورة لأنها مرتبطة بدفعات مخصصة بقيمة '+allocated.toLocaleString('en-US')+'. أزل تخصيص الدفعات أولاً من قسم الدفعات.');return;}
+ const rows=cloudSales.filter(x=>String(x.id)===String(id)),sale=rows[0];
+ const label=sale?.no||invoice.invoice_no||'بدون رقم';
+ if(!confirm('حذف فاتورة المبيعات '+label+'؟\nسيتم حذف تفاصيل الأصناف معها إذا سمحت قاعدة البيانات بذلك. لا يمكن التراجع عن الحذف.'))return;
+ const button=[...document.querySelectorAll('#salesTable button')].find(b=>b.getAttribute('onclick')?.includes('deleteCloudSale')&&b.getAttribute('onclick')?.includes(String(id)));
+ if(button)button.disabled=true;
+ try{
+  msg('sMsg','جارٍ حذف الفاتورة...');
+  const {data,error}=await supabaseClient.from('sales').delete().eq('id',id).select('id');
+  if(error)throw error;
+  if(!data?.length)throw new Error('لم يتم حذف الفاتورة؛ تحقق من صلاحية الحذف.');
+  await loadCloudData();
+  msg('sMsg','تم حذف الفاتورة وتحديث سجل المبيعات والمخزون.');
+ }catch(error){
+  if(button)button.disabled=false;
+  msg('sMsg','لم يتم حذف الفاتورة: '+(error.message||'قد تمنع علاقة تفاصيل الأصناف الحذف. لم نحاول حذف التفاصيل منفردة حفاظاً على سلامة البيانات.'));
+ }
+}
 function editCloudSale(id){
  const items=cloudSales.filter(x=>String(x.id)===String(id)),sale=items[0];if(!sale){alert('لم يتم العثور على الفاتورة.');return;}if(sale.qty==='—'){alert('لا توجد تفاصيل أصناف لهذه الفاتورة.');return;}closeSaleEditor();
  const ov=document.createElement('div');ov.id='se-overlay';ov.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#000a;display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:10px;direction:rtl';
@@ -1539,7 +1561,7 @@ function renderSalesTable(){
  visible.sort((a,b)=>String(b.h.date||'').localeCompare(String(a.h.date||'')));
  $('salesTable').innerHTML='<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>رقم الفاتورة</th><th>الزبون</th><th>الأصناف</th><th>عددها</th><th>نوع البيع</th><th>الإجمالي</th><th>المتبقي</th><th>العملة</th><th>إجراء</th></tr></thead><tbody>'+visible.map(g=>{
  const outstanding=g.invoice?invoiceOutstanding('customer',g.invoice):Number(g.h.total||0);
- return '<tr><td>'+esc(g.h.date||'')+'</td><td>'+esc(g.h.no||'—')+'</td><td>'+esc(g.h.person||'—')+'</td><td>'+g.items.map(x=>esc(x.item)+' ('+esc(x.qty)+' '+esc(x.unit||'كغ')+(x.unit==='ظرف'?' / '+esc(x.packageWeight)+'غ':'' )+')').join('<br>')+'</td><td>'+g.items.length+'</td><td>'+esc(g.h.type||'')+'</td><td>'+Number(g.h.total||0).toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+Number(outstanding||0).toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+esc(g.h.currency)+'</td><td><button class="action" onclick="editCloudSale('+JSON.stringify(g.id)+')">تعديل</button> <button class="light" onclick="printSaleInvoice('+JSON.stringify(g.id)+')">طباعة</button></td></tr>';
+ return '<tr><td>'+esc(g.h.date||'')+'</td><td>'+esc(g.h.no||'—')+'</td><td>'+esc(g.h.person||'—')+'</td><td>'+g.items.map(x=>esc(x.item)+' ('+esc(x.qty)+' '+esc(x.unit||'كغ')+(x.unit==='ظرف'?' / '+esc(x.packageWeight)+'غ':'' )+')').join('<br>')+'</td><td>'+g.items.length+'</td><td>'+esc(g.h.type||'')+'</td><td>'+Number(g.h.total||0).toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+Number(outstanding||0).toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+esc(g.h.currency)+'</td><td><button class="action" onclick="editCloudSale('+JSON.stringify(g.id)+')">تعديل</button> <button class="light" onclick="printSaleInvoice('+JSON.stringify(g.id)+')">طباعة</button> <button class="light" onclick="deleteCloudSale('+JSON.stringify(g.id)+')">حذف</button></td></tr>';
  }).join('')+'</tbody></table></div>';
 }
 function renderAll(){
