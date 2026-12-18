@@ -235,7 +235,7 @@ async function loadCloudData(){
   const [customers,suppliers,products,cashRows,cashAuditData,cashOpeningRows,openingRows,adjustmentRows,salesData,saleItems,customerPayments,supplierPayments,ca,sa,purchasesData,purchaseItems,productionRows]=await Promise.all([
    read('الزبائن',supabaseClient.from('customers').select('id,name,phone,address,notes,created_at').order('created_at',{ascending:false})),
    read('الموردون',supabaseClient.from('suppliers').select('id,name,phone,address,notes,created_at').order('created_at',{ascending:false})),
-   read('الأصناف',supabaseClient.from('products').select('id,name,category,unit,purchase_price,sale_price,min_stock,created_at').order('created_at',{ascending:false})),
+   read('الأصناف',supabaseClient.from('products').select('*').order('created_at',{ascending:false})),
    read('حركات الصندوق',supabaseClient.from('cash_transactions').select('id,transaction_type,description,amount,currency,created_at,notes').order('created_at',{ascending:false})),
    read('سجل تدقيق الصندوق',supabaseClient.from('cash_transaction_audit').select('id,user_id,changed_by,transaction_id,action,old_data,new_data,changed_at').order('changed_at',{ascending:false}).limit(100)),
    read('أرصدة الصندوق الافتتاحية',supabaseClient.from('cash_opening_balances').select('id,currency,amount,opening_date,notes').order('currency')),
@@ -538,7 +538,7 @@ async function deleteCloudPurchase(id){
 function renderPurchaseDraftItems(){
  const host=$('purchaseDraftItems');if(!host)return;
  if(!purchaseDraftItems.length){host.innerHTML='<p class="muted">لم تضف أصنافاً بعد.</p>';$('purchaseDraftTotal').textContent='إجمالي الأصناف: 0';return;}
- host.innerHTML='<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>وزن الظرف (غ)</th><th>سعر الوحدة</th><th>إجمالي الصنف</th><th>إجراء</th></tr></thead><tbody>'+purchaseDraftItems.map((x,i)=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(x.unit||'—')+'</td><td>'+formatMoney(x.unitPrice)+'</td><td><strong>'+formatMoney(x.total)+'</strong></td><td><button class="light" type="button" onclick="removePurchaseDraftItem('+i+')">حذف</button></td></tr>').join('')+'</tbody></table></div>';
+ host.innerHTML='<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>وزن الظرف (غ)</th><th>سعر الوحدة</th><th>إجمالي الصنف</th><th>إجراء</th></tr></thead><tbody>'+purchaseDraftItems.map((x,i)=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(x.unit||'—')+'</td><td>—</td><td>'+formatMoney(x.unitPrice)+'</td><td><strong>'+formatMoney(x.total)+'</strong></td><td><button class="light" type="button" onclick="removePurchaseDraftItem('+i+')">حذف</button></td></tr>').join('')+'</tbody></table></div>';
  const total=purchaseDraftItems.reduce((sum,x)=>sum+x.total,0);$('purchaseDraftTotal').textContent='إجمالي الفاتورة: '+formatMoney(total)+' '+v('pCurrency');
 }
 function normalizePurchaseProductName(value){
