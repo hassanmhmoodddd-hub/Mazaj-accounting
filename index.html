@@ -256,6 +256,13 @@ async function loadCloudData(){
    ...suppliers.map(x=>({...x,type:'مورد',cloud:true}))
   ];
   cloudItems=products.map(x=>({...x,cloud:true}));
+  // حدّث قائمة صنف المشتريات فور وصول المنتجات، قبل تشغيل أي تقارير أو واجهات أخرى.
+  const purchaseProductSelect=document.getElementById('pItem');
+  if(purchaseProductSelect){
+   const selectedProductId=purchaseProductSelect.value;
+   purchaseProductSelect.innerHTML='<option value="">اختر الصنف</option>'+cloudItems.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' ('+esc(x.unit||'')+')</option>').join('');
+   if(cloudItems.some(x=>String(x.id)===String(selectedProductId)))purchaseProductSelect.value=selectedProductId;
+  }
   cloudCashTransactions=cashRows;
   cashAuditRows=cashAuditData;
   cashOpeningBalances=cashOpeningRows;
@@ -905,6 +912,22 @@ function getProductionAvailableStock(productId){
  const product=cloudItems.find(p=>String(p.id)===String(productId));if(!product)return null;
  const opening=openingInventory.filter(x=>String(x.product_id)===String(productId)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;
  return getCurrentItemStock(product,opening);
+}
+async function editProductionNotes(id){
+ const batch=cloudProductionBatches.find(x=>String(x.id)===String(id));
+ if(!batch){alert('لم يتم العثور على التشغيلة. حدّث الصفحة.');return;}
+ const updated=prompt('تعديل ملاحظات التشغيلة رقم '+(batch.batch_no||'—')+':',batch.notes||'');
+ if(updated===null)return;
+ try{
+  const {error}=await supabaseClient.from('production_batches').update({notes:updated.trim()||null}).eq('id',id);
+  if(error)throw error;
+  batch.notes=updated.trim()||null;
+  renderAll();
+  alert('تم تحديث ملاحظات التشغيلة.');
+ }catch(error){
+  console.error('Mazaj production notes edit error:',error);
+  alert('تعذر تحديث الملاحظات: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
+ }
 }
 function showProductionDetails(id){const b=cloudProductionBatches.find(x=>String(x.id)===String(id));if(!b){alert('لم يتم العثور على التشغيلة. حدّث الصفحة.');return;}const p=cloudItems.find(x=>String(x.id)===String(b.raw_product_id));const lines=['رقم التشغيلة: '+(b.batch_no||'—'),'التاريخ: '+(b.production_date||'—'),'الصنف الخام: '+(p?.name||'صنف غير موجود'),'نوع السجل: '+(b.is_test===true?'تجريبي':'إنتاج فعلي'),'كمية الخام: '+Number(b.raw_quantity||0).toFixed(3)+' كغ','سعر كيلو الخام: '+formatMoney(b.raw_unit_price)+' '+(b.currency||''),'تكلفة الخام: '+formatMoney(b.raw_total_cost??b.raw_cost)+' '+(b.currency||''),'مصاريف أخرى: '+formatMoney(b.operating_cost)+' '+(b.currency||''),'أجور التحميص: '+formatMoney(b.labor_cost||0)+' '+(b.currency||''),'الطاقة والوقود: '+formatMoney(b.energy_cost||0)+' '+(b.currency||''),'التعبئة والتغليف: '+formatMoney(b.packaging_cost||0)+' '+(b.currency||''),'إجمالي تكلفة التشغيلة: '+formatMoney(Number(b.raw_total_cost??b.raw_cost??0)+Number(b.operating_cost||0)+Number(b.labor_cost||0)+Number(b.energy_cost||0)+Number(b.packaging_cost||0))+' '+(b.currency||''),'الناتج: '+Number(b.roasted_quantity||0).toFixed(3)+' كغ','الهدر: '+(Number(b.raw_quantity||0)-Number(b.roasted_quantity||0)).toFixed(3)+' كغ','تكلفة كيلو الناتج: '+formatMoney(b.output_unit_cost)+' '+(b.currency||''),'درجة التحميص: '+(b.roast_level||'—'),'بداية التحميص: '+(b.start_time||'—'),'نهاية التحميص: '+(b.end_time||'—'),'فحص الجودة: '+(b.quality_result||'—'),'ملاحظات الجودة: '+(b.quality_notes||'—'),'الملاحظات: '+(b.notes||'—')];alert(lines.join(String.fromCharCode(10)));}
 function editProductionBatch(id){
