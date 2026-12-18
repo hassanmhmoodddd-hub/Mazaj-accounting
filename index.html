@@ -90,7 +90,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 </div><div id="salesAnalysisTable" style="margin-top:12px"></div><button class="light" type="button" onclick="exportSalesAnalysisReport()">تصدير التحليل Excel (CSV)</button></div></section>
 <section id="purchases" class="view"><h1>تسجيل فاتورة مشتريات</h1><div class="box"><div class="grid">
 <div><label>التاريخ</label><input id="pDate" type="date" lang="en-GB" dir="ltr"></div><div><label>رقم الفاتورة</label><input id="pNo"></div>
-<div><label>المورد</label><input id="pPerson" list="purchaseSuppliers" placeholder="اختر أو اكتب اسم المورد"><datalist id="purchaseSuppliers"></datalist></div><div><label>الصنف</label><input id="pItem" list="purchaseProducts" placeholder="اختر أو اكتب اسم الصنف"><datalist id="purchaseProducts"></datalist></div>
+<div><label>المورد</label><input id="pPerson" list="purchaseSuppliers" placeholder="اختر أو اكتب اسم المورد"><datalist id="purchaseSuppliers"></datalist></div><div><label>الصنف</label><select id="pItem"><option value="">اختر الصنف</option></select></div>
 <div><label>الكمية</label><input id="pQty" type="number" min="0" step="0.001"></div>
 <div><label>الوحدة</label><select id="pUnit"><option>كغ</option><option>غرام</option><option>قطعة</option><option>كرتونة</option></select></div>
 <div><label>سعر الوحدة</label><input id="pPrice" type="number" min="0" step="0.01"></div>
@@ -549,11 +549,9 @@ function normalizePurchaseProductName(value){
 }
 function addPurchaseDraftItem(){
  try{
-  const name=v('pItem').trim(),quantity=num('pQty'),unitPrice=num('pPrice');
-  if(!name||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unitPrice)||unitPrice<0){msg('pMsg','أدخل الصنف والكمية الأكبر من صفر وسعر الوحدة.');return;}
-  const normalize=value=>String(value||'').normalize('NFKC').replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/\\s+/g,' ').trim().toLocaleLowerCase();
-  const product=cloudItems.find(x=>normalize(x.name)===normalize(name));
-  if(!product){msg('pMsg','الصنف غير مطابق لقائمة الأصناف المحفوظة. اختر اسمه من القائمة المنسدلة.');return;}
+  const product=cloudItems.find(x=>String(x.id)===String(v('pItem'))),quantity=num('pQty'),unitPrice=num('pPrice');
+  if(!product){msg('pMsg','اختر الصنف من القائمة أولاً.');return;}
+  if(!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unitPrice)||unitPrice<0){msg('pMsg','أدخل كمية أكبر من صفر وسعر وحدة صحيحاً.');return;}
   const total=Number((quantity*unitPrice).toFixed(2));
   purchaseDraftItems.push({name:product.name,productId:product.id,unit:$('pUnit').value||product.unit||'كغ',quantity,unitPrice,total});
   $('pItem').value='';$('pQty').value='';$('pPrice').value='';
@@ -1494,7 +1492,7 @@ function renderAll(){
   renderStatement();
   renderPurchasesTable();
   $('purchaseSuppliers').innerHTML=[...new Set(cloudPeople.filter(x=>x.type==='مورد').map(x=>x.name))].map(x=>'<option value="'+esc(x)+'">').join('');
-  $('purchaseProducts').innerHTML=[...new Set(cloudItems.map(x=>x.name))].map(x=>'<option value="'+esc(x)+'">').join('');
+  $('pItem').innerHTML='<option value="">اختر الصنف</option>'+cloudItems.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' ('+esc(x.unit||'')+')</option>').join('');
  const peopleQuery=($('peopleSearch')?.value||'').normalize('NFKC').trim().toLocaleLowerCase();const peopleType= $('peopleTypeFilter')?.value||'الكل';const allPeople=[...db.people.map(x=>({...x,notes:x.note||x.notes||''})),...cloudPeople];const visiblePeople=allPeople.filter(r=>(peopleType==='الكل'||r.type===peopleType)&&(!peopleQuery||[r.name,r.phone,r.type].some(value=>String(value||'').normalize('NFKC').toLocaleLowerCase().includes(peopleQuery))));$('peopleTable').innerHTML=!allPeople.length?'<p class="muted">لا توجد سجلات بعد.</p>':!visiblePeople.length?'<p class="muted">لا توجد نتائج مطابقة للبحث.</p>':'<div class="tablewrap"><table><thead><tr><th>الاسم</th><th>النوع</th><th>الهاتف</th><th>آخر تعامل</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+visiblePeople.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.type)+'</td><td>'+esc(r.phone||'')+'</td><td>'+esc(getLastInteraction(r))+'</td><td>'+esc(r.notes||'')+'</td><td>'+(r.cloud&&r.id?'<button class="light" onclick="editCloudPerson(&quot;'+r.type+'&quot;,&quot;'+r.id+'&quot;)">تعديل</button>'+(r.type==='مورد'?' <button class="light" onclick="deleteCloudSupplier(&quot;'+r.id+'&quot;)">حذف</button>':r.type==='زبون'?' <button class="light" onclick="deleteCloudCustomer(&quot;'+r.id+'&quot;)">حذف</button>':''):'—')+'</td></tr>').join('')+'</tbody></table></div>';
  $('invProduct').innerHTML='<option value="">اختر الصنف</option>'+cloudItems.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' ('+esc(x.unit||'—')+')</option>').join('');
  renderOpeningInventory();
