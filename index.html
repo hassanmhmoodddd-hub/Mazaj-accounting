@@ -373,9 +373,10 @@ function calcSaleFormTotal(){const t=readSaleLines().reduce((n,x)=>n+x.qty*x.pri
 
 async function addSale(){
  const customerName=v('sPerson'),lines=readSaleLines(),paid=num('sPaid'),total=Number(lines.reduce((n,x)=>n+x.qty*x.price,0).toFixed(2));
- if(!customerName||!lines.length||lines.some(x=>!x.name||x.qty<=0||x.price<0||(x.unit==='ظرف'&&x.weight<=0))||paid<0||paid>total){msg('sMsg','تحقق من الزبون والأصناف والكميات والأسعار ووزن الظرف والمقبوض.');return;}
+ if(!customerName||!lines.length||lines.some(x=>!x.name||!Number.isFinite(x.qty)||x.qty<=0||!Number.isFinite(x.price)||x.price<0||(x.unit==='ظرف'&&(!Number.isFinite(x.weight)||x.weight<=0)))||!Number.isFinite(paid)||paid<0||paid>total){msg('sMsg','تحقق من الزبون والأصناف والكميات والأسعار ووزن الظرف والمقبوض.');return;}
+ const saveButton=document.querySelector('#sales .box .action');if(saveButton)saveButton.disabled=true;
  msg('sMsg','جارٍ حفظ الفاتورة...');
- let invoiceId=null;
+ let invoiceId=null,paymentId=null,itemsSaved=false;
  try{
   const {data:customers,error:ce}=await supabaseClient.from('customers').select('id,name').eq('name',customerName);if(ce)throw ce;if(!customers||customers.length!==1)throw Error('الزبون غير موجود أو الاسم مكرر.');
   const no=v('sNo').trim();if(no){const {data:d,error}=await supabaseClient.from('sales').select('id').eq('invoice_no',no);if(error)throw error;if(d?.length)throw Error('رقم الفاتورة مستخدم مسبقاً.');}
@@ -385,10 +386,17 @@ async function addSale(){
   for(const pid of Object.keys(req)){const p=resolved.find(x=>String(x.product.id)===String(pid)).product,opening=openingInventory.filter(x=>String(x.product_id)===String(pid)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null,available=getCurrentItemStock(p,opening);if(req[pid]>available+1e-6)throw Error('الكمية غير كافية للصنف '+p.name+'. المتوفر '+available.toFixed(3)+' كغ والمطلوب '+req[pid].toFixed(3)+' كغ.');}
   const date=v('sDate')||new Date().toISOString().slice(0,10),currency=v('sCurrency');
   const {data:sd,error:se}=await supabaseClient.from('sales').insert({customer_id:customers[0].id,invoice_date:date,total,notes:v('sNote'),currency,invoice_no:no||null,sale_type:v('sType')}).select('id').single();if(se)throw se;invoiceId=sd.id;
-  const {error:ie}=await supabaseClient.from('sale_items').insert(resolved.map(x=>({sale_id:invoiceId,product_id:x.product.id,quantity:x.qty,unit:x.unit,package_weight_g:x.weight,unit_price:x.price,total:Number((x.qty*x.price).toFixed(2))})));if(ie){msg('sMsg','الفاتورة أُنشئت لكن تعذر حفظ الأصناف: '+ie.message+' لا تعِد الحفظ.');return;}
-  if(paid>0){const {data:u,error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!u?.user?.id)throw Error('انتهت جلسة الدخول.');const {data:pd,error:pe}=await supabaseClient.from('customer_payments').insert({customer_id:customers[0].id,user_id:u.user.id,amount:paid,payment_date:date,notes:'دفعة على فاتورة '+no,currency}).select('id').single();if(pe){msg('sMsg','حُفظت الفاتورة لكن لم تُسجل الدفعة: '+pe.message);return;}const {error:ae}=await supabaseClient.from('customer_payment_allocations').insert({payment_id:pd.id,invoice_id:invoiceId,amount:paid,user_id:u.user.id});if(ae){msg('sMsg','حُفظت الفاتورة والدفعة لكن تعذر ربطها: '+ae.message);return;}}
-  await loadCloudData();$('sPerson').value='';$('sNo').value='';$('sNote').value='';$('sPaid').value='0';$('saleLines').innerHTML=saleLineHtml();refreshSaleLines();calcSaleFormTotal();msg('sMsg','تم حفظ الفاتورة بجميع أصنافها بنجاح.');
- }catch(e){msg('sMsg',(invoiceId?'تم إنشاء الفاتورة لكن حدث خطأ لاحق: ':'لم يتم حفظ الفاتورة: ')+(e.message||'تحقق من الاتصال.'));}
+  const {error:ie}=await supabaseClient.from('sale_items').insert(resolved.map(x=>({sale_id:invoiceId,product_id:x.product.id,quantity:x.qty,unit:x.unit,package_weight_g:x.weight,unit_price:x.price,total:Number((x.qty*x.price).toFixed(2))})));if(ie)throw Error('تعذر حفظ تفاصيل الأصناف: '+ie.message);itemsSaved=true;
+  if(paid>0){const {data:u,error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!u?.user?.id)throw Error('انتهت جلسة الدخول.');const {data:pd,error:pe}=await supabaseClient.from('customer_payments').insert({customer_id:customers[0].id,user_id:u.user.id,amount:paid,payment_date:date,notes:'دفعة على فاتورة '+no,currency}).select('id').single();if(pe)throw Error('تعذر تسجيل الدفعة: '+pe.message);paymentId=pd.id;const {error:ae}=await supabaseClient.from('customer_payment_allocations').insert({payment_id:pd.id,invoice_id:invoiceId,amount:paid,user_id:u.user.id});if(ae)throw Error('تعذر ربط الدفعة بالفاتورة: '+ae.message);}
+  await loadCloudData();$('sPerson').value='';$('sNo').value='';$('sNote').value='';$('sPaid').value='0';$('saleLines').innerHTML=saleLineHtml();refreshSaleLines();calcSaleFormTotal();msg('sMsg','تم حفظ الفاتورة بجميع أصنافها ودفعتها بنجاح.');
+ }catch(e){
+  const cleanup=[];
+  if(paymentId){const r=await supabaseClient.from('customer_payments').delete().eq('id',paymentId);if(r.error)cleanup.push('تعذر التراجع عن الدفعة: '+r.error.message);}
+  if(invoiceId&&itemsSaved){const r=await supabaseClient.from('sale_items').delete().eq('sale_id',invoiceId);if(r.error)cleanup.push('تعذر التراجع عن أصناف الفاتورة: '+r.error.message);}
+  if(invoiceId){const r=await supabaseClient.from('sales').delete().eq('id',invoiceId);if(r.error)cleanup.push('تعذر التراجع عن رأس الفاتورة: '+r.error.message);}
+  if(cleanup.length){msg('sMsg','فشل اكتمال الفاتورة: '+e.message+' — '+cleanup.join('؛ ')+' لا تعِد الحفظ قبل مراجعة سجل المبيعات.');}
+  else msg('sMsg','لم تكتمل عملية الحفظ وتم التراجع عن السجلات التي أُنشئت: '+(e.message||'تحقق من الاتصال.'));
+ }finally{if(saveButton)saveButton.disabled=false;}
 }
 
 function refreshPaymentPeople(){
@@ -495,7 +503,10 @@ async function saveSaleEdit(id){
  if(no&&cloudSalesInvoices.some(x=>String(x.id)!==String(id)&&String(x.invoice_no||'')===no)){msg('se-msg','رقم الفاتورة مستخدم مسبقاً.');return;}
  const oldKg={},newKg={};old.forEach(x=>oldKg[x.productId]=(oldKg[x.productId]||0)+(x.unit==='ظرف'?Number(x.qty)*Number(x.packageWeight||0)/1000:Number(x.qty)));rows.forEach(x=>newKg[x.product]=(newKg[x.product]||0)+(x.unit==='ظرف'?x.qty*x.weight/1000:x.qty));
  for(const pid of Object.keys(newKg)){const p=cloudItems.find(x=>String(x.id)===pid),opening=openingInventory.filter(x=>String(x.product_id)===pid).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null,available=p?getCurrentItemStock(p,opening)+(oldKg[pid]||0):0;if(!p||newKg[pid]>available+1e-6){msg('se-msg','المخزون غير كافٍ أو الصنف غير موجود: '+(p?.name||''));return;}}
- const total=Number(rows.reduce((n,x)=>n+x.qty*x.price,0).toFixed(2));if(!confirm('الإجمالي الجديد '+total.toLocaleString('en-US')+' '+sale.currency+'. حفظ؟'))return;
+ const total=Number(rows.reduce((n,x)=>n+x.qty*x.price,0).toFixed(2));
+ const allocated=cloudCustomerPaymentAllocations.filter(x=>String(x.invoice_id)===String(id)).reduce((n,x)=>n+Number(x.amount||0),0);
+ if(total+0.000001<allocated){msg('se-msg','لا يمكن تخفيض إجمالي الفاتورة إلى أقل من الدفعات المخصصة لها ('+allocated.toLocaleString('en-US')+'). عدّل تخصيص الدفعات أولاً.');return;}
+ if(!confirm('الإجمالي الجديد '+total.toLocaleString('en-US')+' '+sale.currency+'. حفظ؟'))return;
  try{const {error}=await supabaseClient.from('sales').update({invoice_date:date,invoice_no:no||null,sale_type:type,total}).eq('id',id);if(error)throw error;const keep=[];
  for(const x of rows){const payload={sale_id:id,product_id:x.product,quantity:x.qty,unit:x.unit,package_weight_g:x.unit==='ظرف'?x.weight:null,unit_price:x.price,total:Number((x.qty*x.price).toFixed(2))};if(x.id){const z=await supabaseClient.from('sale_items').update(payload).eq('id',x.id);if(z.error)throw z.error;keep.push(x.id);}else{const z=await supabaseClient.from('sale_items').insert(payload).select('id').single();if(z.error)throw z.error;keep.push(z.data.id);}}
  for(const x of old)if(x.itemId&&!keep.includes(x.itemId)){const z=await supabaseClient.from('sale_items').delete().eq('id',x.itemId);if(z.error)throw z.error;}
