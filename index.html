@@ -424,22 +424,33 @@ async function addCloudPayment(){
   msg('payMsg','تم حفظ الدفعة في السحابة بنجاح.');
  }catch(error){msg('payMsg','تعذر إكمال الحفظ: '+(error.message||'تحقق من الصلاحيات.'));}
 }
-async function editCloudPayment(kind,id){
+function editCloudPayment(kind,id){
  const rows=kind==='customer'?cloudCustomerPayments:cloudSupplierPayments,p=rows.find(x=>String(x.id)===String(id));
  if(!p){alert('لم يتم العثور على الدفعة.');return;}
- const date=prompt('تاريخ الدفعة (YYYY-MM-DD):',p.payment_date||'');if(date===null)return;
- const amountText=prompt('المبلغ:',String(p.amount));if(amountText===null)return;
- const amount=Number(amountText);if(!Number.isFinite(amount)||amount<=0){alert('المبلغ غير صحيح.');return;}
- const currency=prompt('العملة (SYP أو USD):',accountCurrencyKey(p.currency));if(currency===null)return;
- const notes=prompt('ملاحظات الدفعة:',p.notes||'');if(notes===null)return;
- if(!confirm('تأكيد حفظ تعديل الدفعة؟'))return;
- const links=(kind==='customer'?cloudCustomerPaymentAllocations:cloudSupplierPaymentAllocations).filter(a=>String(a.payment_id)===String(id));const linkedTotal=links.reduce((n,a)=>n+Number(a.amount||0),0);if(amount+0.000001<linkedTotal){alert('لا يمكن تخفيض الدفعة عن المبلغ المخصص لفواتيرها: '+formatMoney(linkedTotal));return;}const linkedInvoices=links.map(a=>(kind==='customer'?cloudSalesInvoices:cloudPurchaseInvoices).find(x=>String(x.id)===String(a.invoice_id))).filter(Boolean);if(links.length&&linkedInvoices.some(x=>accountCurrencyKey(x.currency)!==accountCurrencyKey(currency))){alert('لا يمكن تغيير عملة دفعة مرتبطة بفواتير بعملة مختلفة.');return;}
+ closePaymentEditor();
+ const overlay=document.createElement('div');overlay.id='payment-edit-overlay';
+ overlay.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#0009;display:flex;align-items:center;justify-content:center;overflow:auto;padding:12px;direction:rtl';
+ overlay.innerHTML='<section style="background:var(--panel,#fff);color:var(--text,#183b37);width:min(520px,100%);padding:18px;border-radius:16px;max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 12px 40px #0004"><h2 style="margin-top:0">تعديل '+(kind==='customer'?'قبض زبون':'دفعة مورد')+'</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px"><div><label>التاريخ</label><input id="pe-date" type="date" lang="en-GB" dir="ltr" value="'+esc(p.payment_date||'')+'"></div><div><label>المبلغ</label><input id="pe-amount" type="number" min="0.01" step="0.01" value="'+esc(p.amount)+'"></div><div><label>العملة</label><select id="pe-currency"><option value="SYP" '+(accountCurrencyKey(p.currency)==='SYP'?'selected':'')+'>ليرة سورية</option><option value="USD" '+(accountCurrencyKey(p.currency)==='USD'?'selected':'')+'>دولار أمريكي</option></select></div><div style="grid-column:1/-1"><label>ملاحظات</label><textarea id="pe-notes" rows="3" style="width:100%;box-sizing:border-box">'+esc(p.notes||'')+'</textarea></div></div><p id="pe-msg" class="muted"></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="action" type="button" onclick="saveCloudPaymentEdit(\''+kind+'\',\''+id+'\')">حفظ التعديلات</button><button class="light" type="button" onclick="closePaymentEditor()">إلغاء</button></div></section>';
+ document.body.appendChild(overlay);
+}
+function closePaymentEditor(){$('payment-edit-overlay')?.remove();}
+async function saveCloudPaymentEdit(kind,id){
+ const date=v('pe-date'),amount=num('pe-amount'),currency=accountCurrencyKey(v('pe-currency')),notes=v('pe-notes');
+ const message=$('pe-msg');
+ if(!date||!Number.isFinite(amount)||amount<=0){if(message)message.textContent='أدخل تاريخاً صحيحاً ومبلغاً أكبر من صفر.';return;}
+ const links=(kind==='customer'?cloudCustomerPaymentAllocations:cloudSupplierPaymentAllocations).filter(a=>String(a.payment_id)===String(id));
+ const linkedTotal=links.reduce((n,a)=>n+Number(a.amount||0),0);
+ if(amount+0.000001<linkedTotal){if(message)message.textContent='لا يمكن تخفيض الدفعة عن المبلغ المخصص لفواتيرها: '+formatMoney(linkedTotal);return;}
+ const invoices=kind==='customer'?cloudSalesInvoices:cloudPurchaseInvoices;
+ const linkedInvoices=links.map(a=>invoices.find(x=>String(x.id)===String(a.invoice_id))).filter(Boolean);
+ if(links.length&&linkedInvoices.some(x=>accountCurrencyKey(x.currency)!==currency)){if(message)message.textContent='لا يمكن تغيير عملة دفعة مرتبطة بفواتير بعملة مختلفة.';return;}
  const tableName=kind==='customer'?'customer_payments':'supplier_payments';
+ const saveButton=document.querySelector('#payment-edit-overlay .action');if(saveButton)saveButton.disabled=true;
  try{
-  const {error}=await supabaseClient.from(tableName).update({payment_date:date,amount,currency:accountCurrencyKey(currency),notes}).eq('id',id);
+  const {error}=await supabaseClient.from(tableName).update({payment_date:date,amount,currency,notes}).eq('id',id);
   if(error)throw error;
-  await loadCloudData();msg('payMsg','تم تعديل الدفعة وتحديث البيانات.');
- }catch(error){msg('payMsg','تعذر تعديل الدفعة: '+(error.message||'تحقق من الصلاحيات.'));}
+  await loadCloudData();closePaymentEditor();msg('payMsg','تم تعديل الدفعة وتحديث البيانات.');
+ }catch(error){if(message)message.textContent='تعذر تعديل الدفعة: '+(error.message||'تحقق من الصلاحيات.');if(saveButton)saveButton.disabled=false;}
 }
 async function deleteCloudPayment(kind,id){
  if(!confirm('هل أنت متأكد من حذف هذه الدفعة؟ سيتم تحديث الرصيد بعد إعادة تحميل البيانات.'))return;
