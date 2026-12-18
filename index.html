@@ -1138,7 +1138,7 @@ function paymentRowsForReport(){
  return rows;
 }
 function getFilteredPaymentReportRows(){
- const f=$('paymentReportFrom').value,t=$('paymentReportTo').value,k=$('paymentReportKind').value,c=accountCurrencyKey($('paymentReportCurrency').value);
+ const f=$('paymentReportFrom').value,t=$('paymentReportTo').value,k=$('paymentReportKind').value,c=$('paymentReportCurrency').value?accountCurrencyKey($('paymentReportCurrency').value):'';
  if(f&&t&&f>t)return [];
  return paymentRowsForReport().filter(x=>(!f||x.date>=f)&&(!t||x.date<=t)&&(k==='all'||x.kind===k)&&(!c||accountCurrencyKey(x.currency)===c)).sort((a,b)=>a.date.localeCompare(b.date)||a.person.localeCompare(b.person,'ar'));
 }
@@ -1149,7 +1149,7 @@ function renderPaymentMovementReport(){
  const rows=getFilteredPaymentReportRows();if(!rows.length){host.innerHTML='<p class="muted">لا توجد حركات ضمن الفترة المحددة.</p>';return;}
  const totals={};rows.forEach(x=>{totals[x.currency]??={in:0,out:0};totals[x.currency][x.kind==='customer'?'in':'out']+=x.amount;});
  const cards=Object.entries(totals).map(([c,x])=>'<div class="card"><strong>'+esc(c)+'</strong><p>القبض: '+formatMoney(x.in)+'</p><p>الدفع: '+formatMoney(x.out)+'</p><p>الصافي: '+formatMoney(x.in-x.out)+'</p></div>').join('');
- host.innerHTML='<div class="cards">'+cards+'</div><div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الحركة</th><th>الاسم</th><th>المبلغ</th><th>العملة</th><th>ملاحظات</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+(x.kind==='customer'?'قبض':'دفع')+'</td><td>'+esc(x.person)+'</td><td>'+formatMoney(x.amount)+'</td><td>'+esc(x.currency)+'</td><td>'+esc(x.notes)+'</td></tr>').join('')+'</tbody></table></div>';
+ host.innerHTML='<div class="cards">'+cards+'</div><div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الحركة</th><th>الاسم</th><th>المبلغ</th><th>العملة</th><th>ملاحظات</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+(x.kind==='customer'?'قبض':'دفع')+'</td><td>'+esc(x.person)+'</td><td>'+formatMoney(x.amount)+'</td><td>'+esc(accountCurrencyLabel(x.currency))+'</td><td>'+esc(x.notes)+'</td></tr>').join('')+'</tbody></table></div>';
 }
 function exportPaymentMovementReport(){
  const rows=getFilteredPaymentReportRows();if(!rows.length){alert('لا توجد حركات لتصديرها.');return;}
