@@ -528,11 +528,30 @@ async function saveSaleEdit(id){
  const allocated=cloudCustomerPaymentAllocations.filter(x=>String(x.invoice_id)===String(id)).reduce((n,x)=>n+Number(x.amount||0),0);
  if(total+0.000001<allocated){msg('se-msg','لا يمكن تخفيض إجمالي الفاتورة إلى أقل من الدفعات المخصصة لها ('+allocated.toLocaleString('en-US')+'). عدّل تخصيص الدفعات أولاً.');return;}
  if(!confirm('الإجمالي الجديد '+total.toLocaleString('en-US')+' '+sale.currency+'. حفظ؟'))return;
- try{const {error}=await supabaseClient.from('sales').update({invoice_date:date,invoice_no:no||null,sale_type:type,total}).eq('id',id);if(error)throw error;const keep=[];
- for(const x of rows){const payload={sale_id:id,product_id:x.product,quantity:x.qty,unit:x.unit,package_weight_g:x.unit==='ظرف'?x.weight:null,unit_price:x.price,total:Number((x.qty*x.price).toFixed(2))};if(x.id){const z=await supabaseClient.from('sale_items').update(payload).eq('id',x.id);if(z.error)throw z.error;keep.push(x.id);}else{const z=await supabaseClient.from('sale_items').insert(payload).select('id').single();if(z.error)throw z.error;keep.push(z.data.id);}}
- for(const x of old)if(x.itemId&&!keep.includes(x.itemId)){const z=await supabaseClient.from('sale_items').delete().eq('id',x.itemId);if(z.error)throw z.error;}
- closeSaleEditor();await loadCloudData();msg('sMsg','تم تعديل الفاتورة وأصنافها.');
- }catch(e){msg('se-msg','تعذر حفظ التعديلات: '+(e.message||'خطأ غير معروف'));}
+ const saveButton=document.querySelector('#se-overlay button.action');if(saveButton){saveButton.disabled=true;saveButton.textContent='جارٍ الحفظ...';}
+ let beforeSale=null,beforeItems=null,writeStarted=false;
+ try{
+  const h=await supabaseClient.from('sales').select('*').eq('id',id).single();if(h.error)throw h.error;beforeSale=h.data;
+  const d=await supabaseClient.from('sale_items').select('*').eq('sale_id',id);if(d.error)throw d.error;beforeItems=d.data||[];
+  writeStarted=true;
+  const head=await supabaseClient.from('sales').update({invoice_date:date,invoice_no:no||null,sale_type:type,total}).eq('id',id).select('id');if(head.error)throw head.error;if(!head.data?.length)throw new Error('لم يتم العثور على الفاتورة أو لا تملك صلاحية تعديلها.');
+  const keep=[];
+  for(const x of rows){const payload={sale_id:id,product_id:x.product,quantity:x.qty,unit:x.unit,package_weight_g:x.unit==='ظرف'?x.weight:null,unit_price:x.price,total:Number((x.qty*x.price).toFixed(2))};if(x.id){const z=await supabaseClient.from('sale_items').update(payload).eq('id',x.id).eq('sale_id',id).select('id');if(z.error)throw z.error;if(!z.data?.length)throw new Error('تعذر تحديث أحد أصناف الفاتورة.');keep.push(x.id);}else{const z=await supabaseClient.from('sale_items').insert(payload).select('id').single();if(z.error)throw z.error;keep.push(z.data.id);}}
+  for(const x of beforeItems)if(!keep.includes(x.id)){const z=await supabaseClient.from('sale_items').delete().eq('id',x.id).eq('sale_id',id).select('id');if(z.error)throw z.error;if(!z.data?.length)throw new Error('تعذر حذف صنف محذوف من التعديل.');}
+  closeSaleEditor();await loadCloudData();msg('sMsg','تم تعديل الفاتورة وأصنافها.');
+ }catch(e){
+  let rollbackMessage='';
+  if(writeStarted&&beforeSale&&beforeItems){
+   try{
+    const rh=await supabaseClient.from('sales').update({invoice_date:beforeSale.invoice_date,invoice_no:beforeSale.invoice_no,sale_type:beforeSale.sale_type,total:beforeSale.total}).eq('id',id);if(rh.error)throw rh.error;
+    const rd=await supabaseClient.from('sale_items').delete().eq('sale_id',id);if(rd.error)throw rd.error;
+    if(beforeItems.length){const ri=await supabaseClient.from('sale_items').insert(beforeItems);if(ri.error)throw ri.error;}
+    await loadCloudData();rollbackMessage=' تم استرجاع بيانات الفاتورة وأصنافها السابقة.';
+   }catch(re){rollbackMessage=' تعذّر تأكيد الاسترجاع التلقائي؛ أوقف أي تعديل إضافي على هذه الفاتورة وراجع البيانات قبل إعادة المحاولة. تفاصيل الاسترجاع: '+(re.message||'خطأ غير معروف');}
+  }
+  msg('se-msg','تعذر حفظ التعديلات: '+(e.message||'خطأ غير معروف')+rollbackMessage);
+ }finally{if(saveButton&&saveButton.isConnected){saveButton.disabled=false;saveButton.textContent='حفظ التعديلات';}}
+
 }
 
 function purchaseEditRowHtml(r){
