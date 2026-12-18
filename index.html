@@ -548,14 +548,17 @@ function normalizePurchaseProductName(value){
  return String(value||'').normalize('NFC').replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/\\s+/g,' ').trim();
 }
 function addPurchaseDraftItem(){
- const name=v('pItem').trim(),quantity=num('pQty'),unitPrice=num('pPrice');
- if(!name||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unitPrice)||unitPrice<0){msg('pMsg','أدخل صنفاً مسجلاً وكمية أكبر من صفر وسعر وحدة صحيحاً.');return;}
- const normalizedName=normalizePurchaseProductName(name);
- const product=cloudItems.find(x=>normalizePurchaseProductName(x.name)===normalizedName);
- if(!product){msg('pMsg','لم أتمكن من مطابقة الصنف مع القائمة السحابية. حدّث الصفحة ثم اختر الصنف من القائمة المنسدلة دون إعادة كتابة اسمه.');return;}
- const total=Number((quantity*unitPrice).toFixed(2));
- purchaseDraftItems.push({name:product.name,productId:product.id,unit:product.unit||$('pUnit').value||'—',quantity,unitPrice,total});
- $('pItem').value='';$('pQty').value='';$('pPrice').value='';renderPurchaseDraftItems();msg('pMsg','تمت إضافة الصنف. يمكنك إضافة أصناف أخرى قبل حفظ الفاتورة.');
+ try{
+  const name=v('pItem').trim(),quantity=num('pQty'),unitPrice=num('pPrice');
+  if(!name||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unitPrice)||unitPrice<0){msg('pMsg','أدخل الصنف والكمية الأكبر من صفر وسعر الوحدة.');return;}
+  const normalize=value=>String(value||'').normalize('NFKC').replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/\\s+/g,' ').trim().toLocaleLowerCase();
+  const product=cloudItems.find(x=>normalize(x.name)===normalize(name));
+  if(!product){msg('pMsg','الصنف غير مطابق لقائمة الأصناف المحفوظة. اختر اسمه من القائمة المنسدلة.');return;}
+  const total=Number((quantity*unitPrice).toFixed(2));
+  purchaseDraftItems.push({name:product.name,productId:product.id,unit:$('pUnit').value||product.unit||'كغ',quantity,unitPrice,total});
+  $('pItem').value='';$('pQty').value='';$('pPrice').value='';
+  renderPurchaseDraftItems();msg('pMsg','تمت إضافة الصنف إلى الفاتورة.');
+ }catch(error){console.error('Purchase add item:',error);msg('pMsg','تعذرت إضافة الصنف: '+(error.message||'خطأ غير معروف'));}
 }
 function removePurchaseDraftItem(index){if(index<0||index>=purchaseDraftItems.length)return;purchaseDraftItems.splice(index,1);renderPurchaseDraftItems();}
 async function addPurchase(){
@@ -567,7 +570,7 @@ async function addPurchase(){
  let savedPurchaseId=null;msg('pMsg','جارٍ حفظ فاتورة الشراء وأصنافها في السحابة...');
  try{
   const {data:authData,error:authError}=await supabaseClient.auth.getUser();if(authError)throw authError;if(!authData?.user?.id)throw new Error('انتهت جلسة الدخول؛ سجّل الدخول من جديد.');
-  const {data:suppliers,error:supplierError}=await supabaseClient.from('suppliers').select('id,name').eq('name',supplierName);if(supplierError)throw supplierError;if(!suppliers||suppliers.length!==1)throw new Error(suppliers&&suppliers.length?'يوجد أكثر من مورد بهذا الاسم؛ يرجى تمييز الاسم.':'المورد غير موجود في قائمة الموردين.');
+  const {data:suppliers,error:supplierError}=await supabaseClient.from('suppliers').select('id,name').eq('name',supplierName);if(supplierError)throw supplierError;if(!suppliers||suppliers.length!==1)throw new Error(suppliers&&suppliers.length?'يوجد أكثر من مورد بهذا الاسم؛ يرجى تمييز الاسم.':'المورد غير موجود في قائمة الموردين. تأكد من اختيار الاسم المسجل تماماً.');
   const productIds=[...new Set(purchaseDraftItems.map(x=>x.productId).filter(Boolean))];
   const {data:products,error:productError}=await supabaseClient.from('products').select('id').in('id',productIds);if(productError)throw productError;
   const validProductIds=new Set((products||[]).map(x=>String(x.id)));
