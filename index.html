@@ -123,7 +123,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>التصنيف</label><select id="itemCat"><option>مكسرات</option><option>بزر وتسالي</option><option>قهوة</option><option>بهارات</option><option>مواد تعبئة</option><option>أخرى</option></select></div>
 <div><label>وحدة القياس</label><select id="itemUnit"><option>كغ</option><option>غرام</option><option>قطعة</option><option>كرتونة</option></select></div>
 <div><label>حد التنبيه</label><input id="itemMin" type="number" min="0" value="5"></div></div>
-<button class="action" onclick="addItem()">إضافة صنف</button><div id="itemsMsg" class="muted"></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="light" type="button" onclick="showInventoryValuation()">قيمة المخزون</button><button class="light" type="button" onclick="showInventoryReport()">تقارير المخزون</button><button class="action" type="button" onclick="showInventoryAdjustment()">تسوية الجرد</button></div><div id="itemsTable"></div><div id="itemMovementPanel" class="box" style="display:none;margin-top:16px"></div><div id="inventoryValuationPanel" class="box" style="display:none;margin-top:16px"></div><div id="inventoryReportPanel" class="box" style="display:none;margin-top:16px"></div><div id="inventoryAdjustmentPanel" class="box" style="display:none;margin-top:16px"></div></section>
+<button class="action" onclick="addItem()">إضافة صنف</button><div id="itemsMsg" class="muted"></div></div><div id="inventoryQuickStats" class="cards" style="margin:12px 0"></div><div class="box" style="margin:10px 0"><div class="grid"><div><label>بحث عن صنف</label><input id="itemSearch" type="search" placeholder="اسم الصنف أو التصنيف..." oninput="renderCloudItems()"></div><div><label>التصنيف</label><select id="itemCategoryFilter" onchange="renderCloudItems()"><option value="">كل التصنيفات</option></select></div><div><label>حالة المخزون</label><select id="itemStockFilter" onchange="renderCloudItems()"><option value="all">كل الأصناف</option><option value="low">منخفض أو عند حد التنبيه</option><option value="zero">نفد المخزون</option><option value="normal">مخزون طبيعي</option></select></div></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="light" type="button" onclick="showInventoryValuation()">قيمة المخزون</button><button class="light" type="button" onclick="showInventoryReport()">تقارير المخزون</button><button class="action" type="button" onclick="showInventoryAdjustment()">تسوية الجرد</button></div><div id="itemsTable"></div><div id="itemMovementPanel" class="box" style="display:none;margin-top:16px"></div><div id="inventoryValuationPanel" class="box" style="display:none;margin-top:16px"></div><div id="inventoryReportPanel" class="box" style="display:none;margin-top:16px"></div><div id="inventoryAdjustmentPanel" class="box" style="display:none;margin-top:16px"></div></section>
 <section id="inventory" class="view"><h1>جرد المخزون الافتتاحي</h1>
 <div class="notice">سجّل الكميات الموجودة فعلياً بالمحمصة عند بدء استخدام المخزون. هذا الجرد لا ينشئ فاتورة شراء ولا يؤثر على أرصدة الموردين.</div>
 <div class="box"><div class="grid">
@@ -785,14 +785,17 @@ async function editCloudItem(id){
 }
 async function deleteCloudItem(id){
  const p=cloudItems.find(x=>String(x.id)===String(id));if(!p)return;
- const [sales,purchases,opening]=await Promise.all([
+ const [sales,purchases,opening,adjustments,rawBatches,outputBatches]=await Promise.all([
   supabaseClient.from('sale_items').select('id',{count:'exact',head:true}).eq('product_id',id),
   supabaseClient.from('purchase_items').select('id',{count:'exact',head:true}).eq('product_id',id),
-  supabaseClient.from('inventory_opening_balances').select('id',{count:'exact',head:true}).eq('product_id',id)
+  supabaseClient.from('inventory_opening_balances').select('id',{count:'exact',head:true}).eq('product_id',id),
+  supabaseClient.from('inventory_adjustments').select('id',{count:'exact',head:true}).eq('product_id',id),
+  supabaseClient.from('production_batches').select('id',{count:'exact',head:true}).eq('raw_product_id',id),
+  supabaseClient.from('production_batches').select('id',{count:'exact',head:true}).eq('output_product_id',id)
  ]);
- const err=sales.error||purchases.error||opening.error;
+ const linked=[sales,purchases,opening,adjustments,rawBatches,outputBatches],err=linked.find(x=>x.error)?.error;
  if(err){msg('itemsMsg','تعذر التحقق من ارتباطات الصنف: '+err.message);return;}
- if((sales.count||0)+(purchases.count||0)+(opening.count||0)>0){
+ if(linked.reduce((n,x)=>n+(x.count||0),0)>0){
   alert('لا يمكن حذف هذا الصنف لأنه مرتبط بفواتير أو جرد. حفاظاً على سجلاتك سنمنع الحذف.');
   return;
  }
@@ -827,12 +830,19 @@ function getCurrentItemStock(product,opening){
  return base+bought-sold+adjusted+produced;
 }
 function renderCloudItems(){
- const host=$('itemsTable');
- if(!cloudItems.length){host.innerHTML='<p class="muted">لا توجد أصناف مسجلة.</p>';return;}
- const alerts=[];
- host.innerHTML='<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>التصنيف</th><th>الوحدة</th><th>الكمية الافتتاحية</th><th>تاريخ الجرد</th><th>المخزون الحالي</th><th>حد التنبيه</th><th>إجراء</th></tr></thead><tbody>'+
- cloudItems.map(p=>{const inv=openingInventory.filter(x=>String(x.product_id)===String(p.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0];const current=getCurrentItemStock(p,inv||null);const min=Number(p.min_stock||0);const low=min>0&&current<=min;if(low)alerts.push(p.name+' ('+current+' '+(p.unit||'')+')');return '<tr><td>'+esc(p.name)+'</td><td>'+esc(p.category||'')+'</td><td>'+esc(p.unit||'')+'</td><td>'+(inv?esc(inv.quantity):'—')+'</td><td>'+(inv?esc(inv.count_date||''):'—')+'</td><td>'+ esc(current) +(low?' <strong style="color:#b45309">منخفض</strong>':'')+'</td><td>'+esc(min)+'</td><td><button class="light" onclick="showItemMovements(\''+p.id+'\')">حركة</button> <button class="light" onclick="editCloudItem(\''+p.id+'\')">تعديل</button> <button class="light" onclick="deleteCloudItem(\''+p.id+'\')">حذف</button></td></tr>';}).join('')+
- '</tbody></table></div>'+(alerts.length?'<p class="muted" style="color:#b45309">تنبيه مخزون: '+alerts.map(esc).join('، ')+'</p>':'');
+ const host=$('itemsTable'),stats=$('inventoryQuickStats');
+ if(!cloudItems.length){host.innerHTML='<p class="muted">لا توجد أصناف مسجلة.</p>';if(stats)stats.innerHTML='<div class="card"><small>عدد الأصناف</small><strong>0</strong></div>';return;}
+ const rows=cloudItems.map(p=>{const inv=openingInventory.filter(x=>String(x.product_id)===String(p.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null,current=getCurrentItemStock(p,inv),min=Number(p.min_stock||0);return {p,inv,current,min,low:min>0&&current<=min,zero:current<=0.000001};});
+ const lowCount=rows.filter(x=>x.low).length,zeroCount=rows.filter(x=>x.zero).length;
+ if(stats)stats.innerHTML='<div class="card"><small>إجمالي الأصناف</small><strong>'+rows.length+'</strong></div><div class="card"><small>أصناف منخفضة</small><strong>'+lowCount+'</strong></div><div class="card"><small>أصناف نفد مخزونها</small><strong>'+zeroCount+'</strong></div>';
+ const search=($('itemSearch')?.value||'').trim().toLocaleLowerCase(),category=$('itemCategoryFilter')?.value||'',status=$('itemStockFilter')?.value||'all';
+ const categories=[...new Set(cloudItems.map(p=>String(p.category||'أخرى')))].sort((a,b)=>a.localeCompare(b,'ar')),filter=$('itemCategoryFilter');
+ if(filter){const current=filter.value;filter.innerHTML='<option value="">كل التصنيفات</option>'+categories.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');filter.value=categories.includes(current)?current:'';}
+ const visible=rows.filter(x=>(!search||[x.p.name,x.p.category].some(v=>String(v||'').toLocaleLowerCase().includes(search)))&&(!category||String(x.p.category||'أخرى')===category)&&(status==='all'||(status==='low'&&x.low)||(status==='zero'&&x.zero)||(status==='normal'&&!x.low&&!x.zero)));
+ const alerts=rows.filter(x=>x.low).map(x=>x.p.name+' ('+x.current+' '+(x.p.unit||'')+')');
+ host.innerHTML='<p class="muted">عرض '+visible.length+' من أصل '+rows.length+' صنف.</p>'+(visible.length?'<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>التصنيف</th><th>الوحدة</th><th>الكمية الافتتاحية</th><th>تاريخ الجرد</th><th>المخزون الحالي</th><th>حد التنبيه</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+
+ visible.map(x=>'<tr><td>'+esc(x.p.name)+'</td><td>'+esc(x.p.category||'')+'</td><td>'+esc(x.p.unit||'')+'</td><td>'+(x.inv?esc(x.inv.quantity):'—')+'</td><td>'+(x.inv?esc(x.inv.count_date||''):'—')+'</td><td><strong>'+esc(x.current)+'</strong></td><td>'+esc(x.min)+'</td><td>'+(x.zero?'<strong style="color:#b91c1c">نفد</strong>':x.low?'<strong style="color:#b45309">منخفض</strong>':'طبيعي')+'</td><td><button class="light" onclick="showItemMovements(\''+x.p.id+'\')">حركة</button> <button class="light" onclick="editCloudItem(\''+x.p.id+'\')">تعديل</button> <button class="light" onclick="deleteCloudItem(\''+x.p.id+'\')">حذف</button></td></tr>').join('')+
+ '</tbody></table></div>':'<p class="muted">لا توجد أصناف تطابق البحث والفلاتر.</p>')+(alerts.length?'<p class="muted" style="color:#b45309">تنبيهات المخزون: '+alerts.map(esc).join('، ')+'</p>':'');
 }
 function getInventoryValuation(product){
  const inv=openingInventory.filter(x=>String(x.product_id)===String(product.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;
@@ -973,21 +983,18 @@ async function saveInventoryAdjustment(){
 }
 
 async function addItem(){
- const name=v('itemName');
+ const name=v('itemName'),category=v('itemCat'),unit=v('itemUnit'),minStock=Number(v('itemMin')||0);
  if(!name){msg('itemsMsg','أدخل اسم الصنف أولاً.');return;}
+ if(!Number.isFinite(minStock)||minStock<0){msg('itemsMsg','أدخل حد تنبيه صحيحاً (صفر أو أكثر).');return;}
+ if(cloudItems.some(p=>String(p.name||'').trim().toLocaleLowerCase()===name.trim().toLocaleLowerCase())){msg('itemsMsg','يوجد صنف بالاسم نفسه. استخدم اسماً مختلفاً لتجنب تكرار الأصناف.');return;}
  msg('itemsMsg','جارٍ حفظ الصنف في السحابة...');
  try{
-  const {error}=await supabaseClient.from('products').insert({
-   name,category:v('itemCat'),unit:v('itemUnit'),purchase_price:0,sale_price:0,min_stock:0
-  });
+  const {error}=await supabaseClient.from('products').insert({name:name.trim(),category,unit,purchase_price:0,sale_price:0,min_stock:minStock});
   if(error)throw error;
-  $('itemName').value='';
+  $('itemName').value='';$('itemMin').value='5';
   await loadCloudData();
-  msg('itemsMsg','تم حفظ الصنف '+name+' في قاعدة البيانات السحابية.');
- }catch(error){
-  console.error('Mazaj save item error:',error);
-  msg('itemsMsg','لم يتم الحفظ: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
- }
+  msg('itemsMsg','تم حفظ الصنف '+name.trim()+' مع حد التنبيه المحدد.');
+ }catch(error){console.error('Mazaj save item error:',error);msg('itemsMsg','لم يتم الحفظ: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}
 }
 function getProductionAvailableStock(productId){
  const product=cloudItems.find(p=>String(p.id)===String(productId));if(!product)return null;
