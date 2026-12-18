@@ -1206,7 +1206,7 @@ function refreshStatementPeople(){
  if(people.some(p=>String(p.id)===String(previous)))select.value=previous;
 }
 function renderStatement(){
- const kind=$('statementKind')?.value||'customer',personId=$('statementPerson')?.value||'',currencyFilter=$('statementCurrency')?.value||'';
+ const kind=$('statementKind')?.value||'customer',personId=$('statementPerson')?.value||'',currencyFilter=accountCurrencyKey($('statementCurrency')?.value||'');
  const host=$('statementTable'),message=$('statementMsg');
  if(!host||!message)return;
  host.innerHTML='';
@@ -1219,23 +1219,23 @@ function renderStatement(){
   cloudSalesInvoices.filter(x=>String(x.customer_id)===String(personId)).forEach(invoice=>{
    const lines=cloudSales.filter(x=>String(x.id)===String(invoice.id));
    const description=lines.length&&lines[0].qty!=='—'?lines.map(x=>x.item+' ('+x.qty+' × '+formatMoney(x.unitPrice)+')').join('، '):'فاتورة مبيعات';
-   movements.push({date:invoice.invoice_date,type:'فاتورة مبيعات',number:invoice.invoice_no||'—',description,currency:invoice.currency||'غير محددة',change:Number(invoice.total)||0});
+   movements.push({date:invoice.invoice_date,type:'فاتورة مبيعات',number:invoice.invoice_no||'—',description,currency:accountCurrencyKey(invoice.currency),change:Number(invoice.total)||0});
   });
-  cloudCustomerPayments.filter(x=>String(x.customer_id)===String(personId)).forEach(p=>{const linked=cloudCustomerPaymentAllocations.filter(a=>String(a.payment_id)===String(p.id)).map(a=>cloudSalesInvoices.find(i=>String(i.id)===String(a.invoice_id))).filter(Boolean).map(i=>'فاتورة '+(i.invoice_no||'بدون رقم')).join('، ');movements.push({date:p.payment_date,type:'قبض من الزبون',number:'—',description:(p.notes||'دفعة')+(linked?' — مخصصة لـ '+linked:' — غير مخصصة'),currency:p.currency||'غير محددة',change:-Number(p.amount||0)});});
+  cloudCustomerPayments.filter(x=>String(x.customer_id)===String(personId)).forEach(p=>{const linked=cloudCustomerPaymentAllocations.filter(a=>String(a.payment_id)===String(p.id)).map(a=>cloudSalesInvoices.find(i=>String(i.id)===String(a.invoice_id))).filter(Boolean).map(i=>'فاتورة '+(i.invoice_no||'بدون رقم')).join('، ');movements.push({date:p.payment_date,type:'قبض من الزبون',number:'—',description:(p.notes||'دفعة')+(linked?' — مخصصة لـ '+linked:' — غير مخصصة'),currency:accountCurrencyKey(p.currency),change:-Number(p.amount||0)});});
  }else{
   cloudPurchaseInvoices.filter(x=>String(x.supplier_id)===String(personId)).forEach(invoice=>{
    const lines=cloudPurchases.filter(x=>String(x.id)===String(invoice.id));
    const description=lines.length&&lines[0].qty!=='—'?lines.map(x=>x.item+' ('+x.qty+' × '+formatMoney(x.unitPrice)+')').join('، '):'فاتورة مشتريات';
-   movements.push({date:invoice.invoice_date,type:'فاتورة مشتريات',number:invoice.invoice_no||'—',description,currency:invoice.currency||'غير محددة',change:Number(invoice.total)||0});
+   movements.push({date:invoice.invoice_date,type:'فاتورة مشتريات',number:invoice.invoice_no||'—',description,currency:accountCurrencyKey(invoice.currency),change:Number(invoice.total)||0});
   });
-  cloudSupplierPayments.filter(x=>String(x.supplier_id)===String(personId)).forEach(p=>{const linked=cloudSupplierPaymentAllocations.filter(a=>String(a.payment_id)===String(p.id)).map(a=>cloudPurchaseInvoices.find(i=>String(i.id)===String(a.invoice_id))).filter(Boolean).map(i=>'فاتورة '+(i.invoice_no||'بدون رقم')).join('، ');movements.push({date:p.payment_date,type:'دفعة للمورد',number:'—',description:(p.notes||'دفعة')+(linked?' — مخصصة لـ '+linked:' — غير مخصصة'),currency:p.currency||'غير محددة',change:-Number(p.amount||0)});});
+  cloudSupplierPayments.filter(x=>String(x.supplier_id)===String(personId)).forEach(p=>{const linked=cloudSupplierPaymentAllocations.filter(a=>String(a.payment_id)===String(p.id)).map(a=>cloudPurchaseInvoices.find(i=>String(i.id)===String(a.invoice_id))).filter(Boolean).map(i=>'فاتورة '+(i.invoice_no||'بدون رقم')).join('، ');movements.push({date:p.payment_date,type:'دفعة للمورد',number:'—',description:(p.notes||'دفعة')+(linked?' — مخصصة لـ '+linked:' — غير مخصصة'),currency:accountCurrencyKey(p.currency),change:-Number(p.amount||0)});});
  }
  const shown=movements.filter(x=>!currencyFilter||x.currency===currencyFilter).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||a.type.localeCompare(b.type,'ar'));
  if(!shown.length){message.textContent='لا توجد حركات مسجلة لهذا الحساب ضمن العملة المحددة.';return;}
  const running={};
  const rows=shown.map(x=>{
   running[x.currency]=(running[x.currency]||0)+x.change;
-  return '<tr><td>'+esc(x.date||'')+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.number)+'</td><td>'+esc(x.description)+'</td><td>'+formatMoney(Math.max(x.change,0))+'</td><td>'+formatMoney(Math.max(-x.change,0))+'</td><td><strong>'+formatMoney(running[x.currency])+'</strong></td><td>'+esc(x.currency)+'</td></tr>';
+  return '<tr><td>'+esc(x.date||'')+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.number)+'</td><td>'+esc(x.description)+'</td><td>'+formatMoney(Math.max(x.change,0))+'</td><td>'+formatMoney(Math.max(-x.change,0))+'</td><td><strong>'+formatMoney(running[x.currency])+'</strong></td><td>'+esc(accountCurrencyLabel(x.currency))+'</td></tr>';
  }).join('');
  message.textContent='كشف حساب: '+person.name+' — '+shown.length+' حركة. الرصيد الجاري محسوب بشكل مستقل لكل عملة.';
  host.innerHTML='<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>نوع الحركة</th><th>رقم الفاتورة</th><th>البيان</th><th>له / زيادة الرصيد</th><th>عليه / تخفيض الرصيد</th><th>الرصيد بعد الحركة</th><th>العملة</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
@@ -1321,8 +1321,10 @@ function renderDebtAlerts(){
  const summaryHtml=summary.size?'<div class="cards" style="margin-bottom:12px">'+[...summary.values()].sort((a,b)=>a.kind.localeCompare(b.kind,'ar')||a.currency.localeCompare(b.currency,'ar')).map(x=>'<div class="card"><small>'+x.kind+' — '+esc(x.currency)+'</small><strong>'+formatMoney(x.total)+'</strong><small>منها أكثر من 90 يوم: '+formatMoney(x.old)+'</small></div>').join('')+'</div>':'<p class="muted">لا توجد أرصدة مدينة حالياً.</p>';
  host.innerHTML=summaryHtml+(due.length?'<div class="muted" style="margin-bottom:8px">تُحتسب التخصيصات المرتبطة فعلياً على فواتيرها، أما الدفعات القديمة أو غير المخصصة فتوزّع تقديرياً FIFO على أقدم الفواتير.</div><div class="tablewrap"><table><thead><tr><th>النوع</th><th>الاسم</th><th>أقدم تاريخ مستحق</th><th>حتى 30 يوم</th><th>31–60 يوم</th><th>61–90 يوم</th><th>أكثر من 90 يوم</th><th>الإجمالي</th><th>العملة</th></tr></thead><tbody>'+due.map(x=>'<tr><td>'+x.kind+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.oldest)+'</td><td>'+formatMoney(x.aging.current)+'</td><td>'+formatMoney(x.aging.d30)+'</td><td>'+formatMoney(x.aging.d60)+'</td><td>'+formatMoney(x.aging.d90)+'</td><td><strong>'+formatMoney(x.total)+'</strong></td><td>'+esc(x.currency)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">لا توجد ديون مستحقة حالياً حسب الفواتير والدفعات المسجلة.</p>');
 }
+function accountCurrencyKey(value){const raw=String(value||'').trim();if(raw==='SYP'||raw==='ليرة سورية')return 'SYP';if(raw==='USD'||raw==='دولار أمريكي')return 'USD';return raw||'غير محددة';}
+function accountCurrencyLabel(value){const key=accountCurrencyKey(value);return key==='SYP'?'ليرة سورية':key==='USD'?'دولار أمريكي':key;}
 function renderBalances(){
- const currencyOf=x=>x.currency||'غير محددة';
+ const currencyOf=x=>accountCurrencyKey(x.currency);
  const aggregate=(people,invoices,payments,idField)=>{
   const map=new Map();
   const add=(id,currency,field,amount)=>{
