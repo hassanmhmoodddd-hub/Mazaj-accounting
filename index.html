@@ -1455,7 +1455,7 @@ function exportSalesReport(){
  if(from&&to&&from>to){alert('تاريخ البداية يجب أن يكون قبل تاريخ النهاية أو مساوياً له.');return;}
  const query=($('salesSearch')?.value||'').trim().toLocaleLowerCase();
  const currency=$('salesCurrencyFilter')?.value||'',type=$('salesTypeFilter')?.value||'';
- const rows=[...db.sales,...cloudSales].filter(r=>(!from||String(r.date||'')>=from)&&(!to||String(r.date||'')<=to)&&(!currency||r.currency===currency)&&(!type||r.type===type)&&(!query||[r.no,r.person,r.item,r.date].some(x=>String(x||'').toLocaleLowerCase().includes(query))));
+ const rows=[...db.sales,...cloudSales].filter(r=>(!from||String(r.date||'')>=from)&&(!to||String(r.date||'')<=to)&&(!currency||accountCurrencyKey(r.currency)===accountCurrencyKey(currency))&&(!type||r.type===type)&&(!query||[r.no,r.person,r.item,r.date].some(x=>String(x||'').toLocaleLowerCase().includes(query))));
  if(!rows.length){alert('لا توجد فواتير مطابقة للتصدير.');return;}
  const headers=['التاريخ','رقم الفاتورة','الزبون','الصنف','نوع البيع','الكمية','الوحدة','وزن الظرف بالغرام','سعر الوحدة','الإجمالي','العملة','ملاحظات'];
  const quote=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
@@ -1493,7 +1493,7 @@ function getSalesAnalysisRows(){
  if(from&&to&&from>to)return {error:'تاريخ البداية يجب أن يسبق تاريخ النهاية أو يساويه.',data:[]};
  const source=cloudSales.length?cloudSales:db.sales;
  const map=new Map();
- source.filter(x=>(!from||String(x.date||'')>=from)&&(!to||String(x.date||'')<=to)&&(!currency||x.currency===currency)).forEach(x=>{
+ source.filter(x=>(!from||String(x.date||'')>=from)&&(!to||String(x.date||'')<=to)&&(!currency||accountCurrencyKey(x.currency)===accountCurrencyKey(currency))).forEach(x=>{
   const name=String(mode==='item'?(x.item||'غير محدد'):(x.person||'زبون غير محدد')),cur=String(x.currency||'');
   const key=name+'||'+cur;
   if(!map.has(key))map.set(key,{name,currency:cur,invoices:new Set(),quantity:0,kg:0,total:0});
@@ -1525,16 +1525,16 @@ function renderSalesTable(){
  const from=$('salesFromDate')?.value||'',to=$('salesToDate')?.value||'';
  const pi=cloudSalesInvoices.filter(x=>(!from||String(x.invoice_date||'')>=from)&&(!to||String(x.invoice_date||'')<=to));
  const pr=cloudSales.filter(x=>(!from||String(x.date||'')>=from)&&(!to||String(x.date||'')<=to));
- const sum=c=>pi.filter(x=>x.currency===c).reduce((n,x)=>n+Number(x.total||0),0);
+ const sum=c=>pi.filter(x=>accountCurrencyKey(x.currency)===c).reduce((n,x)=>n+Number(x.total||0),0);
  if($('salesInvoiceCount'))$('salesInvoiceCount').textContent=pi.length;
- if($('salesTotalSyp'))$('salesTotalSyp').textContent=sum('ليرة سورية').toLocaleString('en-US');
- if($('salesTotalUsd'))$('salesTotalUsd').textContent=sum('دولار أمريكي').toLocaleString('en-US');
+ if($('salesTotalSyp'))$('salesTotalSyp').textContent=sum('SYP').toLocaleString('en-US');
+ if($('salesTotalUsd'))$('salesTotalUsd').textContent=sum('USD').toLocaleString('en-US');
  if($('salesTotalKg'))$('salesTotalKg').textContent=pr.reduce((n,x)=>n+(x.unit==='ظرف'?Number(x.qty)*Number(x.packageWeight||0)/1000:Number(x.qty||0)),0).toLocaleString('en-US',{maximumFractionDigits:3});
  if(from&&to&&from>to){$('salesTable').innerHTML='<p class="muted">تاريخ البداية يجب أن يسبق تاريخ النهاية أو يساويه.</p>';return;}
  const q=($('salesSearch')?.value||'').trim().toLocaleLowerCase(),c=$('salesCurrencyFilter')?.value||'',t=$('salesTypeFilter')?.value||'',groups=new Map();
  cloudSales.forEach(x=>{if(!groups.has(String(x.id)))groups.set(String(x.id),[]);groups.get(String(x.id)).push(x);});
  const visible=[...groups.entries()].map(([id,items])=>({id,items,h:items[0],invoice:cloudSalesInvoices.find(x=>String(x.id)===id)}))
- .filter(g=>(!from||String(g.h.date||'')>=from)&&(!to||String(g.h.date||'')<=to)&&(!c||g.h.currency===c)&&(!t||g.h.type===t)&&(!q||[g.h.no,g.h.person,g.h.date,...g.items.map(x=>x.item)].some(x=>String(x||'').toLocaleLowerCase().includes(q))));
+ .filter(g=>(!from||String(g.h.date||'')>=from)&&(!to||String(g.h.date||'')<=to)&&(!c||accountCurrencyKey(g.h.currency)===accountCurrencyKey(c))&&(!t||g.h.type===t)&&(!q||[g.h.no,g.h.person,g.h.date,...g.items.map(x=>x.item)].some(x=>String(x||'').toLocaleLowerCase().includes(q))));
  if(!visible.length){$('salesTable').innerHTML='<p class="muted">لا توجد فواتير مطابقة للبحث.</p>';return;}
  visible.sort((a,b)=>String(b.h.date||'').localeCompare(String(a.h.date||'')));
  $('salesTable').innerHTML='<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>رقم الفاتورة</th><th>الزبون</th><th>الأصناف</th><th>عددها</th><th>نوع البيع</th><th>الإجمالي</th><th>المتبقي</th><th>العملة</th><th>إجراء</th></tr></thead><tbody>'+visible.map(g=>{
