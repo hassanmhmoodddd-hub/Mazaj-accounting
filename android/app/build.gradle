@@ -2,6 +2,12 @@ plugins {
     id 'com.android.application'
 }
 
+def mazajSigningFile = file('key.properties')
+def mazajSigning = new Properties()
+if (mazajSigningFile.exists()) {
+    mazajSigningFile.withInputStream { mazajSigning.load(it) }
+}
+
 android {
     namespace 'com.mazaj.accounting'
     compileSdk 35
@@ -12,6 +18,25 @@ android {
         targetSdk 35
         versionCode 3
         versionName '1.0.2'
+    }
+
+    signingConfigs {
+        mazaj {
+            if (mazajSigningFile.exists()) {
+                storeFile file(mazajSigning['storeFile'])
+                storePassword mazajSigning['storePassword']
+                keyAlias mazajSigning['keyAlias']
+                keyPassword mazajSigning['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            if (mazajSigningFile.exists()) {
+                signingConfig signingConfigs.mazaj
+            }
+        }
     }
 
     compileOptions {
