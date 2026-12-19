@@ -174,7 +174,19 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div class="box"><h3 style="margin-top:0">التقرير اليومي للصندوق</h3><div><label>تاريخ التقرير</label><input id="cashReportDate" type="date" lang="en-GB" dir="ltr" onchange="renderCashbox()"></div><div id="cashDailyReport" class="grid" style="margin-top:12px"></div></div>
  <div class="box"><h3 style="margin-top:0">كشف حركة الصندوق</h3><div class="grid">
 <div><label>من تاريخ</label><input id="cashFrom" type="date" lang="en-GB" dir="ltr" onchange="renderCashbox()"></div><div><label>إلى تاريخ</label><input id="cashTo" type="date" lang="en-GB" dir="ltr" onchange="renderCashbox()"></div>
-<div><label>العملة</label><select id="cashCurrencyFilter" onchange="renderCashbox()"><option value="">كل العملات</option><option value="SYP">ليرة سورية</option><option value="USD">دولار أمريكي</option></select></div><div><label>نوع الحركة</label><select id="cashTypeFilter" onchange="renderCashbox()"><option value="">كل الحركات</option><option value="income">مقبوضات فقط</option><option value="expense">مدفوعات فقط</option></select></div></div><div id="cashPeriodSummary" class="cards" style="margin-top:12px"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="light" type="button" onclick="exportCashReport()">تصدير كشف الصندوق CSV</button><button class="light" type="button" onclick="printCashReport()">طباعة / حفظ PDF</button></div><div id="cashTable"></div></div><div class="box"><h3 style="margin-top:0">سجل تدقيق الصندوق</h3><p class="muted">آخر 100 عملية مسجلة: إنشاء أو تعديل أو حذف.</p><div id="cashAuditTable"></div></div></section>
+<div><label>العملة</label><select id="cashCurrencyFilter" onchange="renderCashbox()"><option value="">كل العملات</option><option value="SYP">ليرة سورية</option><option value="USD">دولار أمريكي</option></select></div><div><label>نوع الحركة</label><select id="cashTypeFilter" onchange="renderCashbox()"><option value="">كل الحركات</option><option value="income">مقبوضات فقط</option><option value="expense">مدفوعات فقط</option></select></div></div><div id="cashPeriodSummary" class="cards" style="margin-top:12px"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="light" type="button" onclick="exportCashReport()">تصدير كشف الصندوق CSV</button><button class="light" type="button" onclick="printCashReport()">طباعة / حفظ PDF</button></div><div id="cashTable"></div></div><div class="box"><h3 style="margin-top:0">مطابقة الصندوق مع النقد الفعلي</h3>
+<p class="muted">سجّل المبلغ الموجود فعلياً في الصندوق، وسيقارنه النظام برصيده المحسوب في التاريخ والعملة المحددين. تحفظ المطابقة كسجل مستقل ولا تغيّر الحركات أو الأرصدة.</p>
+<div class="grid">
+<div><label>تاريخ المطابقة</label><input id="cashReconDate" type="date" lang="en-GB" dir="ltr"></div>
+<div><label>العملة</label><select id="cashReconCurrency" onchange="previewCashReconciliation()"><option value="SYP">ليرة سورية</option><option value="USD">دولار أمريكي</option></select></div>
+<div><label>المبلغ الفعلي الموجود</label><input id="cashReconActual" type="number" min="0" step="0.01" oninput="previewCashReconciliation()" placeholder="0.00"></div>
+<div><label>ملاحظات</label><input id="cashReconNotes" placeholder="سبب الفرق أو ملاحظات الجرد"></div>
+</div>
+<div id="cashReconPreview" class="notice" style="margin-top:10px">أدخل المبلغ الفعلي لعرض مقارنة رصيد النظام.</div>
+<button class="action" id="cashReconSaveBtn" type="button" onclick="saveCashReconciliation()">حفظ المطابقة</button>
+<p id="cashReconMsg" class="muted" aria-live="polite"></p>
+<h4>سجل المطابقات السابقة</h4><div id="cashReconHistory" class="muted">جارٍ تحميل السجل…</div></div>
+<div class="box"><h3 style="margin-top:0">سجل تدقيق الصندوق</h3><p class="muted">آخر 100 عملية مسجلة: إنشاء أو تعديل أو حذف.</p><div id="cashAuditTable"></div></div></section>
 <section id="settings" class="view"><h1>الإعدادات وإدارة النظام</h1>
 <div class="cards">
 <div class="card"><small>حالة الاتصال</small><strong id="settingsConnection">جارٍ التحقق…</strong><small>قاعدة البيانات السحابية</small></div>
@@ -374,6 +386,7 @@ function showView(id){
  document.querySelectorAll('#nav button[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===id));
  document.querySelectorAll('main .view').forEach(x=>x.classList.toggle('active',x.id===id));
  target.scrollIntoView({block:'start',behavior:'instant'});
+ if(id==='cash')loadCashReconciliations();
 }
 document.getElementById('nav')?.addEventListener('click',function(e){
  const button=e.target.closest('button[data-view]');if(button)showView(button.dataset.view);
@@ -1262,6 +1275,55 @@ async function editCashTransaction(id){
  const notes=prompt('ملاحظات:',row.notes||'');if(notes===null)return;
  try{const {error}=await supabaseClient.from('cash_transactions').update({description:description||null,amount,transaction_type:type,currency,created_at:new Date(date+'T12:00:00').toISOString(),notes:notes||null}).eq('id',id);if(error)throw error;await loadCloudData();msg('cashMsg','تم تعديل الحركة.');}
  catch(error){msg('cashMsg','تعذر تعديل الحركة: '+(error.message||'تحقق من الصلاحيات.'));}
+}
+function calculateCashSystemBalance(currency,date){
+ const opening=cashOpeningBalances.find(x=>x.currency===currency);
+ const openingDate=String(opening?.opening_date||'');
+ if(openingDate&&date<openingDate)return 0;
+ const start=openingDate||'0000-01-01';
+ const openingAmount=opening&&date>=openingDate?Number(opening.amount||0):0;
+ const movement=(cloudCashTransactions||[]).filter(x=>x.currency===currency).filter(x=>{
+  const d=String(x.created_at||'').slice(0,10);
+  return d>=start&&d<=date;
+ }).reduce((sum,x)=>sum+(x.transaction_type==='income'?1:-1)*Number(x.amount||0),0);
+ return Number((openingAmount+movement).toFixed(2));
+}
+function previewCashReconciliation(){
+ const date=$('cashReconDate')?.value||new Date().toISOString().slice(0,10),currency=$('cashReconCurrency')?.value||'SYP',actualText=$('cashReconActual')?.value||'';
+ const host=$('cashReconPreview');if(!host)return;
+ const system=calculateCashSystemBalance(currency,date);
+ if(actualText===''){host.textContent='رصيد النظام بتاريخ '+date+': '+formatMoney(system)+' '+(currency==='SYP'?'ليرة سورية':'دولار أمريكي')+'. أدخل المبلغ الفعلي لحساب الفرق.';return;}
+ const actual=Number(actualText);if(!Number.isFinite(actual)||actual<0){host.textContent='أدخل مبلغاً فعلياً صحيحاً غير سالب.';return;}
+ const diff=Number((actual-system).toFixed(2));
+ host.textContent='رصيد النظام: '+formatMoney(system)+' | الرصيد الفعلي: '+formatMoney(actual)+' | الفرق (فعلي − نظام): '+formatMoney(diff)+' '+(currency==='SYP'?'ليرة سورية':'دولار أمريكي')+'.';
+}
+async function loadCashReconciliations(){
+ const host=$('cashReconHistory');if(!host||!supabaseClient)return;
+ try{
+  await loadCloudData();
+  const {data,error}=await supabaseClient.from('cash_reconciliations').select('id,reconciliation_date,currency,system_balance,actual_balance,difference,notes,created_at').order('reconciliation_date',{ascending:false}).order('created_at',{ascending:false}).limit(100);
+  if(error)throw error;
+  const rows=data||[];
+  host.innerHTML=!rows.length?'<p class="muted">لا توجد مطابقات مسجلة بعد.</p>':'<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>العملة</th><th>رصيد النظام</th><th>الفعلي</th><th>الفرق</th><th>ملاحظات</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.reconciliation_date)+'</td><td>'+esc(x.currency==='SYP'?'ليرة سورية':'دولار أمريكي')+'</td><td>'+formatMoney(x.system_balance)+'</td><td>'+formatMoney(x.actual_balance)+'</td><td style="font-weight:700;color:'+(Number(x.difference)===0?'#167647':'#b42318')+'">'+formatMoney(x.difference)+'</td><td>'+esc(x.notes||'—')+'</td></tr>').join('')+'</tbody></table></div>';
+  previewCashReconciliation();
+ }catch(error){host.textContent='تعذر تحميل سجل المطابقات: '+(error.message||'تحقق من الاتصال والصلاحيات.');}
+}
+async function saveCashReconciliation(){
+ const date=$('cashReconDate').value||new Date().toISOString().slice(0,10),currency=$('cashReconCurrency').value,actual=Number($('cashReconActual').value),notes=$('cashReconNotes').value.trim(),button=$('cashReconSaveBtn');
+ if($('cashReconActual').value===''||!Number.isFinite(actual)||actual<0){msg('cashReconMsg','أدخل المبلغ الفعلي بشكل صحيح.');return;}
+ if(!['SYP','USD'].includes(currency)){msg('cashReconMsg','اختر عملة صحيحة.');return;}
+ if(button)button.disabled=true;
+ try{
+  await loadCloudData();
+  const {data:{user},error:userError}=await supabaseClient.auth.getUser();if(userError)throw userError;if(!user)throw new Error('انتهت جلسة الدخول.');
+  const system=calculateCashSystemBalance(currency,date),difference=Number((actual-system).toFixed(2));
+  const {error}=await supabaseClient.from('cash_reconciliations').insert({user_id:user.id,reconciliation_date:date,currency,system_balance:system,actual_balance:actual,difference,notes:notes||null});
+  if(error)throw error;
+  $('cashReconActual').value='';$('cashReconNotes').value='';
+  msg('cashReconMsg','تم حفظ المطابقة. الفرق المسجل: '+formatMoney(difference)+' '+(currency==='SYP'?'ليرة سورية':'دولار أمريكي')+'. لم يتم تعديل رصيد الصندوق.');
+  await loadCashReconciliations();
+ }catch(error){msg('cashReconMsg','تعذر حفظ المطابقة: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}
+ finally{if(button)button.disabled=false;}
 }
 function renderCashbox(){
   const rows=cloudCashTransactions||[],from=$('cashFrom')?.value||'',to=$('cashTo')?.value||'',currency=$('cashCurrencyFilter')?.value||'',type=$('cashTypeFilter')?.value||'';
