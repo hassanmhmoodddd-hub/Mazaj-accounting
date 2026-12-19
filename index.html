@@ -186,7 +186,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>العملة الأساسية</label><input value="الليرة السورية (SYP)" disabled></div>
 <div><label>العملة الثانية</label><input value="الدولار الأمريكي (USD)" disabled></div>
 <div><label>سعر الدولار المرجعي بالليرة</label><input id="exchange" type="number" min="0" step="0.01" value="0"><small class="muted">قيمة مرجعية للتوثيق؛ لا تغيّر أرصدة أو فواتير سابقة.</small></div>
-</div><button class="action" type="button" onclick="saveSettings()">حفظ بيانات المنشأة</button></div>
+</div><button class="action" id="saveSettingsBtn" type="button">حفظ بيانات المنشأة</button></div>
 <div class="box"><h3>الاتصال والمزامنة</h3><p class="muted">تحديث البيانات المعروضة من قاعدة البيانات السحابية دون حذف أو تعديل أي سجل.</p><button class="light" type="button" onclick="refreshSettingsCloud()">تحديث الاتصال والبيانات</button><p id="settingsSyncMsg" class="muted"></p></div>
 <div class="box"><h3>النسخ الاحتياطي</h3><p class="muted">تنزيل نسخة من بيانات الجهاز المخزنة مؤقتاً وإعدادات المنشأة. هذه النسخة ليست بديلاً عن نسخة احتياطية كاملة من قاعدة Supabase.</p><button class="light" type="button" onclick="downloadBackup()">تنزيل نسخة بيانات الجهاز (JSON)</button><p class="notice">مهم: النسخ الاحتياطي الكامل لكل سجلات السحابة واستعادتها لم يُفعّل بعد؛ لن أصف النسخة المحلية بأنها نسخة كاملة.</p></div>
 <div class="box"><h3>إدارة الجلسة</h3><p class="muted">استخدم تسجيل الخروج عند فتح النظام من جهاز مشترك.</p><button class="light" type="button" onclick="logoutMazaj()">تسجيل الخروج</button></div>
@@ -1771,6 +1771,9 @@ function downloadBackup(){
 }
 renderAll();
 loadSettings();
+document.getElementById('saveSettingsBtn')?.addEventListener('click',function(){
+ saveSettings();
+});
 checkMazajSession();
 </script>
 </body>
