@@ -175,14 +175,22 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
  <div class="box"><h3 style="margin-top:0">كشف حركة الصندوق</h3><div class="grid">
 <div><label>من تاريخ</label><input id="cashFrom" type="date" lang="en-GB" dir="ltr" onchange="renderCashbox()"></div><div><label>إلى تاريخ</label><input id="cashTo" type="date" lang="en-GB" dir="ltr" onchange="renderCashbox()"></div>
 <div><label>العملة</label><select id="cashCurrencyFilter" onchange="renderCashbox()"><option value="">كل العملات</option><option value="SYP">ليرة سورية</option><option value="USD">دولار أمريكي</option></select></div><div><label>نوع الحركة</label><select id="cashTypeFilter" onchange="renderCashbox()"><option value="">كل الحركات</option><option value="income">مقبوضات فقط</option><option value="expense">مدفوعات فقط</option></select></div></div><div id="cashPeriodSummary" class="cards" style="margin-top:12px"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="light" type="button" onclick="exportCashReport()">تصدير كشف الصندوق CSV</button><button class="light" type="button" onclick="printCashReport()">طباعة / حفظ PDF</button></div><div id="cashTable"></div></div><div class="box"><h3 style="margin-top:0">سجل تدقيق الصندوق</h3><p class="muted">آخر 100 عملية مسجلة: إنشاء أو تعديل أو حذف.</p><div id="cashAuditTable"></div></div></section>
-<section id="settings" class="view"><h1>إعدادات النظام</h1><div class="box"><div class="grid">
-<div><label>اسم النشاط</label><input id="businessName" value="محمصة مزاج"></div>
-<div><label>العملة الأولى</label><input value="الليرة السورية" disabled></div>
-<div><label>العملة الثانية</label><input value="الدولار الأمريكي" disabled></div>
-<div><label>سعر الدولار المرجعي بالليرة</label><input id="exchange" type="number" min="0" value="0"></div></div>
-<button class="action" onclick="saveSettings()">حفظ الإعدادات</button>
-<button class="light" onclick="downloadBackup()">تنزيل نسخة احتياطية</button><div id="settingsMsg"></div></div>
-<div class="notice">الزبائن والموردون والأصناف مرتبطة بقاعدة Supabase. بقية الأقسام ستُربط على مراحل.</div></section>
+<section id="settings" class="view"><h1>الإعدادات وإدارة النظام</h1>
+<div class="cards">
+<div class="card"><small>حالة الاتصال</small><strong id="settingsConnection">جارٍ التحقق…</strong><small>قاعدة البيانات السحابية</small></div>
+<div class="card"><small>العملات المعتمدة</small><strong>ليرة سورية + دولار</strong><small>لكل عملة رصيد مستقل</small></div>
+<div class="card"><small>اسم المنشأة</small><strong id="settingsBusinessSummary">محمصة مزاج</strong><small>بيانات تعريف النظام</small></div>
+</div>
+<div class="box"><h3>بيانات المنشأة</h3><div class="grid">
+<div><label>اسم النشاط التجاري</label><input id="businessName" value="محمصة مزاج" maxlength="100"></div>
+<div><label>العملة الأساسية</label><input value="الليرة السورية (SYP)" disabled></div>
+<div><label>العملة الثانية</label><input value="الدولار الأمريكي (USD)" disabled></div>
+<div><label>سعر الدولار المرجعي بالليرة</label><input id="exchange" type="number" min="0" step="0.01" value="0"><small class="muted">قيمة مرجعية للتوثيق؛ لا تغيّر أرصدة أو فواتير سابقة.</small></div>
+</div><button class="action" type="button" onclick="saveSettings()">حفظ بيانات المنشأة</button></div>
+<div class="box"><h3>الاتصال والمزامنة</h3><p class="muted">تحديث البيانات المعروضة من قاعدة البيانات السحابية دون حذف أو تعديل أي سجل.</p><button class="light" type="button" onclick="refreshSettingsCloud()">تحديث الاتصال والبيانات</button><p id="settingsSyncMsg" class="muted"></p></div>
+<div class="box"><h3>النسخ الاحتياطي</h3><p class="muted">تنزيل نسخة من بيانات الجهاز المخزنة مؤقتاً وإعدادات المنشأة. هذه النسخة ليست بديلاً عن نسخة احتياطية كاملة من قاعدة Supabase.</p><button class="light" type="button" onclick="downloadBackup()">تنزيل نسخة بيانات الجهاز (JSON)</button><p class="notice">مهم: النسخ الاحتياطي الكامل لكل سجلات السحابة واستعادتها لم يُفعّل بعد؛ لن أصف النسخة المحلية بأنها نسخة كاملة.</p></div>
+<div class="box"><h3>إدارة الجلسة</h3><p class="muted">استخدم تسجيل الخروج عند فتح النظام من جهاز مشترك.</p><button class="light" type="button" onclick="logoutMazaj()">تسجيل الخروج</button></div>
+<div id="settingsMsg" class="muted"></div></section>
 </main></div>
 
 <script>
@@ -1718,13 +1726,41 @@ $('statementKind').addEventListener('change',()=>{refreshStatementPeople();rende
 ['paymentReportFrom','paymentReportTo','paymentReportKind','paymentReportCurrency'].forEach(id=>$(id).addEventListener('change',renderPaymentMovementReport));
 $('purchaseSearch').addEventListener('input',renderPurchasesTable);$('purchaseCurrencyFilter').addEventListener('change',renderPurchasesTable);$('peopleSearch').addEventListener('input',renderAll);$('peopleTypeFilter').addEventListener('change',renderAll);
 
-function saveSettings(){localStorage.setItem('mazaj_business',v('businessName'));localStorage.setItem('mazaj_exchange',v('exchange'));msg('settingsMsg','تم حفظ الإعدادات محلياً.');}
+function loadSettings(){
+ const business=localStorage.getItem('mazaj_business')||'محمصة مزاج';
+ const exchange=localStorage.getItem('mazaj_exchange')||'0';
+ $('businessName').value=business;$('exchange').value=exchange;
+ $('settingsBusinessSummary').textContent=business;
+ $('settingsConnection').textContent=supabaseClient?'متاح — بانتظار المزامنة':'غير متاح';
+}
+function saveSettings(){
+ const business=v('businessName'),exchangeText=v('exchange'),exchange=Number(exchangeText);
+ if(!business){msg('settingsMsg','يرجى إدخال اسم النشاط التجاري.');return;}
+ if(!Number.isFinite(exchange)||exchange<0){msg('settingsMsg','أدخل سعر صرف صحيحاً، صفراً أو أكبر.');return;}
+ try{localStorage.setItem('mazaj_business',business);localStorage.setItem('mazaj_exchange',String(exchange));$('settingsBusinessSummary').textContent=business;msg('settingsMsg','تم حفظ بيانات المنشأة على هذا الجهاز بنجاح.');}
+ catch(error){msg('settingsMsg','تعذر حفظ الإعدادات: '+(error.message||'مساحة التخزين غير كافية.'));}
+}
+async function refreshSettingsCloud(){
+ const button=document.querySelector('#settings button[onclick="refreshSettingsCloud()"]');
+ if(button)button.disabled=true;
+ $('settingsConnection').textContent='جارٍ التحديث…';msg('settingsSyncMsg','جارٍ الاتصال بقاعدة البيانات…');
+ try{
+  const {data:{session},error}=await supabaseClient.auth.getSession();if(error)throw error;
+  if(!session)throw new Error('الجلسة غير مسجلة؛ سجّل الدخول من جديد.');
+  await loadCloudData();
+  $('settingsConnection').textContent='متصل';
+  msg('settingsSyncMsg','تم طلب تحديث بيانات النظام من السحابة. راجع حالة الأقسام إذا ظهر أي تنبيه تحميل.');
+ }catch(error){$('settingsConnection').textContent='تعذر الاتصال';msg('settingsSyncMsg','فشل التحديث: '+(error.message||'تحقق من الإنترنت.'));}
+ finally{if(button)button.disabled=false;}
+}
 function downloadBackup(){
- const backup={app:'Mazaj',version:1,db,settings:{business:v('businessName'),exchange:v('exchange')}};
+ const now=new Date(),stamp=now.toISOString().replace(/[:.]/g,'-');
+ const backup={app:'Mazaj',backup_type:'local_device_cache_not_full_cloud_backup',version:2,created_at:now.toISOString(),db,settings:{business:localStorage.getItem('mazaj_business')||'محمصة مزاج',exchange:localStorage.getItem('mazaj_exchange')||'0'}};
  const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
- const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mazaj-local-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mazaj-device-backup-'+stamp+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 renderAll();
+loadSettings();
 checkMazajSession();
 </script>
 </body>
