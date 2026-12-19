@@ -1783,9 +1783,10 @@ async function downloadCloudBackup(){
    'customers','suppliers','products','purchases','purchase_items','sales','sale_items',
    'customer_payments','supplier_payments','customer_payment_allocations','supplier_payment_allocations',
    'production_batches','inventory_opening_balances','inventory_adjustments',
-   'cash_opening_balances','cash_transactions','cash_transaction_audit','expenses'
+   'cash_opening_balances','cash_transactions','cash_transaction_audit','expenses',
+   'profiles','stock_movements','roast_batches','exchange_rates','cash_reconciliations'
   ];
-  const backup={app:'Mazaj',backup_type:'authenticated_full_cloud_export',version:1,created_at:new Date().toISOString(),user_id:session.user.id,tables:{}};
+  const backup={app:'Mazaj',backup_type:'authenticated_full_cloud_export',version:2,created_at:new Date().toISOString(),user_id:session.user.id,tables:{}};
   for(const table of tables){
    let offset=0,rows=[];
    while(true){
@@ -1832,7 +1833,7 @@ async function verifyCloudBackupFile(){
  if(button)button.disabled=true;say('جارٍ قراءة الملف وفحص بنيته دون تعديل قاعدة البيانات…');
  try{
   const raw=await file.text(),backup=JSON.parse(raw);
-  const expected=['customers','suppliers','products','purchases','purchase_items','sales','sale_items','customer_payments','supplier_payments','customer_payment_allocations','supplier_payment_allocations','production_batches','inventory_opening_balances','inventory_adjustments','cash_opening_balances','cash_transactions','cash_transaction_audit','expenses'];
+  const expected=['customers','suppliers','products','purchases','purchase_items','sales','sale_items','customer_payments','supplier_payments','customer_payment_allocations','supplier_payment_allocations','production_batches','inventory_opening_balances','inventory_adjustments','cash_opening_balances','cash_transactions','cash_transaction_audit','expenses','profiles','stock_movements','roast_batches','exchange_rates','cash_reconciliations'];
   if(backup.app!=='Mazaj'||backup.backup_type!=='authenticated_full_cloud_export'||!backup.tables||typeof backup.tables!=='object')throw new Error('هذا ليس ملف النسخة السحابية الكاملة المعتمد لنظام مزاج.');
   const missing=expected.filter(t=>!Array.isArray(backup.tables[t]));
   if(missing.length)throw new Error('الملف ناقص الجداول التالية: '+missing.join('، '));
