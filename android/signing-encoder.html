@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>تجهيز مفتاح مزاج</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px;background:#102d2b;color:#effaf7;font-family:system-ui,Arial;line-height:1.7}
+main{max-width:620px;margin:25px auto;background:#173c39;padding:22px;border-radius:18px;border:1px solid #32635c}
+h2{margin-top:0;color:#9be5cf}p{color:#d0e6df}
+input,textarea,button{width:100%;margin:10px 0;padding:13px;border-radius:10px;font:inherit}
+input,textarea{background:#0d2927;color:#fff;border:1px solid #527a72}
+textarea{min-height:170px;direction:ltr;text-align:left;font-size:12px;overflow-wrap:anywhere}
+button{border:0;background:#83d9bd;color:#10332d;font-weight:700}
+.note{font-size:13px;color:#b8d2ca}
+#status{color:#a7ebc9}
+</style>
+</head>
+<body><main>
+<h2>تجهيز ملف توقيع تطبيق مزاج</h2>
+<p>اختر ملف ZIP الأصلي الذي يحتوي على <b>mazaj-upload.jks</b> و<b>key.properties</b>.</p>
+<p class="note">التحويل يتم داخل متصفح هاتفك فقط. الملف لا يُرفع إلى هذا الموقع ولا يُرسل لأي جهة.</p>
+<input id="file" type="file" accept=".zip,application/zip">
+<div id="status"></div>
+<textarea id="out" readonly placeholder="سيظهر النص المشفر هنا بعد اختيار الملف"></textarea>
+<button id="copy" disabled>نسخ النص المشفر</button>
+<p class="note">لا تشارك النص المشفر في المحادثة. الصقه فقط في سر GitHub المخصص MAZAJ_SIGNING_BUNDLE_BASE64.</p>
+</main>
+<script>
+const file=document.getElementById('file'),out=document.getElementById('out'),status=document.getElementById('status'),copy=document.getElementById('copy');
+file.addEventListener('change',()=>{
+ const f=file.files&&file.files[0]; if(!f)return;
+ if(f.size>8*1024*1024){status.textContent='الملف أكبر من 8 ميغابايت.';return;}
+ const reader=new FileReader();
+ reader.onload=()=>{const result=String(reader.result||'');out.value=result.includes(',')?result.split(',')[1]:'';status.textContent='تم تجهيز النص. انسخه والصقه في سر GitHub.';copy.disabled=!out.value;};
+ reader.onerror=()=>status.textContent='تعذر قراءة الملف. حاول مجدداً.';
+ reader.readAsDataURL(f);
+});
+copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(out.value);status.textContent='تم النسخ.';}catch{out.focus();out.select();status.textContent='حدد النص وانسخه يدوياً.';}});
+</script></body></html>
