@@ -186,7 +186,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>العملة الأساسية</label><input value="الليرة السورية (SYP)" disabled></div>
 <div><label>العملة الثانية</label><input value="الدولار الأمريكي (USD)" disabled></div>
 <div><label>سعر الدولار المرجعي بالليرة</label><input id="exchange" type="number" min="0" step="0.01" value="0"><small class="muted">قيمة مرجعية للتوثيق؛ لا تغيّر أرصدة أو فواتير سابقة.</small></div>
-</div><button class="action" id="saveSettingsBtn" type="button">حفظ بيانات المنشأة</button></div>
+</div><button class="action" id="saveSettingsBtn" type="button">حفظ بيانات المنشأة سحابياً</button></div>
 <div class="box"><h3>الاتصال والمزامنة</h3><p class="muted">تحديث البيانات المعروضة من قاعدة البيانات السحابية دون حذف أو تعديل أي سجل.</p><button class="light" type="button" onclick="refreshSettingsCloud()">تحديث الاتصال والبيانات</button><p id="settingsSyncMsg" class="muted"></p></div>
 <div class="box"><h3>النسخ الاحتياطي</h3><p class="muted">هذه هي النسخة المعتمدة لحماية بيانات محمصة مزاج: تُقرأ السجلات مباشرة من قاعدة Supabase السحابية بعد التحقق من تسجيل الدخول.</p><button class="action" type="button" onclick="downloadCloudBackup()">تنزيل النسخة الاحتياطية الكاملة من السحابة (JSON)</button><p id="cloudBackupMsg" class="muted" aria-live="polite"></p><details style="margin-top:12px"><summary>خيارات إضافية — نسخة محلية محدودة</summary><p class="notice">هذه النسخة تشمل ذاكرة هذا الجهاز فقط، ولا تشمل فواتير أو سجلات قاعدة البيانات السحابية. لا تستخدمها كنسخة احتياطية رئيسية.</p><button class="light" type="button" onclick="downloadBackup()">تنزيل نسخة بيانات الجهاز فقط (JSON)</button></details><div class="box" style="margin-top:12px"><h3>سجل النسخ الاحتياطية</h3><p class="muted">يسجل هذا الجهاز آخر النسخ التي تم تجهيزها للتنزيل. السجل محلي على هذا الجهاز ولا يُعد بديلاً عن ملف النسخة.</p><div id="backupHistory" class="muted">لم تُسجل نسخة على هذا الجهاز بعد.</div></div>
 <div class="box" style="margin-top:12px"><h3>فحص ملف نسخة قبل الاستعادة</h3><p class="muted">افحص الملف وتأكد من بنيته وحساب المستخدم وعدد السجلات قبل أي استعادة. هذا الفحص لا يكتب إلى قاعدة البيانات ولا يستعيد البيانات.</p><input id="backupVerifyFile" type="file" accept=".json,application/json"><button class="light" type="button" id="verifyBackupBtn" onclick="verifyCloudBackupFile()">فحص ملف النسخة بأمان</button><p id="backupVerifyMsg" class="muted" aria-live="polite"></p><p class="notice">الاستعادة الفعلية ما زالت متوقفة لحماية بياناتك؛ يلزم إعداد مشروع Supabase تجريبي مستقل واختبار الاستعادة عليه أولاً.</p></div></div>
@@ -232,7 +232,7 @@ function showApp(isLoggedIn){
  $('loginPanel').style.display=isLoggedIn?'none':'block';
  $('appLayout').style.display=isLoggedIn?'grid':'none';
  $('logoutBtn').style.display=isLoggedIn?'inline-block':'none';
- if(isLoggedIn){loadCloudData();}
+ if(isLoggedIn){loadSettings();loadCloudData();}
  else{cloudPeople=[];cloudItems=[];}
 }
 async function logoutMazaj(){
@@ -1727,15 +1727,39 @@ $('statementKind').addEventListener('change',()=>{refreshStatementPeople();rende
 ['paymentReportFrom','paymentReportTo','paymentReportKind','paymentReportCurrency'].forEach(id=>$(id).addEventListener('change',renderPaymentMovementReport));
 $('purchaseSearch').addEventListener('input',renderPurchasesTable);$('purchaseCurrencyFilter').addEventListener('change',renderPurchasesTable);$('peopleSearch').addEventListener('input',renderAll);$('peopleTypeFilter').addEventListener('change',renderAll);
 
-function loadSettings(){
- const business=localStorage.getItem('mazaj_business')||'محمصة مزاج';
- const exchange=localStorage.getItem('mazaj_exchange')||'0';
- $('businessName').value=business;$('exchange').value=exchange;
- $('settingsBusinessSummary').textContent=business;
- $('settingsConnection').textContent=supabaseClient?'متاح — بانتظار المزامنة':'غير متاح';
+async function loadSettings(){
+ const localBusiness=localStorage.getItem('mazaj_business')||'محمصة مزاج';
+ const localExchange=localStorage.getItem('mazaj_exchange')||'0';
+ $('businessName').value=localBusiness;$('exchange').value=localExchange;
+ $('settingsBusinessSummary').textContent=localBusiness;
+ if(!supabaseClient){$('settingsConnection').textContent='غير متاح';return;}
+ try{
+  const {data:{user},error:userError}=await supabaseClient.auth.getUser();
+  if(userError)throw userError;
+  if(!user){$('settingsConnection').textContent='بانتظار تسجيل الدخول';return;}
+  const {data,error}=await supabaseClient.from('mazaj_settings').select('business_name,exchange_rate').eq('user_id',user.id).maybeSingle();
+  if(error)throw error;
+  let settings=data;
+  if(!settings){
+   const seed={user_id:user.id,business_name:localBusiness,exchange_rate:Number(localExchange)||0};
+   const {data:created,error:createError}=await supabaseClient.from('mazaj_settings').upsert(seed,{onConflict:'user_id'}).select('business_name,exchange_rate').single();
+   if(createError)throw createError;
+   settings=created;
+  }
+  $('businessName').value=settings.business_name;
+  $('exchange').value=String(settings.exchange_rate);
+  $('settingsBusinessSummary').textContent=settings.business_name;
+  localStorage.setItem('mazaj_business',settings.business_name);
+  localStorage.setItem('mazaj_exchange',String(settings.exchange_rate));
+  $('settingsConnection').textContent='متصل — الإعدادات محفوظة سحابياً';
+ }catch(error){
+  console.error('Mazaj settings cloud load error:',error);
+  $('settingsConnection').textContent='تعذر تحميل الإعدادات السحابية';
+  const status=$('settingsMsg');status.textContent='تعذر تحميل الإعدادات من السحابة: '+(error.message||'تحقق من الاتصال والصلاحيات.');
+ }
 }
-function saveSettings(){
- const status=$('settingsMsg');
+async function saveSettings(){
+ const status=$('settingsMsg'),button=$('saveSettingsBtn');
  const showStatus=(text,ok=false)=>{
   status.textContent=text;status.style.display='block';status.style.visibility='visible';
   status.style.padding='10px 12px';status.style.marginTop='12px';status.style.borderRadius='8px';
@@ -1744,12 +1768,24 @@ function saveSettings(){
  const business=v('businessName'),exchangeText=v('exchange'),exchange=Number(exchangeText);
  if(!business){showStatus('يرجى إدخال اسم النشاط التجاري.');return;}
  if(!Number.isFinite(exchange)||exchange<0){showStatus('أدخل سعر صرف صحيحاً، صفراً أو أكبر.');return;}
+ if(!supabaseClient){showStatus('الاتصال السحابي غير متاح؛ لم يتم حفظ الإعدادات.');return;}
+ if(button)button.disabled=true;
  try{
-  localStorage.setItem('mazaj_business',business);
-  localStorage.setItem('mazaj_exchange',String(exchange));
-  $('settingsBusinessSummary').textContent=business;
-  showStatus('تم حفظ بيانات المنشأة على هذا الجهاز بنجاح.',true);
- }catch(error){showStatus('تعذر حفظ الإعدادات: '+(error.message||'مساحة التخزين غير كافية.'));}
+  const {data:{user},error:userError}=await supabaseClient.auth.getUser();
+  if(userError)throw userError;
+  if(!user)throw new Error('سجّل الدخول أولاً لحفظ الإعدادات سحابياً.');
+  const {data,error}=await supabaseClient.from('mazaj_settings').upsert({user_id:user.id,business_name:business,exchange_rate:exchange,updated_at:new Date().toISOString()},{onConflict:'user_id'}).select('business_name,exchange_rate').single();
+  if(error)throw error;
+  localStorage.setItem('mazaj_business',data.business_name);
+  localStorage.setItem('mazaj_exchange',String(data.exchange_rate));
+  $('settingsBusinessSummary').textContent=data.business_name;
+  $('businessName').value=data.business_name;$('exchange').value=String(data.exchange_rate);
+  $('settingsConnection').textContent='متصل — الإعدادات محفوظة سحابياً';
+  showStatus('تم حفظ بيانات المنشأة في قاعدة البيانات السحابية بنجاح.',true);
+ }catch(error){
+  console.error('Mazaj settings cloud save error:',error);
+  showStatus('لم يتم حفظ الإعدادات سحابياً: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
+ }finally{if(button)button.disabled=false;}
 }
 async function refreshSettingsCloud(){
  const button=document.querySelector('#settings button[onclick="refreshSettingsCloud()"]');
@@ -1784,7 +1820,7 @@ async function downloadCloudBackup(){
    'customer_payments','supplier_payments','customer_payment_allocations','supplier_payment_allocations',
    'production_batches','inventory_opening_balances','inventory_adjustments',
    'cash_opening_balances','cash_transactions','cash_transaction_audit','expenses',
-   'profiles','stock_movements','roast_batches','exchange_rates','cash_reconciliations'
+   'profiles','stock_movements','roast_batches','exchange_rates','cash_reconciliations','mazaj_settings'
   ];
   const backup={app:'Mazaj',backup_type:'authenticated_full_cloud_export',version:2,created_at:new Date().toISOString(),user_id:session.user.id,tables:{}};
   for(const table of tables){
@@ -1833,7 +1869,7 @@ async function verifyCloudBackupFile(){
  if(button)button.disabled=true;say('جارٍ قراءة الملف وفحص بنيته دون تعديل قاعدة البيانات…');
  try{
   const raw=await file.text(),backup=JSON.parse(raw);
-  const expected=['customers','suppliers','products','purchases','purchase_items','sales','sale_items','customer_payments','supplier_payments','customer_payment_allocations','supplier_payment_allocations','production_batches','inventory_opening_balances','inventory_adjustments','cash_opening_balances','cash_transactions','cash_transaction_audit','expenses','profiles','stock_movements','roast_batches','exchange_rates','cash_reconciliations'];
+  const expected=['customers','suppliers','products','purchases','purchase_items','sales','sale_items','customer_payments','supplier_payments','customer_payment_allocations','supplier_payment_allocations','production_batches','inventory_opening_balances','inventory_adjustments','cash_opening_balances','cash_transactions','cash_transaction_audit','expenses','profiles','stock_movements','roast_batches','exchange_rates','cash_reconciliations','mazaj_settings'];
   if(backup.app!=='Mazaj'||backup.backup_type!=='authenticated_full_cloud_export'||!backup.tables||typeof backup.tables!=='object')throw new Error('هذا ليس ملف النسخة السحابية الكاملة المعتمد لنظام مزاج.');
   const missing=expected.filter(t=>!Array.isArray(backup.tables[t]));
   if(missing.length)throw new Error('الملف ناقص الجداول التالية: '+missing.join('، '));
