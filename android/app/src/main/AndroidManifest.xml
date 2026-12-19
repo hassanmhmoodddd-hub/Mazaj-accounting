@@ -2,8 +2,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:allowBackup="false"
+        android:icon="@drawable/ic_mazaj_mark"
+        android:roundIcon="@drawable/ic_mazaj_mark"
         android:label="مزاج – المحاسبة"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:theme="@style/MazajTheme"
         android:usesCleartextTraffic="false">
         <activity
             android:name=".MainActivity"
