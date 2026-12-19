@@ -249,7 +249,13 @@ async function migrateLocalExpensesOnce(userId){
  localStorage.setItem(flag,'1');
  saveExpenseCache();
 }
-async function loadCloudData(){
+function loadCloudData(){
+ if(!supabaseClient)return Promise.resolve();
+ if(cloudLoadPromise)return cloudLoadPromise;
+ cloudLoadPromise=loadCloudDataNow().finally(()=>{cloudLoadPromise=null;});
+ return cloudLoadPromise;
+}
+async function loadCloudDataNow(){
  if(cloudLoadInProgress||!supabaseClient)return;
  cloudLoadInProgress=true;
  const warnings=[];
@@ -271,9 +277,9 @@ async function loadCloudData(){
    const {data:expenseData,error:expenseQueryError}=await supabaseClient.from('expenses').select('id,user_id,local_id,expense_date,title,amount,currency,notes,created_at,updated_at').order('expense_date',{ascending:false});
    if(expenseQueryError)throw expenseQueryError;
    expenseRows=expenseData||[];
-   cloudExpenses=expenseRows.map(mapCloudExpense);cloudExpensesLoaded=true;
+   cloudExpenses=expenseRows.map(mapCloudExpense);cloudExpensesLoaded=true;cloudExpensesLoadError='';
    db.expenses=cloudExpenses.map(x=>({...x}));saveExpenseCache();
-  }catch(expenseError){warnings.push('المصروفات: '+(expenseError.message||'تعذر تحميل المصروفات'));console.error('Mazaj expenses cloud sync error:',expenseError);}
+  }catch(expenseError){cloudExpensesLoadError=expenseError.message||'تعذر تحميل المصروفات';warnings.push('المصروفات: '+cloudExpensesLoadError);console.error('Mazaj expenses cloud sync error:',expenseError);}
   const [customers,suppliers,products,cashRows,cashAuditData,cashOpeningRows,openingRows,adjustmentRows,salesData,saleItems,customerPayments,supplierPayments,ca,sa,purchasesData,purchaseItems,productionRows]=await Promise.all([
    read('الزبائن',supabaseClient.from('customers').select('id,name,phone,address,notes,created_at').order('created_at',{ascending:false})),
    read('الموردون',supabaseClient.from('suppliers').select('id,name,phone,address,notes,created_at').order('created_at',{ascending:false})),
@@ -1172,9 +1178,11 @@ function cancelExpenseEdit(){$('eEditId').value='';$('eDate').value=new Date().t
 async function addExpense(){
  const id=$('eEditId').value,date=v('eDate')||new Date().toISOString().slice(0,10),type=v('eType').trim(),amount=num('eAmount'),currency=v('eCurrency'),note=v('eNote').trim();
  if(!date||!type||!Number.isFinite(amount)||amount<=0||!['ليرة سورية','دولار أمريكي'].includes(currency)){msg('expenseMsg','أدخل التاريخ والبيان ومبلغاً أكبر من صفر واختر العملة.');return;}
- if(!supabaseClient||!cloudExpensesLoaded){msg('expenseMsg','انتظر اكتمال تحميل المصروفات السحابية ثم حاول مجدداً.');return;}
+ if(!supabaseClient){msg('expenseMsg','تعذر الاتصال بالخدمة السحابية. حدّث الصفحة وحاول مجدداً.');return;}
  const saveBtn=$('expenseSaveBtn');if(saveBtn.disabled)return;saveBtn.disabled=true;
  try{
+  if(!cloudExpensesLoaded){msg('expenseMsg','جارٍ تحميل المصروفات السحابية…');await loadCloudData();}
+  if(!cloudExpensesLoaded)throw new Error(cloudExpensesLoadError||'لم يكتمل تحميل المصروفات السحابية. حدّث الصفحة وحاول مجدداً.');
   const {data:{user},error:userError}=await supabaseClient.auth.getUser();if(userError)throw userError;if(!user)throw new Error('انتهت جلسة الدخول، سجّل الدخول مجدداً.');
   const payload={expense_date:date,title:type,amount,currency:expenseCurrencyCode(currency),notes:note||null};
   let saved;
