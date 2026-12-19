@@ -26,16 +26,32 @@ jobs:
       - name: Restore stable Mazaj signing key
         env:
           MAZAJ_SIGNING_BUNDLE_BASE64: ${{ secrets.MAZAJ_SIGNING_BUNDLE_BASE64 }}
+        shell: bash
         run: |
-          if [ -n "$MAZAJ_SIGNING_BUNDLE_BASE64" ]; then
-            echo "$MAZAJ_SIGNING_BUNDLE_BASE64" | base64 --decode > /tmp/mazaj-signing-bundle.zip
-            unzip -o /tmp/mazaj-signing-bundle.zip -d android/app
-            test -f android/app/mazaj-upload.jks
-            test -f android/app/key.properties
-            echo "Stable Mazaj signing key restored."
-          else
-            echo "Signing secret not added yet; building temporary debug-signed APK."
+          set -euo pipefail
+          if [ -z "${MAZAJ_SIGNING_BUNDLE_BASE64:-}" ]; then
+            echo "::error::Stable signing secret is missing. Refusing to build an APK with a different signature."
+            exit 1
           fi
+
+          printf '%s' "$MAZAJ_SIGNING_BUNDLE_BASE64" | base64 --decode > /tmp/mazaj-signing-bundle.zip
+          unzip -t /tmp/mazaj-signing-bundle.zip
+
+          mkdir -p /tmp/mazaj-signing
+          unzip -o /tmp/mazaj-signing-bundle.zip -d /tmp/mazaj-signing
+
+          KEYSTORE="$(find /tmp/mazaj-signing -type f -name 'mazaj-upload.jks' -print -quit)"
+          PROPERTIES="$(find /tmp/mazaj-signing -type f -name 'key.properties' -print -quit)"
+
+          if [ -z "$KEYSTORE" ] || [ -z "$PROPERTIES" ]; then
+            echo "::error::Signing bundle is valid ZIP but does not contain both mazaj-upload.jks and key.properties."
+            find /tmp/mazaj-signing -maxdepth 4 -type f -printf '%P\n'
+            exit 1
+          fi
+
+          cp "$KEYSTORE" android/app/mazaj-upload.jks
+          cp "$PROPERTIES" android/app/key.properties
+          echo "Stable Mazaj signing key restored."
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -45,6 +61,12 @@ jobs:
       - name: Build APK
         working-directory: android
         run: gradle --no-daemon assembleDebug
+
+      - name: Verify APK signature
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          jarsigner -verify "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
