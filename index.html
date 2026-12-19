@@ -188,7 +188,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>سعر الدولار المرجعي بالليرة</label><input id="exchange" type="number" min="0" step="0.01" value="0"><small class="muted">قيمة مرجعية للتوثيق؛ لا تغيّر أرصدة أو فواتير سابقة.</small></div>
 </div><button class="action" id="saveSettingsBtn" type="button">حفظ بيانات المنشأة</button></div>
 <div class="box"><h3>الاتصال والمزامنة</h3><p class="muted">تحديث البيانات المعروضة من قاعدة البيانات السحابية دون حذف أو تعديل أي سجل.</p><button class="light" type="button" onclick="refreshSettingsCloud()">تحديث الاتصال والبيانات</button><p id="settingsSyncMsg" class="muted"></p></div>
-<div class="box"><h3>النسخ الاحتياطي</h3><p class="muted">تنزيل نسخة من بيانات الجهاز المخزنة مؤقتاً وإعدادات المنشأة. هذه النسخة ليست بديلاً عن نسخة احتياطية كاملة من قاعدة Supabase.</p><button class="light" type="button" onclick="downloadBackup()">تنزيل نسخة بيانات الجهاز (JSON)</button><p class="notice">مهم: النسخ الاحتياطي الكامل لكل سجلات السحابة واستعادتها لم يُفعّل بعد؛ لن أصف النسخة المحلية بأنها نسخة كاملة.</p></div>
+<div class="box"><h3>النسخ الاحتياطي</h3><p class="muted">تنزيل نسخة من بيانات الجهاز المخزنة مؤقتاً وإعدادات المنشأة. هذه النسخة ليست بديلاً عن نسخة احتياطية كاملة من قاعدة Supabase.</p><button class="action" type="button" onclick="downloadCloudBackup()">تنزيل نسخة احتياطية سحابية كاملة (JSON)</button><p id="cloudBackupMsg" class="muted" aria-live="polite"></p><button class="light" type="button" onclick="downloadBackup()">تنزيل نسخة بيانات الجهاز (JSON)</button><p class="notice">مهم: النسخ الاحتياطي الكامل لكل سجلات السحابة واستعادتها لم يُفعّل بعد؛ لن أصف النسخة المحلية بأنها نسخة كاملة.</p></div>
 <div class="box"><h3>إدارة الجلسة</h3><p class="muted">استخدم تسجيل الخروج عند فتح النظام من جهاز مشترك.</p><button class="light" type="button" onclick="logoutMazaj()">تسجيل الخروج</button></div>
 <div id="settingsMsg" class="muted"></div></section>
 </main></div>
@@ -1761,6 +1761,51 @@ async function refreshSettingsCloud(){
   $('settingsConnection').textContent='متصل';
   msg('settingsSyncMsg','تم طلب تحديث بيانات النظام من السحابة. راجع حالة الأقسام إذا ظهر أي تنبيه تحميل.');
  }catch(error){$('settingsConnection').textContent='تعذر الاتصال';msg('settingsSyncMsg','فشل التحديث: '+(error.message||'تحقق من الإنترنت.'));}
+ finally{if(button)button.disabled=false;}
+}
+async function downloadCloudBackup(){
+ const status=$('cloudBackupMsg');
+ const button=document.querySelector('#settings button[onclick="downloadCloudBackup()"]');
+ const say=(text,ok=false)=>{
+  status.textContent=text;status.style.display='block';status.style.visibility='visible';
+  status.style.padding='10px 12px';status.style.marginTop='10px';status.style.borderRadius='8px';
+  status.style.background=ok?'#e8f7ef':'#fff0f0';status.style.color=ok?'#17633a':'#9b2525';status.style.fontWeight='700';
+ };
+ if(!supabaseClient){say('الاتصال السحابي غير متاح؛ لم يتم إنشاء نسخة.');return;}
+ if(button)button.disabled=true;
+ say('جارٍ التحقق من الجلسة وقراءة جداول السحابة…');
+ try{
+  const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();
+  if(sessionError)throw sessionError;
+  if(!session)throw new Error('انتهت جلسة الدخول. سجّل الدخول ثم أعد المحاولة.');
+  const tables=[
+   'customers','suppliers','products','purchases','purchase_items','sales','sale_items',
+   'customer_payments','supplier_payments','customer_payment_allocations','supplier_payment_allocations',
+   'production_batches','inventory_opening_balances','inventory_adjustments',
+   'cash_opening_balances','cash_transactions','cash_transaction_audit','expenses'
+  ];
+  const backup={app:'Mazaj',backup_type:'authenticated_full_cloud_export',version:1,created_at:new Date().toISOString(),user_id:session.user.id,tables:{}};
+  for(const table of tables){
+   let offset=0,rows=[];
+   while(true){
+    const {data,error}=await supabaseClient.from(table).select('*').range(offset,offset+999);
+    if(error)throw new Error('تعذر نسخ جدول '+table+': '+error.message);
+    const page=Array.isArray(data)?data:[];
+    rows.push(...page);
+    if(page.length<1000)break;
+    offset+=1000;
+   }
+   backup.tables[table]=rows;
+  }
+  backup.summary={table_count:tables.length,row_count:tables.reduce((n,t)=>n+backup.tables[t].length,0),counts:Object.fromEntries(tables.map(t=>[t,backup.tables[t].length]))};
+  const stamp=new Date().toISOString().replace(/[:.]/g,'-');
+  const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='mazaj-cloud-backup-'+stamp+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  say('اكتمل النسخ السحابي: '+backup.summary.row_count+' سجل من '+tables.length+' جدول. احتفظ بالملف في مكان آمن.',true);
+ }catch(error){say('لم تكتمل النسخة، ولم يتم تنزيل ملف ناقص: '+(error.message||'خطأ غير معروف'));}
  finally{if(button)button.disabled=false;}
 }
 function downloadBackup(){
