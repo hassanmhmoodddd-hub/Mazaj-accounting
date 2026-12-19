@@ -148,6 +148,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div id="productionCostPreview" class="production-preview"><strong>معاينة التكلفة والمخزون</strong><p class="muted" id="productionPreviewHint">أدخل البيانات لعرض تكلفة التشغيلة قبل الحفظ. هذه المعاينة لا تغيّر المخزون.</p><div class="production-preview-grid">
 <div class="preview-metric"><small>المخزون المتاح حالياً</small><strong id="previewAvailableStock">—</strong></div><div class="preview-metric"><small>تكلفة الخام الإجمالية</small><strong id="previewRawTotal">—</strong></div><div class="preview-metric"><small>مصاريف أخرى</small><strong id="previewOps">—</strong></div><div class="preview-metric"><small>أجور التحميص</small><strong id="previewLabor">—</strong></div><div class="preview-metric"><small>الطاقة والوقود</small><strong id="previewEnergy">—</strong></div><div class="preview-metric"><small>التعبئة والتغليف</small><strong id="previewPackaging">—</strong></div><div class="preview-metric"><small>إجمالي تكلفة التشغيلة</small><strong id="previewGrandTotal">—</strong></div><div class="preview-metric primary"><small>تكلفة كيلو الناتج</small><strong id="previewUnitCost">—</strong></div><div class="preview-metric"><small>الهدر بالوزن</small><strong id="previewWaste">—</strong></div><div class="preview-metric"><small>نسبة المردود</small><strong id="previewYield">—</strong></div><div class="preview-metric"><small>نسبة الفاقد</small><strong id="previewLossPct">—</strong></div></div></div>
 <div class="production-actions"><button class="action" id="productionSaveBtn" onclick="addProduction()">اعتماد وحفظ التشغيلة</button><span class="muted">لن يتغير المخزون إلا بعد الحفظ بنجاح.</span></div></div><h2 style="font-size:17px;color:var(--dark);margin:22px 0 10px">سجل تشغيلات الإنتاج</h2><div id="productionEditInline" class="box" style="display:none;margin:16px 0;scroll-margin-top:12px;overflow:visible"></div><div id="productionTable"></div><h2 style="font-size:17px;color:var(--dark);margin:22px 0 10px">تقارير الإنتاج والتحميص</h2><div class="box"><div class="grid"><div><label>من تاريخ</label><input id="productionReportFrom" type="date" lang="en-GB" dir="ltr"></div><div><label>إلى تاريخ</label><input id="productionReportTo" type="date" lang="en-GB" dir="ltr"></div><div><label>الصنف</label><select id="productionReportProduct"><option value="">كل الأصناف</option></select></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="action" type="button" onclick="showProductionReport()">عرض التقرير</button><button class="light" type="button" onclick="resetProductionReport()">إلغاء التصفية</button><button class="light" type="button" onclick="exportProductionReport()">تصدير التقرير إلى Excel</button></div><div id="productionReportResult" style="margin-top:14px"></div></div></section>
+<section id="mixing" class="view"><h1>تصنيع الخلطات</h1><div class="box"><h2 style="margin-top:0">تصنيع قلوبات مشكل</h2><p class="muted">أدخل مكونات كل خلطة وأوزانها في كل مرة. مجموع المكونات يساوي وزن الناتج، ويخصم النظام المكونات ويضيف الناتج للمخزون بعد الحفظ.</p><div class="grid"><div><label>تاريخ التصنيع</label><input id="mixDate" type="date" lang="en-GB" dir="ltr"></div><div><label>الصنف الناتج</label><select id="mixOutput"><option value="">اختر الصنف الناتج</option></select></div><div><label>العملة</label><select id="mixCurrency"><option value="ليرة سورية">ليرة سورية</option><option value="دولار أمريكي">دولار أمريكي</option></select></div></div><h3>مكونات الخلطة</h3><div id="mixLines"></div><button class="light" type="button" onclick="addMixLine()">+ إضافة مكوّن</button><div class="production-preview" style="margin-top:14px"><div class="grid"><div><small>مجموع المكونات / وزن الناتج</small><strong id="mixTotalWeight">0 كغ</strong></div><div><small>تكلفة الخلطة</small><strong id="mixTotalCost">0</strong></div></div></div><div style="margin-top:12px"><label>ملاحظات</label><input id="mixNotes" placeholder="اختياري"></div><button class="action" id="mixSaveBtn" type="button" onclick="saveMixBatch()" style="margin-top:14px">اعتماد وحفظ الخلطة</button></div><h2>سجل خلطات قلوبات مشكل</h2><div id="mixHistory"></div></section>
 <section id="expenses" class="view"><h1>إدارة المصروفات</h1>
 <div class="box expense-hero"><h2>متابعة مصروفات محمصة مزاج</h2><p>سجل المصروفات اليومية، راجع الإجماليات بشكل مستقل لكل عملة، وابحث واطبع أو صدّر النتائج حسب الفترة.</p></div>
 <div id="expenseStats" class="expense-stats"></div>
@@ -252,7 +253,7 @@ async function logoutMazaj(){
  try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;$('loginPassword').value='';}
  catch(error){alert('تعذر تسجيل الخروج. تحقق من الإنترنت.');}
 }
-let cloudPeople=[],cloudItems=[],cloudCashTransactions=[],cashAuditRows=[],cashOpeningBalances=[],openingInventory=[],inventoryAdjustments=[],cloudSales=[],cloudSalesInvoices=[],cloudPurchases=[],cloudPurchaseInvoices=[],cloudCustomerPayments=[],cloudSupplierPayments=[],cloudCustomerPaymentAllocations=[],cloudSupplierPaymentAllocations=[],cloudProductionBatches=[],cloudExpenses=[],cloudExpensesLoaded=false,cloudLoadInProgress=false,cloudLoadPromise=null,cloudExpensesLoadError='';
+let cloudPeople=[],cloudItems=[],cloudCashTransactions=[],cashAuditRows=[],cashOpeningBalances=[],openingInventory=[],inventoryAdjustments=[],cloudSales=[],cloudSalesInvoices=[],cloudPurchases=[],cloudPurchaseInvoices=[],cloudCustomerPayments=[],cloudSupplierPayments=[],cloudCustomerPaymentAllocations=[],cloudSupplierPaymentAllocations=[],cloudProductionBatches=[],cloudMixBatches=[],cloudMixBatchItems=[],cloudExpenses=[],cloudExpensesLoaded=false,cloudLoadInProgress=false,cloudLoadPromise=null,cloudExpensesLoadError='';
 function expenseCurrencyCode(value){return value==='دولار أمريكي'||value==='USD'?'USD':'SYP';}
 function expenseCurrencyLabel(value){return expenseCurrencyCode(value)==='USD'?'دولار أمريكي':'ليرة سورية';}
 function mapCloudExpense(row){return {...row,date:row.expense_date,type:row.title,amount:Number(row.amount||0),currency:expenseCurrencyLabel(row.currency),note:row.notes||''};}
@@ -343,6 +344,12 @@ async function loadCloudDataNow(){
   cloudSupplierPaymentAllocations=sa;
   cloudPurchaseInvoices=purchasesData;
   cloudProductionBatches=productionRows;
+  const [mixRows,mixItemsRows]=await Promise.all([
+   read('خلطات الإنتاج',supabaseClient.from('mix_batches').select('id,batch_no,mix_date,output_product_id,total_quantity,total_cost,currency,notes,created_at').order('mix_date',{ascending:false})),
+   read('مكونات الخلطات',supabaseClient.from('mix_batch_items').select('id,batch_id,product_id,quantity,unit_cost,total_cost,created_at'))
+  ]);
+  cloudMixBatchItems=mixItemsRows;
+  cloudMixBatches=mixRows.map(b=>({...b,items:mixItemsRows.filter(x=>String(x.batch_id)===String(b.id))}));
   cloudPurchases=purchasesData.flatMap(purchase=>{
    const supplier=suppliers.find(x=>x.id===purchase.supplier_id);
    const items=purchaseItems.filter(x=>x.purchase_id===purchase.id);
@@ -909,13 +916,31 @@ async function editAdjustmentCost(adjustmentId,productId){
 }
 
 function isProductionAfterOpening(b,o){if(!o)return true;return String(b.production_date||'')>String(o.count_date||'');}
+
+let mixLineCounter=0;
+function addMixLine(productId='',quantity='',unitCost=''){
+ const host=$('mixLines');if(!host)return;const id='mixLine'+(++mixLineCounter),row=document.createElement('div');row.className='grid';row.id=id;row.style.cssText='align-items:end;margin:8px 0;padding:10px;border:1px solid var(--border);border-radius:10px';
+ row.innerHTML='<div><label>الصنف المكوّن</label><select class="mix-product"><option value="">اختر الصنف</option>'+cloudItems.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select></div><div><label>الوزن (كغ)</label><input class="mix-qty" type="number" min="0" step=".001" placeholder="مثال: 5"></div><div><label>تكلفة الكيلو (اختياري)</label><input class="mix-cost" type="number" min="0" step=".01" placeholder="0"></div><div><button class="light" type="button" onclick="document.getElementById(\''+id+'\').remove();updateMixPreview()">حذف السطر</button></div>';
+ host.appendChild(row);row.querySelector('.mix-product').value=productId;row.querySelector('.mix-qty').value=quantity;row.querySelector('.mix-cost').value=unitCost;row.querySelectorAll('select,input').forEach(el=>el.addEventListener('input',updateMixPreview));updateMixPreview();
+}
+function readMixLines(){return [...document.querySelectorAll('#mixLines>div')].map(row=>({product_id:row.querySelector('.mix-product').value,quantity:Number(row.querySelector('.mix-qty').value||0),unit_cost:Number(row.querySelector('.mix-cost').value||0)})).filter(x=>x.product_id&&x.quantity>0);}
+function updateMixPreview(){const lines=readMixLines(),total=lines.reduce((n,x)=>n+x.quantity,0),cost=lines.reduce((n,x)=>n+x.quantity*x.unit_cost,0);if($('mixTotalWeight'))$('mixTotalWeight').textContent=total.toLocaleString('en-US',{maximumFractionDigits:3})+' كغ';if($('mixTotalCost'))$('mixTotalCost').textContent=cost.toLocaleString('en-US',{maximumFractionDigits:2})+' '+($('mixCurrency')?.value||'');}
+function renderMixHistory(){const host=$('mixHistory');if(!host)return;if(!cloudMixBatches.length){host.innerHTML='<div class="box muted">لا توجد خلطات مسجلة بعد.</div>';return;}host.innerHTML='<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الناتج</th><th>الوزن</th><th>المكونات</th><th>التكلفة</th><th>العملة</th></tr></thead><tbody>'+cloudMixBatches.map(b=>{const out=cloudItems.find(p=>String(p.id)===String(b.output_product_id));return '<tr><td>'+esc(b.mix_date)+'</td><td>'+esc(out?.name||'—')+'</td><td>'+Number(b.total_quantity||0).toLocaleString('en-US',{maximumFractionDigits:3})+' كغ</td><td>'+b.items.map(i=>{const p=cloudItems.find(x=>String(x.id)===String(i.product_id));return esc(p?.name||'صنف')+': '+Number(i.quantity||0).toLocaleString('en-US',{maximumFractionDigits:3})+' كغ';}).join('، ')+'</td><td>'+Number(b.total_cost||0).toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+esc(b.currency||'')+'</td></tr>';}).join('')+'</tbody></table></div>';}
+async function saveMixBatch(){
+ const date=$('mixDate')?.value||new Date().toISOString().slice(0,10),outputId=$('mixOutput')?.value,currency=$('mixCurrency')?.value,notes=$('mixNotes')?.value||'',lines=readMixLines(),total=lines.reduce((n,x)=>n+x.quantity,0);
+ if(!outputId||!lines.length||total<=0){alert('اختر الصنف الناتج وأدخل مكوّناً واحداً على الأقل مع وزن صحيح.');return;}if(lines.some(x=>x.product_id===outputId)){alert('لا يمكن أن يكون صنف الناتج أحد مكونات الخلطة نفسها.');return;}if(lines.some(x=>x.unit_cost<0||!Number.isFinite(x.unit_cost))){alert('تحقق من تكلفة كيلو كل مكوّن.');return;}const dup=lines.map(x=>x.product_id).filter((x,i,a)=>a.indexOf(x)!==i);if(dup.length){alert('لا تكرر الصنف نفسه في أكثر من سطر؛ اجمع وزنه في سطر واحد.');return;}
+ for(const line of lines){const p=cloudItems.find(x=>String(x.id)===String(line.product_id));const opening=openingInventory.filter(x=>String(x.product_id)===String(line.product_id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;const available=getCurrentItemStock(p,opening);if(line.quantity>available+0.000001){alert('المخزون غير كافٍ من '+p.name+'. المتوفر '+available.toFixed(3)+' كغ والمطلوب '+line.quantity.toFixed(3)+' كغ.');return;}}
+ const btn=$('mixSaveBtn');if(btn.disabled)return;btn.disabled=true;try{const {data,error}=await supabaseClient.rpc('create_mix_batch',{p_mix_date:date,p_output_product_id:outputId,p_total_quantity:Number(total.toFixed(3)),p_currency:currency,p_notes:notes,p_items:lines});if(error)throw error;await loadCloudData();renderAll();$('mixLines').innerHTML='';mixLineCounter=0;addMixLine();$('mixNotes').value='';alert('تم حفظ الخلطة بنجاح. تم خصم المكونات وإضافة وزن الناتج إلى المخزون.');}catch(error){console.error('Mazaj mix batch save error:',error);alert('لم يتم حفظ الخلطة: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}finally{btn.disabled=false;}
+}
+
 function getCurrentItemStock(product,opening){
  const base=Number(opening?.quantity||0);
  const bought=cloudPurchases.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,opening)).reduce((sum,x)=>sum+Number(x.qty||0),0);
  const sold=cloudSales.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,opening)).reduce((sum,x)=>sum+(x.unit==='ظرف'?(Number(x.qty||0)*Number(x.packageWeight||0)/1000):Number(x.qty||0)),0);
  const adjusted=inventoryAdjustments.filter(x=>String(x.product_id)===String(product.id)&&isAdjustmentAfterOpening(x,opening)).reduce((sum,x)=>sum+Number(x.quantity_change||0),0);
  const produced=cloudProductionBatches.filter(x=>x.is_test!==true&&isProductionAfterOpening(x,opening)).reduce((sum,x)=>sum+(String(x.output_product_id)===String(product.id)?Number(x.roasted_quantity||0):0)-(String(x.raw_product_id)===String(product.id)?Number(x.raw_quantity||0):0),0);
- return base+bought-sold+adjusted+produced;
+ const mixed=cloudMixBatches.filter(x=>!opening||String(x.mix_date||'')>String(opening.count_date||'')).reduce((sum,b)=>sum+(String(b.output_product_id)===String(product.id)?Number(b.total_quantity||0):0)-b.items.filter(i=>String(i.product_id)===String(product.id)).reduce((n,i)=>n+Number(i.quantity||0),0),0);
+ return base+bought-sold+adjusted+produced+mixed;
 }
 function renderCloudItems(){
  const host=$('itemsTable'),stats=$('inventoryQuickStats');
@@ -1766,6 +1791,9 @@ function renderAll(){
  $('invProduct').innerHTML='<option value="">اختر الصنف</option>'+cloudItems.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' ('+esc(x.unit||'—')+')</option>').join('');
  renderOpeningInventory();
  renderCloudItems();
+  if($('mixOutput')){$('mixOutput').innerHTML='<option value="">اختر الصنف الناتج</option>'+cloudItems.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('');const preferred=cloudItems.find(p=>String(p.name).trim()==='قلوبات مشكل');if(preferred)$('mixOutput').value=preferred.id;}
+  renderMixHistory();
+  if($('mixLines')&&$('mixLines').children.length===0)addMixLine();
   const prodOpts='<option value="">اختر الصنف</option>'+cloudItems.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' ('+esc(p.unit||'')+')</option>').join('');$('rRaw').innerHTML=prodOpts;
    $('productionReportProduct').innerHTML='<option value="">كل الأصناف</option>'+cloudItems.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('');
    const batches=cloudProductionBatches.slice().sort((a,b)=>String(b.production_date||'').localeCompare(String(a.production_date||''))),operationalBatches=batches.filter(x=>x.is_test!==true);
@@ -1882,7 +1910,7 @@ async function downloadCloudBackup(){
   const tables=[
    'customers','suppliers','products','purchases','purchase_items','sales','sale_items',
    'customer_payments','supplier_payments','customer_payment_allocations','supplier_payment_allocations',
-   'production_batches','inventory_opening_balances','inventory_adjustments',
+   'production_batches','mix_batches','mix_batch_items','inventory_opening_balances','inventory_adjustments',
    'cash_opening_balances','cash_transactions','cash_transaction_audit','expenses',
    'profiles','stock_movements','roast_batches','exchange_rates','cash_reconciliations','mazaj_settings'
   ];
@@ -1933,7 +1961,7 @@ async function verifyCloudBackupFile(){
  if(button)button.disabled=true;say('جارٍ قراءة الملف وفحص بنيته دون تعديل قاعدة البيانات…');
  try{
   const raw=await file.text(),backup=JSON.parse(raw);
-  const expected=['customers','suppliers','products','purchases','purchase_items','sales','sale_items','customer_payments','supplier_payments','customer_payment_allocations','supplier_payment_allocations','production_batches','inventory_opening_balances','inventory_adjustments','cash_opening_balances','cash_transactions','cash_transaction_audit','expenses','profiles','stock_movements','roast_batches','exchange_rates','cash_reconciliations','mazaj_settings'];
+  const expected=['mix_batches','mix_batch_items','customers','suppliers','products','purchases','purchase_items','sales','sale_items','customer_payments','supplier_payments','customer_payment_allocations','supplier_payment_allocations','production_batches','mix_batches','mix_batch_items','inventory_opening_balances','inventory_adjustments','cash_opening_balances','cash_transactions','cash_transaction_audit','expenses','profiles','stock_movements','roast_batches','exchange_rates','cash_reconciliations','mazaj_settings'];
   if(backup.app!=='Mazaj'||backup.backup_type!=='authenticated_full_cloud_export'||!backup.tables||typeof backup.tables!=='object')throw new Error('هذا ليس ملف النسخة السحابية الكاملة المعتمد لنظام مزاج.');
   const missing=expected.filter(t=>!Array.isArray(backup.tables[t]));
   if(missing.length)throw new Error('الملف ناقص الجداول التالية: '+missing.join('، '));
