@@ -24,14 +24,18 @@ jobs:
           java-version: '17'
 
       - name: Restore stable Mazaj signing key
-        if: ${{ secrets.MAZAJ_SIGNING_BUNDLE_BASE64 != '' }}
         env:
           MAZAJ_SIGNING_BUNDLE_BASE64: ${{ secrets.MAZAJ_SIGNING_BUNDLE_BASE64 }}
         run: |
-          echo "$MAZAJ_SIGNING_BUNDLE_BASE64" | base64 --decode > /tmp/mazaj-signing-bundle.zip
-          unzip -o /tmp/mazaj-signing-bundle.zip -d android/app
-          test -f android/app/mazaj-upload.jks
-          test -f android/app/key.properties
+          if [ -n "$MAZAJ_SIGNING_BUNDLE_BASE64" ]; then
+            echo "$MAZAJ_SIGNING_BUNDLE_BASE64" | base64 --decode > /tmp/mazaj-signing-bundle.zip
+            unzip -o /tmp/mazaj-signing-bundle.zip -d android/app
+            test -f android/app/mazaj-upload.jks
+            test -f android/app/key.properties
+            echo "Stable Mazaj signing key restored."
+          else
+            echo "Signing secret not added yet; building temporary debug-signed APK."
+          fi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
