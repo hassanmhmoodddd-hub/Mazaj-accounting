@@ -230,7 +230,7 @@ async function logoutMazaj(){
  try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;$('loginPassword').value='';}
  catch(error){alert('تعذر تسجيل الخروج. تحقق من الإنترنت.');}
 }
-let cloudPeople=[],cloudItems=[],cloudCashTransactions=[],cashAuditRows=[],cashOpeningBalances=[],openingInventory=[],inventoryAdjustments=[],cloudSales=[],cloudSalesInvoices=[],cloudPurchases=[],cloudPurchaseInvoices=[],cloudCustomerPayments=[],cloudSupplierPayments=[],cloudCustomerPaymentAllocations=[],cloudSupplierPaymentAllocations=[],cloudProductionBatches=[],cloudExpenses=[],cloudExpensesLoaded=false,cloudLoadInProgress=false;
+let cloudPeople=[],cloudItems=[],cloudCashTransactions=[],cashAuditRows=[],cashOpeningBalances=[],openingInventory=[],inventoryAdjustments=[],cloudSales=[],cloudSalesInvoices=[],cloudPurchases=[],cloudPurchaseInvoices=[],cloudCustomerPayments=[],cloudSupplierPayments=[],cloudCustomerPaymentAllocations=[],cloudSupplierPaymentAllocations=[],cloudProductionBatches=[],cloudExpenses=[],cloudExpensesLoaded=false,cloudLoadInProgress=false,cloudLoadPromise=null,cloudExpensesLoadError='';
 function expenseCurrencyCode(value){return value==='دولار أمريكي'||value==='USD'?'USD':'SYP';}
 function expenseCurrencyLabel(value){return expenseCurrencyCode(value)==='USD'?'دولار أمريكي':'ليرة سورية';}
 function mapCloudExpense(row){return {...row,date:row.expense_date,type:row.title,amount:Number(row.amount||0),currency:expenseCurrencyLabel(row.currency),note:row.notes||''};}
