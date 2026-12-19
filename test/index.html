@@ -60,7 +60,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <button type="button" data-view="sales" onclick="showView('sales')">المبيعات</button><button type="button" data-view="purchases" onclick="showView('purchases')">المشتريات</button><button type="button" data-view="payments" onclick="showView('payments')">الدفعات</button>
 <button type="button" data-view="people" onclick="showView('people')">الزبائن والموردون</button><button type="button" data-view="balances" onclick="showView('balances')">الأرصدة والديون</button><button type="button" data-view="items" onclick="showView('items')">الأصناف والمخزون</button>
 <button type="button" data-view="inventory" onclick="showView('inventory')">جرد المخزون</button>
-<button type="button" data-view="production" onclick="showView('production')">التحميص والإنتاج</button><button type="button" data-view="expenses" onclick="showView('expenses')">المصروفات</button>
+<button type="button" data-view="production" onclick="showView('production')">التحميص والإنتاج</button><button type="button" data-view="mixing" onclick="showView('mixing')">تصنيع الخلطات</button><button type="button" data-view="expenses" onclick="showView('expenses')">المصروفات</button>
 <button type="button" data-view="cash" onclick="showView('cash')">حركة الصندوق</button><button type="button" data-view="settings" onclick="showView('settings')">الإعدادات</button>
 </nav>
 <main>
@@ -1961,7 +1961,7 @@ async function verifyCloudBackupFile(){
  if(button)button.disabled=true;say('جارٍ قراءة الملف وفحص بنيته دون تعديل قاعدة البيانات…');
  try{
   const raw=await file.text(),backup=JSON.parse(raw);
-  const expected=['mix_batches','mix_batch_items','customers','suppliers','products','purchases','purchase_items','sales','sale_items','customer_payments','supplier_payments','customer_payment_allocations','supplier_payment_allocations','production_batches','mix_batches','mix_batch_items','inventory_opening_balances','inventory_adjustments','cash_opening_balances','cash_transactions','cash_transaction_audit','expenses','profiles','stock_movements','roast_batches','exchange_rates','cash_reconciliations','mazaj_settings'];
+  const expected=['mix_batches','mix_batch_items','customers','suppliers','products','purchases','purchase_items','sales','sale_items','customer_payments','supplier_payments','customer_payment_allocations','supplier_payment_allocations','production_batches','inventory_opening_balances','inventory_adjustments','cash_opening_balances','cash_transactions','cash_transaction_audit','expenses','profiles','stock_movements','roast_batches','exchange_rates','cash_reconciliations','mazaj_settings'];
   if(backup.app!=='Mazaj'||backup.backup_type!=='authenticated_full_cloud_export'||!backup.tables||typeof backup.tables!=='object')throw new Error('هذا ليس ملف النسخة السحابية الكاملة المعتمد لنظام مزاج.');
   const missing=expected.filter(t=>!Array.isArray(backup.tables[t]));
   if(missing.length)throw new Error('الملف ناقص الجداول التالية: '+missing.join('، '));
