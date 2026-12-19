@@ -1,0 +1,42 @@
+name: Build Mazaj Independent Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/android-independent-apk.yml'
+      - 'android/**'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare independent app identity
+        working-directory: android
+        run: |
+          sed -i "s/applicationId .*/applicationId 'com.mazaj.accounting.independent'/" app/build.gradle
+          sed -i "s/versionCode .*/versionCode 1/" app/build.gradle
+          sed -i "s/versionName .*/versionName '1.0.5'/" app/build.gradle
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon clean assembleDebug
+      - name: Verify APK
+        run: |
+          test -s android/app/build/outputs/apk/debug/app-debug.apk
+          apksigner verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mazaj-independent-android-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
