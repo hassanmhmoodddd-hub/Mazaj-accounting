@@ -188,7 +188,8 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>سعر الدولار المرجعي بالليرة</label><input id="exchange" type="number" min="0" step="0.01" value="0"><small class="muted">قيمة مرجعية للتوثيق؛ لا تغيّر أرصدة أو فواتير سابقة.</small></div>
 </div><button class="action" id="saveSettingsBtn" type="button">حفظ بيانات المنشأة</button></div>
 <div class="box"><h3>الاتصال والمزامنة</h3><p class="muted">تحديث البيانات المعروضة من قاعدة البيانات السحابية دون حذف أو تعديل أي سجل.</p><button class="light" type="button" onclick="refreshSettingsCloud()">تحديث الاتصال والبيانات</button><p id="settingsSyncMsg" class="muted"></p></div>
-<div class="box"><h3>النسخ الاحتياطي</h3><p class="muted">هذه هي النسخة المعتمدة لحماية بيانات محمصة مزاج: تُقرأ السجلات مباشرة من قاعدة Supabase السحابية بعد التحقق من تسجيل الدخول.</p><button class="action" type="button" onclick="downloadCloudBackup()">تنزيل النسخة الاحتياطية الكاملة من السحابة (JSON)</button><p id="cloudBackupMsg" class="muted" aria-live="polite"></p><details style="margin-top:12px"><summary>خيارات إضافية — نسخة محلية محدودة</summary><p class="notice">هذه النسخة تشمل ذاكرة هذا الجهاز فقط، ولا تشمل فواتير أو سجلات قاعدة البيانات السحابية. لا تستخدمها كنسخة احتياطية رئيسية.</p><button class="light" type="button" onclick="downloadBackup()">تنزيل نسخة بيانات الجهاز فقط (JSON)</button></details><p class="notice">استعادة النسخة السحابية إلى قاعدة البيانات غير مفعّلة حالياً. احتفظ بالملف في مكان آمن، ولا تستورده يدوياً أو تعدّل محتواه.</p></div>
+<div class="box"><h3>النسخ الاحتياطي</h3><p class="muted">هذه هي النسخة المعتمدة لحماية بيانات محمصة مزاج: تُقرأ السجلات مباشرة من قاعدة Supabase السحابية بعد التحقق من تسجيل الدخول.</p><button class="action" type="button" onclick="downloadCloudBackup()">تنزيل النسخة الاحتياطية الكاملة من السحابة (JSON)</button><p id="cloudBackupMsg" class="muted" aria-live="polite"></p><details style="margin-top:12px"><summary>خيارات إضافية — نسخة محلية محدودة</summary><p class="notice">هذه النسخة تشمل ذاكرة هذا الجهاز فقط، ولا تشمل فواتير أو سجلات قاعدة البيانات السحابية. لا تستخدمها كنسخة احتياطية رئيسية.</p><button class="light" type="button" onclick="downloadBackup()">تنزيل نسخة بيانات الجهاز فقط (JSON)</button></details><div class="box" style="margin-top:12px"><h3>سجل النسخ الاحتياطية</h3><p class="muted">يسجل هذا الجهاز آخر النسخ التي تم تجهيزها للتنزيل. السجل محلي على هذا الجهاز ولا يُعد بديلاً عن ملف النسخة.</p><div id="backupHistory" class="muted">لم تُسجل نسخة على هذا الجهاز بعد.</div></div>
+<div class="box" style="margin-top:12px"><h3>فحص ملف نسخة قبل الاستعادة</h3><p class="muted">افحص الملف وتأكد من بنيته وحساب المستخدم وعدد السجلات قبل أي استعادة. هذا الفحص لا يكتب إلى قاعدة البيانات ولا يستعيد البيانات.</p><input id="backupVerifyFile" type="file" accept=".json,application/json"><button class="light" type="button" id="verifyBackupBtn" onclick="verifyCloudBackupFile()">فحص ملف النسخة بأمان</button><p id="backupVerifyMsg" class="muted" aria-live="polite"></p><p class="notice">الاستعادة الفعلية ما زالت متوقفة لحماية بياناتك؛ يلزم إعداد مشروع Supabase تجريبي مستقل واختبار الاستعادة عليه أولاً.</p></div></div>
 <div class="box"><h3>إدارة الجلسة</h3><p class="muted">استخدم تسجيل الخروج عند فتح النظام من جهاز مشترك.</p><button class="light" type="button" onclick="logoutMazaj()">تسجيل الخروج</button></div>
 <div id="settingsMsg" class="muted"></div></section>
 </main></div>
@@ -1805,8 +1806,45 @@ async function downloadCloudBackup(){
   a.href=url;a.download='mazaj-cloud-backup-'+stamp+'.json';
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1500);
+  saveBackupHistory({created_at:backup.created_at,row_count:backup.summary.row_count,table_count:tables.length,file_name:a.download});
   say('اكتمل النسخ السحابي: '+backup.summary.row_count+' سجل من '+tables.length+' جدول. احتفظ بالملف في مكان آمن.',true);
  }catch(error){say('لم تكتمل النسخة، ولم يتم تنزيل ملف ناقص: '+(error.message||'خطأ غير معروف'));}
+ finally{if(button)button.disabled=false;}
+}
+function readBackupHistory(){
+ try{const rows=JSON.parse(localStorage.getItem('mazaj_backup_history')||'[]');return Array.isArray(rows)?rows:[];}catch(_){return [];}
+}
+function renderBackupHistory(){
+ const el=$('backupHistory');if(!el)return;
+ const rows=readBackupHistory();
+ el.innerHTML=rows.length?rows.slice(0,5).map((x,i)=>'<div style="padding:8px 0;border-bottom:1px solid var(--line)"><strong>'+(i===0?'آخر نسخة: ':'نسخة: ')+esc(new Date(x.created_at).toLocaleString('ar'))+'</strong><div class="muted">'+Number(x.row_count||0)+' سجل من '+Number(x.table_count||0)+' جدول — '+esc(x.file_name||'ملف JSON')+'</div></div>').join(''):'لم تُسجل نسخة على هذا الجهاز بعد.';
+}
+function saveBackupHistory(meta){
+ const rows=readBackupHistory();
+ rows.unshift({...meta,saved_at:new Date().toISOString()});
+ try{localStorage.setItem('mazaj_backup_history',JSON.stringify(rows.slice(0,10)));renderBackupHistory();}
+ catch(error){console.warn('تعذر حفظ سجل النسخ على هذا الجهاز:',error);}
+}
+async function verifyCloudBackupFile(){
+ const input=$('backupVerifyFile'),status=$('backupVerifyMsg'),button=$('verifyBackupBtn');
+ const say=(message,ok=false)=>{status.textContent=message;status.style.padding='10px';status.style.borderRadius='8px';status.style.background=ok?'#e8f7ef':'#fff0f0';status.style.color=ok?'#17633a':'#9b2525';};
+ const file=input?.files?.[0];if(!file){say('اختر ملف JSON أولاً.');return;}
+ if(button)button.disabled=true;say('جارٍ قراءة الملف وفحص بنيته دون تعديل قاعدة البيانات…');
+ try{
+  const raw=await file.text(),backup=JSON.parse(raw);
+  const expected=['customers','suppliers','products','purchases','purchase_items','sales','sale_items','customer_payments','supplier_payments','customer_payment_allocations','supplier_payment_allocations','production_batches','inventory_opening_balances','inventory_adjustments','cash_opening_balances','cash_transactions','cash_transaction_audit','expenses'];
+  if(backup.app!=='Mazaj'||backup.backup_type!=='authenticated_full_cloud_export'||!backup.tables||typeof backup.tables!=='object')throw new Error('هذا ليس ملف النسخة السحابية الكاملة المعتمد لنظام مزاج.');
+  const missing=expected.filter(t=>!Array.isArray(backup.tables[t]));
+  if(missing.length)throw new Error('الملف ناقص الجداول التالية: '+missing.join('، '));
+  const counts=Object.fromEntries(expected.map(t=>[t,backup.tables[t].length]));
+  const total=Object.values(counts).reduce((a,b)=>a+b,0);
+  if(!backup.summary||backup.summary.table_count!==expected.length||backup.summary.row_count!==total)throw new Error('ملخص عدد الجداول أو السجلات لا يطابق محتوى الملف.');
+  const {data:{session},error}=await supabaseClient.auth.getSession();if(error)throw error;
+  if(!session)throw new Error('سجّل الدخول أولاً للتحقق من ملكية النسخة.');
+  if(backup.user_id!==session.user.id)throw new Error('النسخة تخص حساباً مختلفاً عن الحساب المسجل حالياً.');
+  if(!counts.products)throw new Error('النسخة لا تحتوي أصنافاً؛ تم رفضها كنسخة غير مكتملة.');
+  say('اجتاز الملف الفحص البنيوي: '+expected.length+' جدولاً و'+total+' سجلاً، والحساب مطابق. لم تتم الاستعادة ولم تتغير قاعدة البيانات.',true);
+ }catch(error){say('فشل فحص النسخة: '+(error.message||'ملف غير صالح')+'. لم يتم إجراء أي تغيير.');}
  finally{if(button)button.disabled=false;}
 }
 function downloadBackup(){
@@ -1817,6 +1855,7 @@ function downloadBackup(){
 }
 renderAll();
 loadSettings();
+renderBackupHistory();
 document.getElementById('saveSettingsBtn')?.addEventListener('click',function(){
  saveSettings();
 });
