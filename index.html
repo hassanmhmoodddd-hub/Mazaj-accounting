@@ -1792,7 +1792,7 @@ function renderAll(){
  renderCloudItems();
   if($('mixOutput')){$('mixOutput').innerHTML='<option value="">اختر الصنف الناتج</option>'+cloudItems.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('');const preferred=cloudItems.find(p=>String(p.name).trim()==='قلوبات مشكل');if(preferred)$('mixOutput').value=preferred.id;}
   renderMixHistory();
-  if($('mixLines')&&$('mixLines').children.length===0)addMixLine();
+  if(cloudItems.length&&$('mixLines')&&$('mixLines').children.length===0)addMixLine();
   const prodOpts='<option value="">اختر الصنف</option>'+cloudItems.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' ('+esc(p.unit||'')+')</option>').join('');$('rRaw').innerHTML=prodOpts;
    $('productionReportProduct').innerHTML='<option value="">كل الأصناف</option>'+cloudItems.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('');
    const batches=cloudProductionBatches.slice().sort((a,b)=>String(b.production_date||'').localeCompare(String(a.production_date||''))),operationalBatches=batches.filter(x=>x.is_test!==true);
