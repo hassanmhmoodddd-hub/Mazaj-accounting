@@ -1734,11 +1734,21 @@ function loadSettings(){
  $('settingsConnection').textContent=supabaseClient?'متاح — بانتظار المزامنة':'غير متاح';
 }
 function saveSettings(){
+ const status=$('settingsMsg');
+ const showStatus=(text,ok=false)=>{
+  status.textContent=text;status.style.display='block';status.style.visibility='visible';
+  status.style.padding='10px 12px';status.style.marginTop='12px';status.style.borderRadius='8px';
+  status.style.background=ok?'#e8f7ef':'#fff0f0';status.style.color=ok?'#17633a':'#9b2525';status.style.fontWeight='700';
+ };
  const business=v('businessName'),exchangeText=v('exchange'),exchange=Number(exchangeText);
- if(!business){msg('settingsMsg','يرجى إدخال اسم النشاط التجاري.');return;}
- if(!Number.isFinite(exchange)||exchange<0){msg('settingsMsg','أدخل سعر صرف صحيحاً، صفراً أو أكبر.');return;}
- try{localStorage.setItem('mazaj_business',business);localStorage.setItem('mazaj_exchange',String(exchange));$('settingsBusinessSummary').textContent=business;msg('settingsMsg','تم حفظ بيانات المنشأة على هذا الجهاز بنجاح.');}
- catch(error){msg('settingsMsg','تعذر حفظ الإعدادات: '+(error.message||'مساحة التخزين غير كافية.'));}
+ if(!business){showStatus('يرجى إدخال اسم النشاط التجاري.');return;}
+ if(!Number.isFinite(exchange)||exchange<0){showStatus('أدخل سعر صرف صحيحاً، صفراً أو أكبر.');return;}
+ try{
+  localStorage.setItem('mazaj_business',business);
+  localStorage.setItem('mazaj_exchange',String(exchange));
+  $('settingsBusinessSummary').textContent=business;
+  showStatus('تم حفظ بيانات المنشأة على هذا الجهاز بنجاح.',true);
+ }catch(error){showStatus('تعذر حفظ الإعدادات: '+(error.message||'مساحة التخزين غير كافية.'));}
 }
 async function refreshSettingsCloud(){
  const button=document.querySelector('#settings button[onclick="refreshSettingsCloud()"]');
