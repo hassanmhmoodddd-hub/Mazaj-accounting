@@ -19,7 +19,7 @@ import android.content.Intent;
 import android.net.Uri;
 
 public class MainActivity extends Activity {
-    private static final String APP_URL = "https://hassanmhmoodddd-hub.github.io/Mazaj-accounting/";
+    private static final String APP_URL = "https://hassanmhmoodddd-hub.github.io/Mazaj-accounting/pro/";
     private WebView webView;
     private ProgressBar loadingBar;
 
