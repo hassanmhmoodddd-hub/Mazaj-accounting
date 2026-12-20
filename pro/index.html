@@ -292,6 +292,8 @@ async function loginMazaj(){
   msgBox.textContent='فشل الدخول: '+(error&&error.message?error.message:'خطأ غير معروف')+' — جرّب تحديث الصفحة.';
  }finally{btn.disabled=false;}
 }
+// Explicitly expose the handler for Android WebView.
+window.loginMazaj = loginMazaj;
 // Login click is wired by the isolated recovery handler after this script.
 
 async function checkMazajSession(){
