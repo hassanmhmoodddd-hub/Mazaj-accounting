@@ -292,8 +292,7 @@ async function loginMazaj(){
   msgBox.textContent='فشل الدخول: '+(error&&error.message?error.message:'خطأ غير معروف')+' — جرّب تحديث الصفحة.';
  }finally{btn.disabled=false;}
 }
-const loginButtonElement=document.getElementById('loginButton');
-if(loginButtonElement) loginButtonElement.addEventListener('click', loginMazaj);
+// Login click is wired by the isolated recovery handler after this script.
 
 async function checkMazajSession(){
  if(!supabaseClient){showApp(false);$('loginMsg').textContent='خدمة الدخول لم تُحمّل. افحص الإنترنت وحدّث الصفحة.';return;}
@@ -2107,6 +2106,26 @@ document.getElementById('saveSettingsBtn')?.addEventListener('click',function(){
  saveSettings();
 });
 checkMazajSession();
+</script>
+<script>
+(function(){
+ const button=document.getElementById('loginButton');
+ const message=document.getElementById('loginMsg');
+ if(!button||!message)return;
+ window.addEventListener('error',function(e){
+   if(message.textContent==='') message.textContent='حدث خطأ داخل التطبيق أثناء تشغيل صفحة الدخول. حدّث الصفحة وحاول مجدداً.';
+ });
+ button.addEventListener('click',function(){
+   if(typeof window.loginMazaj==='function'){
+     window.loginMazaj();
+   }else{
+     message.textContent='تعذر تشغيل وحدة تسجيل الدخول. أعد فتح التطبيق؛ إذا تكررت المشكلة فهذه مشكلة تحميل برمجي وليست كلمة المرور.';
+   }
+ });
+ document.getElementById('loginPassword').addEventListener('keydown',function(e){
+   if(e.key==='Enter')button.click();
+ });
+})();
 </script>
 </body>
 </html>
