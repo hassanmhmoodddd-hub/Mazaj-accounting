@@ -1,0 +1,1 @@
+Rebuild independent Mazaj Android APK 1.0.5 after Gradle setup fix.
