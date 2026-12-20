@@ -1761,7 +1761,36 @@ function printSaleInvoice(id){
  const e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),m=n=>Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),d=x=>{const a=String(x||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return a?a[3]+'/'+a[2]+'/'+a[1]:x||'—';};
  const lines=rows.map(x=>{const q=Number(x.qty||0),w=Number(x.packageWeight||0),unit=x.unit||'كغ';return '<tr><td>'+e(x.item)+'</td><td>'+e(q+' '+unit)+'</td><td>'+e(unit==='ظرف'?'وزن الظرف '+w+'غ، الوزن الإجمالي '+(q*w/1000).toFixed(3)+' كغ':'—')+'</td><td>'+m(x.unitPrice)+'</td><td>'+m(x.lineTotal??q*x.unitPrice)+'</td></tr>';}).join('');
  const win=window.open('','_blank','width=850,height=700');if(!win){alert('اسمح بالنوافذ المنبثقة للطباعة.');return;}
- win.document.write('<html lang="ar" dir="rtl"><meta charset="utf-8"><title>فاتورة '+e(sale.no)+'</title><style>body{font-family:Tahoma;margin:25px;color:#183b37}.head{text-align:center;border-bottom:3px solid #176f69}table{width:100%;border-collapse:collapse;margin:20px 0}td,th{border:1px solid #ccd9d5;padding:10px;text-align:right}th{background:#eaf4f1}.meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}.meta div{padding:9px;background:#f1f7f5}</style><body><div class="head"><h1>محمصة مزاج</h1>فاتورة مبيعات</div><div class="meta"><div>رقم الفاتورة: '+e(sale.no||'—')+'</div><div>التاريخ: <span dir="ltr">'+e(d(sale.date))+'</span></div><div>الزبون: '+e(sale.person)+'</div><div>الهاتف: '+e(customer?.phone||'—')+'</div><div>نوع البيع: '+e(sale.type)+'</div><div>العملة: '+e(sale.currency)+'</div></div><table><thead><tr><th>الصنف</th><th>الكمية</th><th>تفاصيل الوزن</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead><tbody>'+lines+'</tbody></table><h3>الإجمالي: '+m(total)+' '+e(sale.currency)+'</h3><p>المدفوع المخصص: '+m(allocated)+' — المتبقي: '+m(remaining)+'</p><button onclick="window.print()">طباعة / PDF</button></body></html>');win.document.close();win.focus();
+ win.document.write('<html lang="ar" dir="rtl"><meta charset="utf-8"><title>فاتورة '+e(sale.no)+'</title><style>body{font-family:Tahoma;margin:25px;color:#183b37}.head{text-align:center;border-bottom:3px solid #176f69}table{width:100%;border-collapse:collapse;margin:20px 0}td,th{border:1px solid #ccd9d5;padding:10px;text-align:right}th{background:#eaf4f1}.meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}.meta div{padding:9px;background:#f1f7f5}
+/* Mobile typography refinement — readable Arabic without horizontal overflow */
+html{font-size:16px;text-size-adjust:100%;-webkit-text-size-adjust:100%}
+body{font-family:system-ui,-apple-system,"Noto Sans Arabic",Tahoma,Arial,sans-serif;font-size:15px;line-height:1.55}
+button,input,select,textarea{font-family:inherit;line-height:1.45}
+label{font-size:14px;line-height:1.5}
+th,td{font-size:13px;line-height:1.5}
+@media(max-width:720px){
+ body{font-size:15px}
+ main{padding:10px}
+ h1{font-size:20px;line-height:1.4}
+ h2{line-height:1.4}
+ label{font-size:13px}
+ input,select,textarea{font-size:16px;min-height:44px;padding:10px}
+ button.action,button.light,nav button{font-size:14px;line-height:1.4}
+ .card small,.muted{font-size:13px;line-height:1.55}
+ .card strong{font-size:18px;line-height:1.35}
+ th,td{font-size:13px;padding:9px 8px}
+ .pro-welcome p{font-size:14px;line-height:1.7}
+ .pro-shortcuts button{font-size:13px}
+}
+@media(max-width:390px){
+ body{font-size:14px}
+ main{padding:9px}
+ h1{font-size:19px}
+ .card,.box{padding:10px}
+ .card strong{font-size:17px}
+ nav button{font-size:13px;padding:9px 11px}
+}
+</style><body><div class="head"><h1>محمصة مزاج</h1>فاتورة مبيعات</div><div class="meta"><div>رقم الفاتورة: '+e(sale.no||'—')+'</div><div>التاريخ: <span dir="ltr">'+e(d(sale.date))+'</span></div><div>الزبون: '+e(sale.person)+'</div><div>الهاتف: '+e(customer?.phone||'—')+'</div><div>نوع البيع: '+e(sale.type)+'</div><div>العملة: '+e(sale.currency)+'</div></div><table><thead><tr><th>الصنف</th><th>الكمية</th><th>تفاصيل الوزن</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead><tbody>'+lines+'</tbody></table><h3>الإجمالي: '+m(total)+' '+e(sale.currency)+'</h3><p>المدفوع المخصص: '+m(allocated)+' — المتبقي: '+m(remaining)+'</p><button onclick="window.print()">طباعة / PDF</button></body></html>');win.document.close();win.focus();
 }
 function formatSalesDateInput(input,targetId){
  const digits=String(input.value||'').replace(/\D/g,'').slice(0,8);
