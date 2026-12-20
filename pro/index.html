@@ -282,9 +282,11 @@ async function loginMazaj(){
  if(!supabaseClient){msgBox.textContent='تعذر تحميل خدمة الدخول. تأكد من الإنترنت ثم حدّث الصفحة.';return;}
  btn.disabled=true;msgBox.textContent='جارٍ تسجيل الدخول...';
  try{
-  const {error}=await supabaseClient.auth.signInWithPassword({email,password});
+  const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
   if(error)throw error;
+  if(!data || !data.session)throw new Error('لم يتم إنشاء جلسة دخول صالحة.');
   msgBox.textContent='تم تسجيل الدخول بنجاح.';
+  showApp(true);
  }catch(error){
   console.error('Mazaj login error:',error);
   msgBox.textContent='فشل الدخول: '+(error&&error.message?error.message:'خطأ غير معروف')+' — جرّب تحديث الصفحة.';
