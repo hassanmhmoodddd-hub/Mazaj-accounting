@@ -26,9 +26,9 @@ jobs:
       - name: Prepare professional app identity
         working-directory: android
         run: |
-          sed -i "s/applicationId .*/applicationId 'com.mazaj.accounting.professional112'/" app/build.gradle
-          sed -i "s/versionCode .*/versionCode 3/" app/build.gradle
-          sed -i "s/versionName .*/versionName '1.1.2'/" app/build.gradle
+          sed -i "s/applicationId .*/applicationId 'com.mazaj.accounting.professional113'/" app/build.gradle
+          sed -i "s/versionCode .*/versionCode 4/" app/build.gradle
+          sed -i "s/versionName .*/versionName '1.1.3'/" app/build.gradle
           sed -i 's/مزاج – المحاسبة/مزاج الاحترافي/' app/src/main/AndroidManifest.xml
       - name: Build APK
         working-directory: android
@@ -40,7 +40,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: mazaj-professional-1.1.2-apk
+          name: mazaj-professional-1.1.3-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
