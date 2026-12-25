@@ -1753,7 +1753,7 @@ async function buildStatementPng(person,kind,list){
  ctx.fillText('محمصة مزاج • كشف حساب صادر من النظام المحاسبي',width/2,footerY);
  return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('تعذر إنشاء صورة الكشف')),'image/png'));
 }
-async function shareStatementWhatsApp(){
+async async function shareStatementWhatsApp(){
  const kind=$('statementKind')?.value||'customer',selection=$('statementPerson')?.value||'',currencyFilter=accountCurrencyKey($('statementCurrency')?.value||'');
  const [selectedKind,personId]=selection.split(':',2);const person=selectedKind===kind&&personId?cloudPeople.find(x=>String(x.id)===String(personId)&&x.type===(kind==='customer'?'زبون':'مورد')):null;const note=$('shareStatementMsg');if(!person){if(note)note.textContent='اختر الحساب أولاً.';return;}
  const movements=[];
@@ -1763,14 +1763,15 @@ async function shareStatementWhatsApp(){
  if(note)note.textContent='جارٍ تجهيز صورة كشف الحساب...';
  try{
   const blob=await buildStatementPng(person,kind,list);
-  const file=new File([blob],'Mazaj-Statement.png',{type:'image/png'});
-  if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){
-   await navigator.share({files:[file],title:'كشف حساب '+person.name,text:'كشف حساب '+person.name+' من محمصة مزاج'});
-   if(note)note.textContent='تم فتح قائمة المشاركة بالصورة. اختر واتساب ثم اختر المحادثة واضغط إرسال.';
-  }else{
-   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Mazaj-Statement.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-   if(note)note.textContent='تم تنزيل صورة كشف الحساب. افتح واتساب وأرفق الصورة بالمحادثة.';
+  if(!window.AndroidMazaj||typeof window.AndroidMazaj.shareWhatsApp!=='function'){
+   if(note)note.textContent='الإرسال المباشر متاح من تطبيق مزاج للأندرويد بعد تحديثه.';
+   return;
   }
+  const phone=normalizeWhatsAppPhone(person.phone);
+  if(!phone){if(note)note.textContent='رقم الهاتف غير صالح. أضف رمز الدولة ثم أعد المحاولة.';return;}
+  const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=reject;reader.readAsDataURL(blob);});
+  window.AndroidMazaj.shareWhatsApp(base64,phone,'كشف حساب '+person.name+' من محمصة مزاج');
+  if(note)note.textContent='جارٍ فتح واتساب مباشرة مع صورة كشف الحساب؛ راجع المحادثة واضغط إرسال.';
  }catch(error){
   if(error&&error.name==='AbortError'){if(note)note.textContent='تم إلغاء المشاركة.';return;}
   if(note)note.textContent='تعذر مشاركة الصورة مباشرة؛ حاول مرة أخرى أو استخدم الطباعة لحفظ الكشف PDF.';
