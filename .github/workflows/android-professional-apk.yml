@@ -30,8 +30,8 @@ jobs:
         working-directory: android
         run: |
           sed -i "s/applicationId .*/applicationId 'com.mazaj.accounting.professional113'/" app/build.gradle
-          sed -i "s/versionCode .*/versionCode 6/" app/build.gradle
-          sed -i "s/versionName .*/versionName '1.1.5'/" app/build.gradle
+          sed -i "s/versionCode .*/versionCode 7/" app/build.gradle
+          sed -i "s/versionName .*/versionName '1.1.6'/" app/build.gradle
           sed -i 's/مزاج – المحاسبة/مزاج الاحترافي/' app/src/main/AndroidManifest.xml
       - name: Build APK
         working-directory: android
@@ -43,8 +43,8 @@ jobs:
       - name: Publish one-click install APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: mazaj-professional-v1.1.5
-          name: مزاج الاحترافي 1.1.5
+          tag_name: mazaj-professional-v1.1.6
+          name: مزاج الاحترافي 1.1.6
           body: إصدار نهائي محسن لملاءمة شاشات أندرويد مع إصلاح عرض WebView.
           files: android/app/build/outputs/apk/debug/app-debug.apk
           make_latest: true
@@ -53,7 +53,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: mazaj-professional-1.1.5-apk
+          name: mazaj-professional-1.1.6-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
