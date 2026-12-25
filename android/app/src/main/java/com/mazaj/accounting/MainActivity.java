@@ -34,13 +34,13 @@ public class MainActivity extends Activity {
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.WHITE);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
-        settings.setLoadWithOverviewMode(false);
+        settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
-        webView.setInitialScale(80);
         settings.setTextZoom(100);
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
@@ -97,7 +97,8 @@ public class MainActivity extends Activity {
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) {
                     loadingBar.setVisibility(View.GONE);
-                    Toast.makeText(MainActivity.this, "تعذر الاتصال. تحقق من الإنترنت وحاول مجدداً.", Toast.LENGTH_LONG).show();
+                    String errorPage = "<!doctype html><html lang='ar' dir='rtl'><head><meta name='viewport' content='width=device-width,initial-scale=1'><meta charset='utf-8'><title>مزاج</title></head><body style='margin:0;padding:28px 20px;background:#f3f7f6;color:#103936;font-family:Tahoma,Arial;text-align:center'><div style='max-width:420px;margin:12vh auto;background:white;padding:28px 20px;border-radius:18px;box-shadow:0 8px 28px #10393618'><div style='font-size:42px'>☕</div><h2>تعذر الاتصال بمزاج</h2><p style='line-height:1.9;color:#526b66'>تحقق من اتصال الإنترنت، ثم أعد المحاولة. بياناتك محفوظة على النظام السحابي.</p><button onclick=\"location.href='https://hassanmhmoodddd-hub.github.io/Mazaj-accounting/pro/'\" style='border:0;border-radius:10px;background:#126b65;color:white;padding:13px 24px;font-size:16px;font-weight:bold'>إعادة المحاولة</button></div></body></html>";
+                    view.loadDataWithBaseURL(APP_URL, errorPage, "text/html", "UTF-8", APP_URL);
                 }
             }
         });
