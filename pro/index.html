@@ -974,18 +974,20 @@ async function editCloudItem(id){
 }
 async function deleteCloudItem(id){
  const p=cloudItems.find(x=>String(x.id)===String(id));if(!p)return;
- const [sales,purchases,opening,adjustments,rawBatches,outputBatches]=await Promise.all([
+ const [sales,purchases,opening,adjustments,rawBatches,outputBatches,mixComponents,mixOutputs]=await Promise.all([
   supabaseClient.from('sale_items').select('id',{count:'exact',head:true}).eq('product_id',id),
   supabaseClient.from('purchase_items').select('id',{count:'exact',head:true}).eq('product_id',id),
   supabaseClient.from('inventory_opening_balances').select('id',{count:'exact',head:true}).eq('product_id',id),
   supabaseClient.from('inventory_adjustments').select('id',{count:'exact',head:true}).eq('product_id',id),
   supabaseClient.from('production_batches').select('id',{count:'exact',head:true}).eq('raw_product_id',id),
-  supabaseClient.from('production_batches').select('id',{count:'exact',head:true}).eq('output_product_id',id)
+  supabaseClient.from('production_batches').select('id',{count:'exact',head:true}).eq('output_product_id',id),
+  supabaseClient.from('mix_batch_items').select('id',{count:'exact',head:true}).eq('product_id',id),
+  supabaseClient.from('mix_batches').select('id',{count:'exact',head:true}).eq('output_product_id',id)
  ]);
- const linked=[sales,purchases,opening,adjustments,rawBatches,outputBatches],err=linked.find(x=>x.error)?.error;
+ const linked=[sales,purchases,opening,adjustments,rawBatches,outputBatches,mixComponents,mixOutputs],err=linked.find(x=>x.error)?.error;
  if(err){msg('itemsMsg','تعذر التحقق من ارتباطات الصنف: '+err.message);return;}
  if(linked.reduce((n,x)=>n+(x.count||0),0)>0){
-  alert('لا يمكن حذف هذا الصنف لأنه مرتبط بفواتير أو جرد. حفاظاً على سجلاتك سنمنع الحذف.');
+  alert('لا يمكن حذف هذا الصنف لأنه مرتبط بفواتير أو جرد أو تشغيلات إنتاج أو خلطات. حفاظاً على سجل الحركات والتكاليف سنمنع الحذف.');
   return;
  }
  if(!confirm('هل أنت متأكد من حذف الصنف «'+p.name+'»؟'))return;
