@@ -537,7 +537,8 @@ function renderOpeningInventory(){
 async function saveOpeningInventory(){
  const productId=$('invProduct').value,rawQty=$('invQty').value,quantity=Number(rawQty),countDate=$('invDate').value||new Date().toISOString().slice(0,10),notes=$('invNote').value.trim();
  if(!productId||rawQty===''||!Number.isFinite(quantity)||quantity<0){msg('invMsg','اختر الصنف وأدخل كمية صحيحة (صفر أو أكثر).');return;}
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(countDate)||!Number.isFinite(Date.parse(countDate+'T00:00:00'))){msg('invMsg','أدخل تاريخ جرد صحيحاً.');return;}
+ const dateParts=countDate.split('-').map(Number),year=dateParts[0],month=dateParts[1],day=dateParts[2],parsedDate=new Date(Date.UTC(year,month-1,day));
+ if(dateParts.length!==3||!year||month<1||month>12||day<1||parsedDate.getUTCFullYear()!==year||parsedDate.getUTCMonth()!==month-1||parsedDate.getUTCDate()!==day){msg('invMsg','أدخل تاريخ جرد صحيحاً بصيغة سنة-شهر-يوم.');return;}
  if(openingInventory.some(x=>String(x.product_id)===String(productId))){msg('invMsg','هذا الصنف له جرد افتتاحي مسجل مسبقاً. استخدم زر «تعديل» بجانب الصنف لتحديثه دون إنشاء سجل مكرر.');return;}
  try{
   const {error}=await supabaseClient.from('inventory_opening_balances').insert({product_id:productId,quantity,count_date:countDate,notes:notes||null});
