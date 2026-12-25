@@ -2079,22 +2079,40 @@ checkMazajSession();
 </script>
 <script>
 (function(){
- const button=document.getElementById('loginButton');
- const message=document.getElementById('loginMsg');
- if(!button||!message)return;
- window.addEventListener('error',function(e){
-   if(message.textContent==='') message.textContent='حدث خطأ داخل التطبيق أثناء تشغيل صفحة الدخول. حدّث الصفحة وحاول مجدداً.';
- });
- button.addEventListener('click',function(){
-   if(typeof window.loginMazaj==='function'){
-     window.loginMazaj();
-   }else{
-     message.textContent='تعذر تشغيل وحدة تسجيل الدخول. أعد فتح التطبيق؛ إذا تكررت المشكلة فهذه مشكلة تحميل برمجي وليست كلمة المرور.';
-   }
- });
- document.getElementById('loginPassword').addEventListener('keydown',function(e){
-   if(e.key==='Enter')button.click();
- });
+ const button=document.getElementById('loginButton'),message=document.getElementById('loginMsg');
+ const email=document.getElementById('loginEmail'),password=document.getElementById('loginPassword');
+ if(!button||!message||!email||!password)return;
+ const URL='https://cvfkjohtruaaykchbxra.supabase.co';
+ const KEY='sb_publishable_Lj7EaQ_sNO9v7PyD4vlK5w_T-QY8Db2';
+ let client=null;
+ function loadSdk(){
+  if(window.supabase&&typeof window.supabase.createClient==='function')return Promise.resolve();
+  return new Promise((resolve,reject)=>{
+   const urls=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','https://unpkg.com/@supabase/supabase-js@2'];let i=0;
+   const next=()=>{
+    if(i>=urls.length){reject(new Error('تعذر تحميل مكتبة الاتصال الآمن. تحقق من الإنترنت.'));return;}
+    const s=document.createElement('script');s.src=urls[i++];s.async=true;
+    s.onload=()=>window.supabase&&typeof window.supabase.createClient==='function'?resolve():next();
+    s.onerror=next;document.head.appendChild(s);
+   };next();
+  });
+ }
+ window.loginMazaj=async function(){
+  const mail=email.value.trim(),pass=password.value;
+  if(!mail||!pass){message.textContent='أدخل البريد الإلكتروني وكلمة المرور.';return;}
+  button.disabled=true;message.textContent='جارٍ تجهيز الاتصال الآمن...';
+  try{
+   await loadSdk();if(!client)client=window.supabase.createClient(URL,KEY);
+   message.textContent='جارٍ تسجيل الدخول...';
+   const {data,error}=await client.auth.signInWithPassword({email:mail,password:pass});
+   if(error)throw error;
+   if(!data||!data.session)throw new Error('لم يتم إنشاء جلسة دخول صالحة.');
+   message.textContent='تم الدخول بنجاح، جارٍ فتح مزاج...';location.reload();
+  }catch(error){console.error('Mazaj standalone login:',error);message.textContent='تعذر تسجيل الدخول: '+(error&&error.message?error.message:'خطأ اتصال غير معروف');}
+  finally{button.disabled=false;}
+ };
+ button.addEventListener('click',()=>window.loginMazaj());
+ password.addEventListener('keydown',e=>{if(e.key==='Enter')window.loginMazaj();});
 })();
 </script>
 </body>
