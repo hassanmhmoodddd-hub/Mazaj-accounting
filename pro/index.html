@@ -2158,9 +2158,16 @@ function renderDashboard(){
   set('dashSales'+suffix,formatMoney(sales));set('dashSales'+suffix+'Count',count(cloudSalesInvoices,'invoice_date',currency,dateKey)+' فاتورة');
   set('dashPurchases'+suffix,formatMoney(purchases));set('dashPurchases'+suffix+'Count',count(cloudPurchaseInvoices,'invoice_date',currency,dateKey)+' فاتورة');
  }
- const balance=(invoices,payments,idField,currency)=>{const invoiced=invoices.filter(x=>accountCurrencyKey(x.currency)===currency).reduce((n,x)=>n+Number(x.total||0),0);const paid=payments.filter(x=>accountCurrencyKey(x.currency)===currency).reduce((n,x)=>n+Number(x.amount||0),0);return Math.max(0,invoiced-paid);};
- set('dashCustomerSyp',formatMoney(balance(cloudSalesInvoices,cloudCustomerPayments,'customer_id','SYP')));set('dashCustomerUsd',formatMoney(balance(cloudSalesInvoices,cloudCustomerPayments,'customer_id','USD')));
- set('dashSupplierSyp',formatMoney(balance(cloudPurchaseInvoices,cloudSupplierPayments,'supplier_id','SYP')));set('dashSupplierUsd',formatMoney(balance(cloudPurchaseInvoices,cloudSupplierPayments,'supplier_id','USD')));
+ const balance=(people,invoices,payments,idField,currency)=>{
+  const totals=new Map();
+  for(const invoice of invoices){if(accountCurrencyKey(invoice.currency)!==currency||!invoice[idField])continue;const key=String(invoice[idField]);totals.set(key,(totals.get(key)||0)+Number(invoice.total||0));}
+  for(const payment of payments){if(accountCurrencyKey(payment.currency)!==currency||!payment[idField])continue;const key=String(payment[idField]);totals.set(key,(totals.get(key)||0)-Number(payment.amount||0));}
+  return [...totals.values()].reduce((sum,value)=>sum+(value>0?value:0),0);
+ };
+ const customers=cloudPeople.filter(x=>x.type==='زبون'||x.type==='زبون ومورد');
+ const suppliers=cloudPeople.filter(x=>x.type==='مورد'||x.type==='زبون ومورد');
+ set('dashCustomerSyp',formatMoney(balance(customers,cloudSalesInvoices,cloudCustomerPayments,'customer_id','SYP')));set('dashCustomerUsd',formatMoney(balance(customers,cloudSalesInvoices,cloudCustomerPayments,'customer_id','USD')));
+ set('dashSupplierSyp',formatMoney(balance(suppliers,cloudPurchaseInvoices,cloudSupplierPayments,'supplier_id','SYP')));set('dashSupplierUsd',formatMoney(balance(suppliers,cloudPurchaseInvoices,cloudSupplierPayments,'supplier_id','USD')));
  const alerts=cloudItems.map(p=>{const opening=openingInventory.filter(x=>String(x.product_id)===String(p.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;return {p,qty:getCurrentItemStock(p,opening),min:Number(p.min_stock||0)};}).filter(x=>x.min>0&&x.qty<=x.min).sort((a,b)=>a.qty-b.qty);
  set('dashStockAlertCount',alerts.length);
  if($('dashStockAlerts'))$('dashStockAlerts').innerHTML=alerts.length?alerts.map(x=>'<div class="dash-alert-item"><span>'+esc(x.p.name)+'</span><strong>'+(x.qty<=0?'نفد المخزون': 'متبقي '+formatMoney(x.qty)+' '+esc(x.p.unit||''))+'</strong></div>').join(''):'<div class="dash-alert-ok">المخزون ضمن حدود التنبيه المحددة حالياً.</div>';
