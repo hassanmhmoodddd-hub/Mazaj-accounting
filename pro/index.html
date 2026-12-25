@@ -221,11 +221,18 @@ body{line-height:1.55}
 <details class="box" open><summary>سجل الدفعات التفصيلي (للتعديل والحذف)</summary><h3>دفعات الزبائن</h3><div id="customerPaymentsTable"></div><h3>دفعات الموردين</h3><div id="supplierPaymentsTable"></div></details>
 </section>
 <section id="balances" class="view"><div class="topline"><h1>الأرصدة والديون</h1><span class="muted">متابعة مستحقات مزاج والتزاماتها</span></div><div class="notice">الأرصدة الموجبة: مبالغ مستحقة لمزاج من الزبائن، أو مستحقة للموردين. الأرصدة السالبة تعني رصيداً دائناً للزبون أو دفعة زائدة للمورد. الليرة والدولار منفصلان تماماً.</div><div id="balancesOverview" class="cards" style="margin:12px 0"></div><div class="box"><h3>تصفية الأرصدة</h3><div class="grid"><div><label for="balanceSearch">بحث بالاسم</label><input id="balanceSearch" type="search" placeholder="اكتب اسم الزبون أو المورد..." oninput="renderBalances()"></div><div><label for="balanceCurrencyFilter">العملة</label><select id="balanceCurrencyFilter" onchange="renderBalances()"><option value="">كل العملات</option><option value="SYP">ليرة سورية</option><option value="USD">دولار أمريكي</option></select></div><div><label for="balanceStatusFilter">حالة الرصيد</label><select id="balanceStatusFilter" onchange="renderBalances()"><option value="all">كل الحالات</option><option value="due">مستحق</option><option value="credit">رصيد دائن / دفعة زائدة</option><option value="settled">مسدد</option></select></div></div></div><div class="box"><h3>المبالغ المستحقة من الزبائن</h3><div id="customerBalancesTable"></div></div><div class="box"><h3>المبالغ المستحقة للموردين</h3><div id="supplierBalancesTable"></div></div><div class="box" style="margin-top:18px"><h3>كشف حساب تفصيلي</h3><div class="grid"><div><label for="statementKind">نوع الحساب</label><select id="statementKind"><option value="customer">زبون</option><option value="supplier">مورد</option></select></div><div><label for="statementPerson">الاسم</label><select id="statementPerson"><option value="">اختر الاسم</option></select></div><div><label for="statementCurrency">العملة</label><select id="statementCurrency"><option value="">كل العملات</option><option>ليرة سورية</option><option>دولار أمريكي</option></select></div></div><div id="statementMsg" class="muted" style="margin-top:10px">اختر نوع الحساب والاسم لعرض الحركات.</div><div id="statementTable"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="action" id="shareStatementBtn" type="button" onclick="shareStatementWhatsApp()" style="display:none;margin:0">إرسال كشف الحساب عبر واتساب</button><button class="light" id="exportStatementBtn" type="button" onclick="exportStatementCsv()" style="display:none">تصدير كشف الحساب إلى Excel</button><button class="light" id="printStatementBtn" type="button" onclick="printStatement()" style="display:none">طباعة / حفظ PDF</button></div><div id="shareStatementMsg" class="muted"></div></div><div class="box" style="margin-top:18px"><h3>أعمار الديون والتنبيهات</h3><div id="debtAlerts"></div></div></section>
-<section id="people" class="view"><h1>الزبائن والموردون</h1><div class="box"><div class="grid">
-<div><label>الاسم</label><input id="personName"></div>
-<div><label>النوع</label><select id="personType"><option>زبون</option><option>مورد</option><option>زبون ومورد</option></select></div>
-<div><label>رقم الهاتف</label><input id="personPhone"></div><div><label>ملاحظات</label><input id="personNote"></div></div>
-<button class="action" onclick="addPerson()">إضافة</button><div id="peopleMsg" class="muted"></div></div><div class="box"><label for="peopleSearch">بحث عن زبون أو مورد بالاسم أو الهاتف</label><input id="peopleSearch" type="search" placeholder="اكتب الاسم أو رقم الهاتف..."><label for="peopleTypeFilter">عرض حسب النوع</label><select id="peopleTypeFilter"><option value="الكل">الكل</option><option value="زبون">الزبائن فقط</option><option value="مورد">الموردون فقط</option></select></div><div id="peopleTable"></div></section>
+<section id="people" class="view"><h1>الزبائن والموردون</h1>
+<div class="box"><h3 style="margin-top:0">إضافة حساب جديد</h3><div class="grid">
+<div><label>الاسم الكامل</label><input id="personName" maxlength="120" placeholder="اسم الزبون أو المورد"></div>
+<div><label>نوع الحساب</label><select id="personType"><option>زبون</option><option>مورد</option><option>زبون ومورد</option></select></div>
+<div><label>رقم الهاتف</label><input id="personPhone" type="tel" maxlength="40"></div>
+<div><label>العنوان</label><input id="personAddress" maxlength="200"></div>
+<div style="grid-column:1/-1"><label>ملاحظات</label><textarea id="personNote" rows="2" maxlength="1000"></textarea></div></div>
+<button class="action" type="button" onclick="addPerson()">حفظ الحساب</button><div id="peopleMsg" class="muted" role="status"></div></div>
+<div id="personEditPanel" class="box" style="display:none;border:1px solid var(--mint);scroll-margin-top:16px"><h3 style="margin-top:0">تعديل بيانات الحساب</h3><input id="personEditId" type="hidden"><input id="personEditType" type="hidden"><div class="grid">
+<div><label>الاسم</label><input id="personEditName" maxlength="120"></div><div><label>رقم الهاتف</label><input id="personEditPhone" type="tel" maxlength="40"></div><div><label>العنوان</label><input id="personEditAddress" maxlength="200"></div><div style="grid-column:1/-1"><label>ملاحظات</label><textarea id="personEditNotes" rows="2" maxlength="1000"></textarea></div></div>
+<button class="action" type="button" onclick="savePersonEdit()">حفظ التعديلات</button> <button class="light" type="button" onclick="cancelPersonEdit()">إلغاء</button><div id="personEditMsg" class="muted" role="status"></div></div>
+<div class="box"><div class="grid"><div><label>بحث بالاسم أو الهاتف أو العنوان</label><input id="peopleSearch" type="search" placeholder="ابحث عن حساب..."></div><div><label>تصفية نوع الحساب</label><select id="peopleTypeFilter"><option value="الكل">كل الحسابات</option><option value="زبون">الزبائن فقط</option><option value="مورد">الموردون فقط</option></select></div></div></div><div id="peopleTable"></div></section>
 <section id="items" class="view"><h1>الأصناف والمخزون</h1><div class="box"><div class="grid">
 <div><label>اسم الصنف</label><input id="itemName"></div>
 <div><label>التصنيف</label><select id="itemCat"><option>مكسرات</option><option>بزر وتسالي</option><option>قهوة</option><option>بهارات</option><option>مواد تعبئة</option><option>أخرى</option></select></div>
@@ -856,58 +863,49 @@ async function addPurchase(){
   $('pPerson').value='';$('pNo').value='';$('pPaid').value='0';purchaseDraftItems=[];renderPurchaseDraftItems();await loadCloudData();msg('pMsg','تم حفظ فاتورة الشراء وجميع أصنافها وإجماليها ودفعتها في السحابة بنجاح.');
  }catch(error){console.error('Mazaj save purchase error:',error);msg('pMsg',(savedPurchaseId?'تم إنشاء الفاتورة لكن تعذر إكمال الحفظ: ':'لم يتم حفظ الفاتورة: ')+(error.message||'تحقق من الاتصال والصلاحيات.')+(savedPurchaseId?' — لا تعِد حفظها.':''));}
 }
+function normalizePersonName(value){return String(value||'').normalize('NFKC').replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/\\s+/g,' ').trim().toLocaleLowerCase();}
 async function addPerson(){
- const name=v('personName').replace(/\\s+/g,' ').trim(),type=v('personType'),phone=v('personPhone'),notes=v('personNote');
- if(!name){msg('peopleMsg','أدخل الاسم أولاً.');return;}
- const normalizePersonName=value=>String(value||'').normalize('NFKC').replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/\\s+/g,' ').trim().toLocaleLowerCase();
- const wanted=normalizePersonName(name);
- const checkCustomer=type==='زبون'||type==='زبون ومورد';
- const checkSupplier=type==='مورد'||type==='زبون ومورد';
- const duplicate=cloudPeople.find(person=>(person.type==='زبون'&&checkCustomer||person.type==='مورد'&&checkSupplier)&&normalizePersonName(person.name)===wanted);
- if(duplicate){
-  msg('peopleMsg','هذا الاسم موجود مسبقاً ضمن '+duplicate.type+'؛ لم يتم حفظ سجل مكرر.');
-  return;
- }
- msg('peopleMsg','جارٍ حفظ بيانات الشخص في السحابة...');
+ const name=v('personName').replace(/\\s+/g,' ').trim(),type=v('personType'),phone=v('personPhone').trim(),address=v('personAddress').trim(),notes=v('personNote').trim();
+ if(!name){msg('peopleMsg','أدخل الاسم أولاً.');$('personName').focus();return;}
+ const wantsCustomer=type==='زبون'||type==='زبون ومورد',wantsSupplier=type==='مورد'||type==='زبون ومورد',wanted=normalizePersonName(name);
+ const duplicate=cloudPeople.find(p=>(p.type==='زبون'&&wantsCustomer||p.type==='مورد'&&wantsSupplier)&&normalizePersonName(p.name)===wanted);
+ if(duplicate){msg('peopleMsg','هذا الاسم مسجل مسبقاً ضمن '+duplicate.type+'؛ لم تتم إضافة سجل مكرر.');return;}
+ msg('peopleMsg','جارٍ حفظ الحساب...');
  try{
   if(type==='زبون ومورد'){
-   // حفظ السجلين ضمن معاملة واحدة عبر PostgreSQL RPC؛ إما ينجح الاثنان أو يتراجع الاثنان.
-   const {error}=await supabaseClient.rpc('add_customer_supplier',{p_name:name,p_phone:phone,p_notes:notes});
-   if(error)throw error;
+   const {error}=await supabaseClient.rpc('add_customer_supplier',{p_name:name,p_phone:phone||null,p_notes:notes||null});if(error)throw error;
+   if(address){const [c,s]=await Promise.all([supabaseClient.from('customers').update({address}).eq('name',name),supabaseClient.from('suppliers').update({address}).eq('name',name)]);if(c.error)throw c.error;if(s.error)throw s.error;}
   }else{
-   const tableName=type==='مورد'?'suppliers':'customers';
-   const {error}=await supabaseClient.from(tableName).insert({name,phone,notes});
-   if(error)throw error;
+   const table=type==='مورد'?'suppliers':'customers';
+   const {error}=await supabaseClient.from(table).insert({name,phone:phone||null,address:address||null,notes:notes||null});if(error)throw error;
   }
-  $('personName').value='';$('personPhone').value='';$('personNote').value='';
-  await loadCloudData();
-  msg('peopleMsg','تم حفظ '+name+' بنجاح في قاعدة البيانات السحابية.');
- }catch(error){
-  console.error('Mazaj save person error:',error);
-  msg('peopleMsg','لم يتم الحفظ: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
- }
+  ['personName','personPhone','personAddress','personNote'].forEach(id=>{$(id).value='';});
+  await loadCloudData();msg('peopleMsg','تم حفظ الحساب بنجاح في السحابة.');
+ }catch(error){console.error('Mazaj save person error:',error);msg('peopleMsg','لم يتم الحفظ: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}
 }
-async function editCloudPerson(type,id){
- const tableName=type==='مورد'?'suppliers':'customers';
- const row=cloudPeople.find(x=>x.id===id&&x.type===type);
- if(!row)return;
- const name=prompt('الاسم:',row.name||'');if(name===null)return;
- if(!name.trim()){alert('الاسم لا يمكن أن يكون فارغاً.');return;}
- const phone=prompt('رقم الهاتف:',row.phone||'');if(phone===null)return;
- const notes=prompt('ملاحظات:',row.notes||'');if(notes===null)return;
- if(!confirm('تأكيد تعديل بيانات '+type+'؟ لن تتغير الفواتير أو الدفعات المرتبطة بهذا السجل.'))return;
- msg('peopleMsg','جارٍ تعديل البيانات في السحابة...');
+function editCloudPerson(type,id){
+ const row=cloudPeople.find(x=>String(x.id)===String(id)&&x.type===type);if(!row)return;
+ $('personEditId').value=row.id;$('personEditType').value=type;$('personEditName').value=row.name||'';
+ $('personEditPhone').value=row.phone||'';$('personEditAddress').value=row.address||'';$('personEditNotes').value=row.notes||'';
+ $('personEditMsg').textContent='تعديل بيانات التواصل فقط؛ لن تتغير الفواتير أو الدفعات أو الأرصدة.';
+ $('personEditPanel').style.display='block';$('personEditPanel').scrollIntoView({behavior:'smooth',block:'start'});$('personEditName').focus();
+}
+function cancelPersonEdit(){$('personEditPanel').style.display='none';$('personEditId').value='';$('personEditMsg').textContent='';}
+async function savePersonEdit(){
+ const id=$('personEditId').value,type=$('personEditType').value,table=type==='مورد'?'suppliers':'customers';
+ const row=cloudPeople.find(x=>String(x.id)===String(id)&&x.type===type);
+ const name=$('personEditName').value.replace(/\\s+/g,' ').trim(),phone=$('personEditPhone').value.trim(),address=$('personEditAddress').value.trim(),notes=$('personEditNotes').value.trim();
+ if(!row){msg('personEditMsg','تعذر العثور على الحساب؛ حدّث الصفحة.');return;}
+ if(!name){msg('personEditMsg','الاسم مطلوب.');return;}
+ const wanted=normalizePersonName(name);
+ if(cloudPeople.some(p=>p.type===type&&String(p.id)!==String(id)&&normalizePersonName(p.name)===wanted)){msg('personEditMsg','يوجد حساب آخر من النوع نفسه بهذا الاسم.');return;}
+ if(!confirm('تأكيد تعديل بيانات '+type+'؟ لن تتغير أي فاتورة أو دفعة مرتبطة بهذا الحساب.'))return;
+ msg('personEditMsg','جارٍ حفظ التعديلات...');
  try{
-  const {error}=await supabaseClient.from(tableName).update({name:name.trim(),phone:phone.trim()||null,notes:notes.trim()||null}).eq('id',id);
-  if(error)throw error;
-  await loadCloudData();
-  msg('peopleMsg','تم تعديل بيانات '+type+' بنجاح.');
- }catch(error){
-  console.error('Mazaj edit person error:',error);
-  msg('peopleMsg','تعذر تعديل البيانات: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
- }
+  const {error}=await supabaseClient.from(table).update({name,phone:phone||null,address:address||null,notes:notes||null}).eq('id',id);
+  if(error)throw error;await loadCloudData();cancelPersonEdit();msg('peopleMsg','تم تعديل بيانات الحساب بنجاح.');
+ }catch(error){console.error('Mazaj edit person error:',error);msg('personEditMsg','تعذر حفظ التعديل: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}
 }
-
 async function deleteCloudCustomer(id){
  const row=cloudPeople.find(x=>x.id===id&&x.type==='زبون');
  if(!row){msg('peopleMsg','لم يتم العثور على الزبون. حدّث الصفحة وحاول مجدداً.');return;}
@@ -1998,7 +1996,7 @@ function renderAll(){
   renderPurchasesTable();
   $('purchaseSuppliers').innerHTML=[...new Set(cloudPeople.filter(x=>x.type==='مورد').map(x=>x.name))].map(x=>'<option value="'+esc(x)+'">').join('');
   $('pItem').innerHTML='<option value="">اختر الصنف</option>'+cloudItems.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' ('+esc(x.unit||'')+')</option>').join('');
- const peopleQuery=($('peopleSearch')?.value||'').normalize('NFKC').trim().toLocaleLowerCase();const peopleType= $('peopleTypeFilter')?.value||'الكل';const allPeople=[...db.people.map(x=>({...x,notes:x.note||x.notes||''})),...cloudPeople];const visiblePeople=allPeople.filter(r=>(peopleType==='الكل'||r.type===peopleType)&&(!peopleQuery||[r.name,r.phone,r.type].some(value=>String(value||'').normalize('NFKC').toLocaleLowerCase().includes(peopleQuery))));$('peopleTable').innerHTML=!allPeople.length?'<p class="muted">لا توجد سجلات بعد.</p>':!visiblePeople.length?'<p class="muted">لا توجد نتائج مطابقة للبحث.</p>':'<div class="tablewrap"><table><thead><tr><th>الاسم</th><th>النوع</th><th>الهاتف</th><th>آخر تعامل</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+visiblePeople.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.type)+'</td><td>'+esc(r.phone||'')+'</td><td>'+esc(getLastInteraction(r))+'</td><td>'+esc(r.notes||'')+'</td><td>'+(r.cloud&&r.id?'<button class="light" onclick="editCloudPerson(&quot;'+r.type+'&quot;,&quot;'+r.id+'&quot;)">تعديل</button>'+(r.type==='مورد'?' <button class="light" onclick="deleteCloudSupplier(&quot;'+r.id+'&quot;)">حذف</button>':r.type==='زبون'?' <button class="light" onclick="deleteCloudCustomer(&quot;'+r.id+'&quot;)">حذف</button>':''):'—')+'</td></tr>').join('')+'</tbody></table></div>';
+ const peopleQuery=($('peopleSearch')?.value||'').normalize('NFKC').trim().toLocaleLowerCase();const peopleType=$('peopleTypeFilter')?.value||'الكل';const allPeople=[...db.people.map(x=>({...x,notes:x.note||x.notes||''})),...cloudPeople];const visiblePeople=allPeople.filter(r=>(peopleType==='الكل'||r.type===peopleType)&&(!peopleQuery||[r.name,r.phone,r.address,r.type].some(value=>String(value||'').normalize('NFKC').toLocaleLowerCase().includes(peopleQuery))));$('peopleTable').innerHTML=!allPeople.length?'<p class="muted">لا توجد سجلات بعد.</p>':!visiblePeople.length?'<p class="muted">لا توجد نتائج مطابقة للبحث.</p>':'<div class="tablewrap"><table><thead><tr><th>الاسم</th><th>النوع</th><th>الهاتف</th><th>العنوان</th><th>آخر تعامل</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+visiblePeople.map(r=>'<tr><td><strong>'+esc(r.name)+'</strong></td><td>'+esc(r.type)+'</td><td>'+esc(r.phone||'—')+'</td><td>'+esc(r.address||'—')+'</td><td>'+esc(getLastInteraction(r))+'</td><td>'+esc(r.notes||'—')+'</td><td>'+(r.cloud&&r.id?'<button class="light" type="button" onclick="editCloudPerson(&quot;'+r.type+'&quot;,&quot;'+r.id+'&quot;)">تعديل</button>'+(r.type==='مورد'?' <button class="light" type="button" onclick="deleteCloudSupplier(&quot;'+r.id+'&quot;)">حذف</button>':r.type==='زبون'?' <button class="light" type="button" onclick="deleteCloudCustomer(&quot;'+r.id+'&quot;)">حذف</button>':''):'—')+'</td></tr>').join('')+'</tbody></table></div>';
  $('invProduct').innerHTML='<option value="">اختر الصنف</option>'+cloudItems.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' ('+esc(x.unit||'—')+')</option>').join('');
  renderOpeningInventory();
  renderCloudItems();
