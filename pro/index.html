@@ -2288,7 +2288,14 @@ async function addPurchase(){
 function purchaseEditRowHtml(r){
  const opts='<option value="">اختر الصنف</option>'+cloudItems.map(p=>'<option value="'+esc(p.id)+'" '+(r&&String(r.productId)===String(p.id)?'selected':'')+'>'+esc(p.name)+' ('+esc(p.unit||'')+')</option>').join('');
  const product=cloudItems.find(p=>r&&String(p.id)===String(r.productId)),unit=r?.unit||product?.unit||'كغ';
- return '<div class="pe-row" style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:end;border:1px solid var(--line);padding:9px;border-radius:10px;margin:8px 0"><div><label>الصنف</label><select class="pe-product">'+opts+'</select><small class="muted">وحدة المخزون: '+esc(unit)+'</small></div><div><label>الكمية ('+esc(unit)+')</label><input class="pe-qty" type="number" min="0.000001" step="any" value="'+(r?esc(r.qty):'1')+'"></div><div><label>سعر الوحدة ('+esc(unit)+')</label><input class="pe-price" type="number" min="0" step="any" value="'+(r?esc(r.unitPrice):'0')+'"></div><button type="button" class="light" onclick="this.closest(\'.pe-row\').remove();calcPurchaseEdit()">حذف</button></div>';
+ return '<div class="pe-row" style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:end;border:1px solid var(--line);padding:9px;border-radius:10px;margin:8px 0"><div><label>الصنف</label><select class="pe-product" onchange="syncPurchaseEditRow(this)">'+opts+'</select><small class="muted">وحدة المخزون: '+esc(unit)+'</small></div><div><label>الكمية ('+esc(unit)+')</label><input class="pe-qty" type="number" min="0.000001" step="any" value="'+(r?esc(r.qty):'1')+'"></div><div><label>سعر الوحدة ('+esc(unit)+')</label><input class="pe-price" type="number" min="0" step="any" value="'+(r?esc(r.unitPrice):'0')+'"></div><button type="button" class="light" onclick="this.closest(\'.pe-row\').remove();calcPurchaseEdit()">حذف</button></div>';
+}
+function syncPurchaseEditRow(select){
+ const row=select.closest('.pe-row'),product=cloudItems.find(x=>String(x.id)===String(select.value));if(!row||!product)return;
+ const unit=product.unit||'كغ',labels=row.querySelectorAll('label'),small=row.querySelector('small');
+ if(small)small.textContent='وحدة المخزون: '+unit;
+ if(labels[1])labels[1].textContent='الكمية ('+unit+')';
+ if(labels[2])labels[2].textContent='سعر الوحدة ('+unit+')';
 }
 async function saveCloudPurchaseEdit(id){
  const date=document.getElementById('purchase-edit-date').value,supplier_id=document.getElementById('pe-supplier').value,currency=document.getElementById('purchase-edit-currency').value,invoice_no=document.getElementById('pe-no').value.trim();
