@@ -863,9 +863,9 @@ async function addPurchase(){
   $('pPerson').value='';$('pNo').value='';$('pPaid').value='0';purchaseDraftItems=[];renderPurchaseDraftItems();await loadCloudData();msg('pMsg','تم حفظ فاتورة الشراء وجميع أصنافها وإجماليها ودفعتها في السحابة بنجاح.');
  }catch(error){console.error('Mazaj save purchase error:',error);msg('pMsg',(savedPurchaseId?'تم إنشاء الفاتورة لكن تعذر إكمال الحفظ: ':'لم يتم حفظ الفاتورة: ')+(error.message||'تحقق من الاتصال والصلاحيات.')+(savedPurchaseId?' — لا تعِد حفظها.':''));}
 }
-function normalizePersonName(value){return String(value||'').normalize('NFKC').replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/\\s+/g,' ').trim().toLocaleLowerCase();}
+function normalizePersonName(value){return String(value||'').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase();}
 async function addPerson(){
- const name=v('personName').replace(/\\s+/g,' ').trim(),type=v('personType'),phone=v('personPhone').trim(),address=v('personAddress').trim(),notes=v('personNote').trim();
+ const name=v('personName').replace(/\s+/g,' ').trim(),type=v('personType'),phone=v('personPhone').trim(),address=v('personAddress').trim(),notes=v('personNote').trim();
  if(!name){msg('peopleMsg','أدخل الاسم أولاً.');$('personName').focus();return;}
  const wantsCustomer=type==='زبون'||type==='زبون ومورد',wantsSupplier=type==='مورد'||type==='زبون ومورد',wanted=normalizePersonName(name);
  const duplicate=cloudPeople.find(p=>(p.type==='زبون'&&wantsCustomer||p.type==='مورد'&&wantsSupplier)&&normalizePersonName(p.name)===wanted);
@@ -894,7 +894,7 @@ function cancelPersonEdit(){$('personEditPanel').style.display='none';$('personE
 async function savePersonEdit(){
  const id=$('personEditId').value,type=$('personEditType').value,table=type==='مورد'?'suppliers':'customers';
  const row=cloudPeople.find(x=>String(x.id)===String(id)&&x.type===type);
- const name=$('personEditName').value.replace(/\\s+/g,' ').trim(),phone=$('personEditPhone').value.trim(),address=$('personEditAddress').value.trim(),notes=$('personEditNotes').value.trim();
+ const name=$('personEditName').value.replace(/\s+/g,' ').trim(),phone=$('personEditPhone').value.trim(),address=$('personEditAddress').value.trim(),notes=$('personEditNotes').value.trim();
  if(!row){msg('personEditMsg','تعذر العثور على الحساب؛ حدّث الصفحة.');return;}
  if(!name){msg('personEditMsg','الاسم مطلوب.');return;}
  const wanted=normalizePersonName(name);
