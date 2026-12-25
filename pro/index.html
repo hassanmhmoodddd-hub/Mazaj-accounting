@@ -198,7 +198,7 @@ body{line-height:1.55}
 </div><div id="salesAnalysisTable" style="margin-top:12px"></div><button class="light" type="button" onclick="exportSalesAnalysisReport()">تصدير التحليل Excel (CSV)</button></div></section>
 <section id="purchases" class="view"><h1>تسجيل فاتورة مشتريات</h1><div class="box"><div class="grid">
 <div><label>التاريخ</label><input id="pDate" type="date" lang="en-GB" dir="ltr"></div><div><label>رقم الفاتورة</label><input id="pNo"></div>
-<div><label>المورد</label><input id="pPerson" list="purchaseSuppliers" placeholder="اختر أو اكتب اسم المورد"><datalist id="purchaseSuppliers"></datalist></div><div><label>الصنف</label><select id="pItem"><option value="">اختر الصنف</option></select></div>
+<div><label>المورد</label><input id="pPerson" list="purchaseSuppliers" placeholder="اختر أو اكتب اسم المورد"><datalist id="purchaseSuppliers"></datalist></div><div><label>الصنف</label><select id="pItem" onchange="syncPurchaseUnitOptions()"><option value="">اختر الصنف</option></select></div>
 <div><label>الكمية</label><input id="pQty" type="number" min="0" step="0.001"></div>
 <div><label>الوحدة</label><select id="pUnit"><option>كغ</option><option>غرام</option><option>قطعة</option><option>كرتونة</option></select></div>
 <div><label>سعر الوحدة</label><input id="pPrice" type="number" min="0" step="0.01"></div>
@@ -2238,6 +2238,88 @@ checkMazajSession();
  button.addEventListener('click',()=>window.loginMazaj());
  password.addEventListener('keydown',e=>{if(e.key==='Enter')window.loginMazaj();});
 })();
+
+function purchaseUnitKind(value){
+ const s=String(value||'').replace(/\s/g,'');
+ if(/كغ|كيلو|كجم/.test(s))return 'kg';
+ if(/غرام|جرام/.test(s))return 'g';
+ return s;
+}
+function syncPurchaseUnitOptions(){
+ const product=cloudItems.find(x=>String(x.id)===String(v('pItem'))),select=$('pUnit');if(!select)return;
+ const base=product?.unit||'كغ',kind=purchaseUnitKind(base),opts=[base];
+ if(kind==='kg')opts.push('غرام');else if(kind==='g')opts.push('كغ');
+ select.innerHTML=[...new Set(opts)].map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+ select.value=base;
+}
+function addPurchaseDraftItem(){
+ try{
+  const product=cloudItems.find(x=>String(x.id)===String(v('pItem'))),quantity=num('pQty'),unitPrice=num('pPrice'),selectedUnit=$('pUnit').value||product?.unit||'كغ';
+  if(!product){msg('pMsg','اختر الصنف من القائمة أولاً.');return;}
+  if(!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unitPrice)||unitPrice<0){msg('pMsg','أدخل كمية أكبر من صفر وسعر وحدة صحيحاً.');return;}
+  const baseUnit=product.unit||'كغ',baseKind=purchaseUnitKind(baseUnit),selectedKind=purchaseUnitKind(selectedUnit);
+  let quantityBase=quantity,unitPriceBase=unitPrice;
+  if(baseKind==='kg'&&selectedKind==='g'){quantityBase=quantity/1000;unitPriceBase=unitPrice*1000;}
+  else if(baseKind==='g'&&selectedKind==='kg'){quantityBase=quantity*1000;unitPriceBase=unitPrice/1000;}
+  else if(baseKind!==selectedKind){msg('pMsg','لا يمكن التحويل بين '+selectedUnit+' و'+baseUnit+' تلقائياً. اختر وحدة الصنف أو وحدة وزن مكافئة.');return;}
+  const total=Number((quantity*unitPrice).toFixed(2));
+  purchaseDraftItems.push({name:product.name,productId:product.id,unit:baseUnit,enteredUnit:selectedUnit,quantity,unitPrice,quantityBase:Number(quantityBase.toFixed(6)),unitPriceBase:Number(unitPriceBase.toFixed(6)),total});
+  $('pItem').value='';$('pQty').value='';$('pPrice').value='';syncPurchaseUnitOptions();
+  renderPurchaseDraftItems();msg('pMsg','تمت إضافة الصنف؛ تم تحويل الكمية إلى وحدة المخزون مع الحفاظ على إجمالي السعر.');
+ }catch(error){console.error('Purchase add item:',error);msg('pMsg','تعذرت إضافة الصنف: '+(error.message||'خطأ غير معروف'));}
+}
+async function addPurchase(){
+ const supplierName=v('pPerson').trim(),paid=num('pPaid');
+ if(!purchaseDraftItems.length){msg('pMsg','أضف صنفاً واحداً على الأقل إلى الفاتورة.');return;}
+ const total=Number(purchaseDraftItems.reduce((sum,x)=>sum+x.total,0).toFixed(2)),currency=v('pCurrency');
+ if(!supplierName||paid<0||paid>total){msg('pMsg','تحقق من اسم المورد والمبلغ المدفوع؛ يجب ألا يتجاوز المدفوع إجمالي الفاتورة.');return;}
+ if(!supabaseClient||!['SYP','USD'].includes(currency)){msg('pMsg','تحقق من الاتصال والعملة.');return;}
+ msg('pMsg','جارٍ حفظ الفاتورة وأصنافها والدفعة ضمن عملية واحدة...');
+ try{
+  const {data:authData,error:authError}=await supabaseClient.auth.getUser();if(authError)throw authError;if(!authData?.user?.id)throw new Error('انتهت جلسة الدخول؛ سجّل الدخول من جديد.');
+  const {data:suppliers,error:supplierError}=await supabaseClient.from('suppliers').select('id,name').eq('name',supplierName);if(supplierError)throw supplierError;
+  if(!suppliers||suppliers.length!==1)throw new Error(suppliers&&suppliers.length?'يوجد أكثر من مورد بهذا الاسم؛ يرجى تمييز الاسم.':'المورد غير موجود في قائمة الموردين.');
+  const rpcItems=purchaseDraftItems.map(item=>({product_id:item.productId,quantity:item.quantityBase,unit_price:item.unitPriceBase,total:item.total,unit:item.unit}));
+  const {data:createdId,error}=await supabaseClient.rpc('create_purchase_atomic',{p_supplier_id:suppliers[0].id,p_invoice_date:v('pDate')||new Date().toISOString().slice(0,10),p_invoice_no:v('pNo')||null,p_currency:currency,p_items:rpcItems,p_paid:paid});
+  if(error)throw error;
+  $('pPerson').value='';$('pNo').value='';$('pPaid').value='0';purchaseDraftItems=[];renderPurchaseDraftItems();await loadCloudData();msg('pMsg','تم حفظ الفاتورة وأصنافها والدفعة معاً بنجاح.');
+ }catch(error){console.error('Mazaj atomic purchase save:',error);msg('pMsg','لم يتم حفظ الفاتورة: '+(error.message||'تحقق من الاتصال والصلاحيات. لم تُحفظ بيانات جزئية.'));}
+}
+function purchaseEditRowHtml(r){
+ const opts='<option value="">اختر الصنف</option>'+cloudItems.map(p=>'<option value="'+esc(p.id)+'" '+(r&&String(r.productId)===String(p.id)?'selected':'')+'>'+esc(p.name)+' ('+esc(p.unit||'')+')</option>').join('');
+ const product=cloudItems.find(p=>r&&String(p.id)===String(r.productId)),unit=r?.unit||product?.unit||'كغ';
+ return '<div class="pe-row" style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:end;border:1px solid var(--line);padding:9px;border-radius:10px;margin:8px 0"><div><label>الصنف</label><select class="pe-product">'+opts+'</select><small class="muted">وحدة المخزون: '+esc(unit)+'</small></div><div><label>الكمية ('+esc(unit)+')</label><input class="pe-qty" type="number" min="0.000001" step="any" value="'+(r?esc(r.qty):'1')+'"></div><div><label>سعر الوحدة ('+esc(unit)+')</label><input class="pe-price" type="number" min="0" step="any" value="'+(r?esc(r.unitPrice):'0')+'"></div><button type="button" class="light" onclick="this.closest(\'.pe-row\').remove();calcPurchaseEdit()">حذف</button></div>';
+}
+async function saveCloudPurchaseEdit(id){
+ const date=document.getElementById('purchase-edit-date').value,supplier_id=document.getElementById('pe-supplier').value,currency=document.getElementById('purchase-edit-currency').value,invoice_no=document.getElementById('pe-no').value.trim();
+ if(!date||!supplier_id||!['SYP','USD'].includes(currency)){alert('تأكد من التاريخ والمورد والعملة.');return;}
+ const lines=[...document.querySelectorAll('#pe-rows .pe-row')],items=[];
+ if(!lines.length){alert('أضف صنفاً واحداً على الأقل.');return;}
+ for(const r of lines){
+  const product_id=r.querySelector('.pe-product').value,quantity=Number(r.querySelector('.pe-qty').value),unit_price=Number(r.querySelector('.pe-price').value);
+  if(!product_id||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unit_price)||unit_price<0){alert('راجع الصنف والكمية والسعر في كل سطر.');return;}
+  const product=cloudItems.find(x=>String(x.id)===String(product_id));items.push({product_id,quantity,unit_price,total:Number((quantity*unit_price).toFixed(2)),unit:product?.unit||'كغ'});
+ }
+ const total=Number(items.reduce((n,x)=>n+x.total,0).toFixed(2));
+ if(!confirm('حفظ الفاتورة بإجمالي '+formatMoney(total)+' '+currency+'؟ سيبقى سجل الدفعات محفوظاً، ولن يسمح النظام بتغيير المورد أو العملة إذا كانت الدفعات مرتبطة بها.'))return;
+ try{
+  const {error}=await supabaseClient.rpc('update_purchase_atomic',{p_purchase_id:id,p_supplier_id:supplier_id,p_invoice_date:date,p_invoice_no:invoice_no||null,p_currency:currency,p_items:items});
+  if(error)throw error;
+  closePurchaseEditor();await loadCloudData();msg('pMsg','تم تعديل الفاتورة وأصنافها كوحدة واحدة، وتم تحديث بيانات المخزون.');
+ }catch(e){console.error(e);alert('لم يتم تعديل الفاتورة: '+(e.message||'لم تُحفظ تغييرات جزئية.'));}
+}
+async function deleteCloudPurchase(id){
+ const invoice=cloudPurchaseInvoices.find(x=>String(x.id)===String(id));if(!invoice){alert('لم يتم العثور على فاتورة الشراء.');return;}
+ const allocated=(cloudSupplierPaymentAllocations||[]).filter(a=>String(a.invoice_id)===String(id)).reduce((n,a)=>n+Number(a.amount||0),0);
+ const warning=allocated>0?'\n\nيوجد دفعات مخصصة بقيمة '+formatMoney(allocated)+' '+(invoice.currency||'')+'. سيُلغى تخصيصها من الفاتورة، لكن سجلات الدفعات نفسها ستبقى في حساب المورد.':'';
+ if(!confirm('هل أنت متأكد من حذف فاتورة الشراء '+(invoice.invoice_no||'بدون رقم')+'؟ سيتم حذف تفاصيل الأصناف وتحرير أي تخصيصات دفعات مرتبطة بها.'+warning+'\nلا يمكن التراجع عن الحذف.'))return;
+ try{
+  msg('pMsg','جارٍ حذف فاتورة الشراء بأمان...');
+  const {error}=await supabaseClient.rpc('delete_purchase_atomic',{p_purchase_id:id});if(error)throw error;
+  await loadCloudData();msg('pMsg','تم حذف الفاتورة وتفاصيلها، وبقيت الدفعات محفوظة بحساب المورد.');
+ }catch(error){console.error('Mazaj delete purchase error:',error);msg('pMsg','تعذر حذف الفاتورة: '+(error.message||'تحقق من صلاحيات الحذف.'));}
+}
+
 </script>
 </body>
 </html>
