@@ -1166,7 +1166,7 @@ function getInventoryValuation(product){
  const inv=openingInventory.filter(x=>String(x.product_id)===String(product.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;
  const allProductPurchases=cloudPurchases.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0);
  // لا نستخدم مشتريات لاحقة لتسعير رصيد الجرد الافتتاحي؛ وإلا نُسند تكلفة مستقبلية لمخزون قديم.
- const openingReferencePurchases=allProductPurchases.filter(x=>!inv||String(x.date||'')<=String(inv.count_date||''));
+ const openingReferencePurchases=allProductPurchases.filter(x=>x.includedInOpening===true||!inv||String(x.date||'')<=String(inv.count_date||''));
  const purchases=allProductPurchases.filter(x=>isMovementAfterOpening(x,inv));
  const sales=cloudSales.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv));
  const adjustments=inventoryAdjustments.filter(x=>String(x.product_id)===String(product.id)&&isAdjustmentAfterOpening(x,inv));
