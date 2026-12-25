@@ -1,0 +1,21 @@
+name: Mazaj safe code audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pro/index.html'
+      - 'scripts/audit-mazaj.js'
+      - '.github/workflows/mazaj-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax and app wiring
+        run: node scripts/audit-mazaj.js
