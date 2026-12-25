@@ -1064,7 +1064,6 @@ async function saveMixBatchEdit(id){
  if(lines.some(x=>!Number.isFinite(x.unit_cost)||x.unit_cost<0)){msg.textContent='تحقق من تكاليف المكونات.';return;}
  if(new Set(lines.map(x=>x.product_id)).size!==lines.length){msg.textContent='لا تكرر الصنف؛ اجمع وزنه في سطر واحد.';return;}
  const openingFor=p=>openingInventory.filter(x=>String(x.product_id)===String(p.id)).sort((a,z)=>String(z.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;
- const oldBatchCounts=openingInventory.length===0||!openingFor(cloudItems.find(p=>String(p.id)===String(b.output_product_id)))||String(b.mix_date||'')>String(openingFor(cloudItems.find(p=>String(p.id)===String(b.output_product_id)))?.count_date||'');
  for(const line of lines){
   const p=cloudItems.find(x=>String(x.id)===String(line.product_id));if(!p){msg.textContent='يوجد صنف غير موجود.';return;}
   const opening=openingFor(p),counts=!opening||String(b.mix_date||'')>String(opening.count_date||'');
