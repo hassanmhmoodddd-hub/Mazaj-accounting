@@ -138,6 +138,9 @@ body{line-height:1.55}
  #profits .tablewrap table{min-width:700px}
 }
 
+
+/* Professional dashboard overview */
+.dash-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:2px 0 12px}.dash-section-head h3{margin:0;color:var(--dark);font-size:16px}.dash-section-head p{margin:4px 0 0}.dash-date{padding:7px 11px;border-radius:20px;background:#e7f3ef;color:#176f69;font-size:12px;font-weight:700}.dash-cards{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px}.dash-card{min-width:0;background:linear-gradient(145deg,#fff,#f8fbfa)}.dash-card strong{font-size:clamp(16px,1.8vw,22px);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.dash-card small:last-child{display:block;margin-top:5px}.dash-mini-cards{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px}.dash-alert-box{margin-bottom:14px}.dash-alert-count{display:grid;place-items:center;min-width:30px;height:30px;border-radius:50%;background:#fff0d9;color:#9a5a08;font-weight:800}.dash-alert-list{display:grid;gap:7px}.dash-alert-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:9px;background:#fff8ed;color:#79501b;font-size:13px}.dash-alert-item strong{white-space:nowrap}.dash-alert-ok{padding:10px;border-radius:9px;background:#eaf5f0;color:#23634e;font-size:13px}@media(max-width:850px){.dash-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:420px){.dash-mini-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-card{padding:10px}.dash-card strong{font-size:16px}}
 </style>
 </head>
 <body>
@@ -172,14 +175,25 @@ body{line-height:1.55}
  <button type="button" onclick="showView('payments')"><b>↔</b><span>تسجيل دفعة</span></button>
  <button type="button" onclick="showView('inventory')"><b>▦</b><span>جرد المخزون</span></button>
  </div>
- <div class="cards">
- <div class="card"><small>فواتير المبيعات</small><strong id="salesCount">0</strong></div>
- <div class="card"><small>فواتير المشتريات</small><strong id="purchaseCount">0</strong></div>
- <div class="card"><small>الأصناف المسجلة</small><strong id="itemCount">0</strong></div>
- <div class="card"><small>حركات الصندوق</small><strong id="cashCount">0</strong></div>
+ <div class="dash-section-head"><div><h3>ملخص اليوم</h3><p class="muted">مؤشرات مباشرة من سجلات مزاج السحابية</p></div><span class="dash-date" id="dashboardDate">—</span></div>
+ <div class="cards dash-cards">
+  <div class="card dash-card"><small>مبيعات اليوم — ليرة سورية</small><strong id="dashSalesSyp">0</strong><small id="dashSalesSypCount">0 فاتورة</small></div>
+  <div class="card dash-card"><small>مبيعات اليوم — دولار</small><strong id="dashSalesUsd">0</strong><small id="dashSalesUsdCount">0 فاتورة</small></div>
+  <div class="card dash-card"><small>مشتريات اليوم — ليرة سورية</small><strong id="dashPurchasesSyp">0</strong><small id="dashPurchasesSypCount">0 فاتورة</small></div>
+  <div class="card dash-card"><small>مشتريات اليوم — دولار</small><strong id="dashPurchasesUsd">0</strong><small id="dashPurchasesUsdCount">0 فاتورة</small></div>
+  <div class="card dash-card"><small>مستحق من الزبائن — ليرة</small><strong id="dashCustomerSyp">0</strong></div>
+  <div class="card dash-card"><small>مستحق من الزبائن — دولار</small><strong id="dashCustomerUsd">0</strong></div>
+  <div class="card dash-card"><small>مستحق للموردين — ليرة</small><strong id="dashSupplierSyp">0</strong></div>
+  <div class="card dash-card"><small>مستحق للموردين — دولار</small><strong id="dashSupplierUsd">0</strong></div>
  </div>
- <div class="box"><h3>نظرة عامة</h3><div id="recent" class="muted">لا توجد حركات مسجلة بعد.</div></div>
- <div class="notice">الزبائن والموردون والأصناف والمبيعات والمشتريات والدفعات والصندوق والإنتاج محفوظة سحابياً. سجل المصروفات الحالي محفوظ محلياً على هذا الجهاز.</div>
+ <div class="cards dash-mini-cards">
+  <div class="card"><small>إجمالي فواتير المبيعات</small><strong id="salesCount">0</strong></div>
+  <div class="card"><small>إجمالي فواتير المشتريات</small><strong id="purchaseCount">0</strong></div>
+  <div class="card"><small>الأصناف المسجلة</small><strong id="itemCount">0</strong></div>
+  <div class="card"><small>حركات الصندوق</small><strong id="cashCount">0</strong></div>
+ </div>
+ <div class="box dash-alert-box"><div class="dash-section-head"><div><h3>تنبيهات المخزون</h3><p class="muted">الأصناف التي وصلت إلى حد التنبيه أو نفدت</p></div><span class="dash-alert-count" id="dashStockAlertCount">0</span></div><div id="dashStockAlerts" class="dash-alert-list">لا توجد تنبيهات.</div></div>
+ <div class="box"><div class="dash-section-head"><div><h3>آخر الحركات</h3><p class="muted">أحدث الفواتير والدفعات وحركات الصندوق</p></div></div><div id="recent" class="muted">لا توجد حركات مسجلة بعد.</div></div>
 </section>
 <section id="sales" class="view"><h1>المبيعات</h1><div class="box"><h3>ملخص المبيعات حسب الفترة</h3><div class="grid"><div><label>من تاريخ (يوم/شهر/سنة)</label><input id="salesFromDateDisplay" type="text" inputmode="numeric" dir="ltr" placeholder="DD/MM/YYYY" maxlength="10" oninput="formatSalesDateInput(this,'salesFromDate')" onchange="renderSalesTable()"><input id="salesFromDate" type="hidden"></div><div><label>إلى تاريخ (يوم/شهر/سنة)</label><input id="salesToDateDisplay" type="text" inputmode="numeric" dir="ltr" placeholder="DD/MM/YYYY" maxlength="10" oninput="formatSalesDateInput(this,'salesToDate')" onchange="renderSalesTable()"><input id="salesToDate" type="hidden"></div></div><div class="cards" style="margin-top:12px"><div class="card"><small>عدد الفواتير</small><strong id="salesInvoiceCount">0</strong></div><div class="card"><small>إجمالي المبيعات — ليرة سورية</small><strong id="salesTotalSyp">0</strong></div><div class="card"><small>إجمالي المبيعات — دولار</small><strong id="salesTotalUsd">0</strong></div><div class="card"><small>الكمية المباعة — كغ</small><strong id="salesTotalKg">0</strong></div></div><p class="muted">الملخص يتغير حسب الفترة المحددة، ويشمل جميع أنواع البيع.</p></div><div class="box"><h3>تسجيل فاتورة مبيعات</h3><div class="grid">
 <div><label>التاريخ</label><input id="sDate" type="date" lang="en-GB" dir="ltr"></div><div><label>رقم الفاتورة</label><input id="sNo"></div>
@@ -2133,9 +2147,28 @@ function exportProfitReport(){
 }
 function printProfitReport(){const d=getProfitReportData();if(d.error){alert(d.error);return;}const w=window.open('','_blank');if(!w){alert('اسمح بفتح نافذة الطباعة.');return;}w.document.write('<html dir="rtl"><meta charset="utf-8"><title>تقرير أرباح مزاج</title><body style="font-family:Tahoma,Arial;padding:24px"><h1>تقرير أرباح محمصة مزاج</h1><p>الفترة: '+esc($('profitFrom').value||'البداية')+' — '+esc($('profitTo').value||'حتى اليوم')+'</p>'+d.totals.map(x=>'<h3>'+esc(x.currency)+'</h3><p>المبيعات: '+profitMoney(x.sales)+' | تكلفة المبيع: '+profitMoney(x.cost)+' | الربح الإجمالي: '+profitMoney(x.gross)+' ('+x.margin.toFixed(2)+'%) | المصروفات: '+profitMoney(x.expenses)+' | صافي الربح: '+profitMoney(x.net)+'</p>').join('')+$('profitInvoices').innerHTML+'</body></html>');w.document.close();w.print();}
 
+function renderDashboard(){
+ const now=new Date(),dateKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-'),monthKey=dateKey.slice(0,7);
+ const dateLabel=now.toLocaleDateString('ar-SY',{weekday:'long',year:'numeric',month:'long',day:'numeric'});if($('dashboardDate'))$('dashboardDate').textContent=dateLabel;
+ const sum=(rows,dateField,currency,date)=>rows.filter(x=>String(x[dateField]||'').slice(0,10)===date&&accountCurrencyKey(x.currency)===currency).reduce((n,x)=>n+Number(x.total||0),0);
+ const count=(rows,dateField,currency,date)=>rows.filter(x=>String(x[dateField]||'').slice(0,10)===date&&accountCurrencyKey(x.currency)===currency).length;
+ const set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
+ for(const [currency,suffix] of [['SYP','Syp'],['USD','Usd']]){
+  const sales=sum(cloudSalesInvoices,'invoice_date',currency,dateKey),purchases=sum(cloudPurchaseInvoices,'invoice_date',currency,dateKey);
+  set('dashSales'+suffix,formatMoney(sales));set('dashSales'+suffix+'Count',count(cloudSalesInvoices,'invoice_date',currency,dateKey)+' فاتورة');
+  set('dashPurchases'+suffix,formatMoney(purchases));set('dashPurchases'+suffix+'Count',count(cloudPurchaseInvoices,'invoice_date',currency,dateKey)+' فاتورة');
+ }
+ const balance=(invoices,payments,idField,currency)=>{const invoiced=invoices.filter(x=>accountCurrencyKey(x.currency)===currency).reduce((n,x)=>n+Number(x.total||0),0);const paid=payments.filter(x=>accountCurrencyKey(x.currency)===currency).reduce((n,x)=>n+Number(x.amount||0),0);return Math.max(0,invoiced-paid);};
+ set('dashCustomerSyp',formatMoney(balance(cloudSalesInvoices,cloudCustomerPayments,'customer_id','SYP')));set('dashCustomerUsd',formatMoney(balance(cloudSalesInvoices,cloudCustomerPayments,'customer_id','USD')));
+ set('dashSupplierSyp',formatMoney(balance(cloudPurchaseInvoices,cloudSupplierPayments,'supplier_id','SYP')));set('dashSupplierUsd',formatMoney(balance(cloudPurchaseInvoices,cloudSupplierPayments,'supplier_id','USD')));
+ const alerts=cloudItems.map(p=>({p,qty:getCurrentItemStock(p),min:Number(p.min_stock||0)})).filter(x=>x.min>0&&x.qty<=x.min).sort((a,b)=>a.qty-b.qty);
+ set('dashStockAlertCount',alerts.length);
+ if($('dashStockAlerts'))$('dashStockAlerts').innerHTML=alerts.length?alerts.map(x=>'<div class="dash-alert-item"><span>'+esc(x.p.name)+'</span><strong>'+(x.qty<=0?'نفد المخزون': 'متبقي '+formatMoney(x.qty)+' '+esc(x.p.unit||''))+'</strong></div>').join(''):'<div class="dash-alert-ok">المخزون ضمن حدود التنبيه المحددة حالياً.</div>';
+}
 function renderAll(){
  if($('profitStats'))renderProfitReport();
- $('salesCount').textContent=cloudSales.length?new Set(cloudSales.map(x=>x.no+'|'+x.date+'|'+x.person+'|'+x.total)).size:db.sales.length;$('purchaseCount').textContent=cloudPurchaseInvoices.length+db.purchases.length;$('itemCount').textContent=db.items.length+cloudItems.length;$('cashCount').textContent=cloudCashTransactions.length;
+ $('salesCount').textContent=cloudSalesInvoices.length;$('purchaseCount').textContent=cloudPurchaseInvoices.length;$('itemCount').textContent=cloudItems.length;$('cashCount').textContent=cloudCashTransactions.length;
+ renderDashboard();
  renderSalesTable();
  $('customerPaymentsTable').innerHTML=renderPayments(cloudCustomerPayments,'customer');
  $('supplierPaymentsTable').innerHTML=renderPayments(cloudSupplierPayments,'supplier');
