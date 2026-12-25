@@ -1037,7 +1037,52 @@ function addMixLine(productId='',quantity='',unitCost='',weightUnit='kg'){
 }
 function readMixLines(){return [...document.querySelectorAll('#mixLines>div')].map(row=>{const entered=Number(row.querySelector('.mix-qty').value||0),unit=row.querySelector('.mix-unit').value;return {product_id:row.querySelector('.mix-product').value,quantity:entered*(unit==='g'?.001:1),unit_cost:Number(row.querySelector('.mix-cost').value||0)};}).filter(x=>x.product_id&&x.quantity>0);}
 function updateMixPreview(){const lines=readMixLines(),total=lines.reduce((n,x)=>n+x.quantity,0),cost=lines.reduce((n,x)=>n+x.quantity*x.unit_cost,0);if($('mixTotalWeight'))$('mixTotalWeight').textContent=total<1?(total*1000).toLocaleString('en-US',{maximumFractionDigits:2})+' غرام':total.toLocaleString('en-US',{maximumFractionDigits:3})+' كغ';if($('mixTotalCost'))$('mixTotalCost').textContent=cost.toLocaleString('en-US',{maximumFractionDigits:2})+' '+($('mixCurrency')?.value||'');}
-function renderMixHistory(){const host=$('mixHistory');if(!host)return;if(!cloudMixBatches.length){host.innerHTML='<div class="box muted">لا توجد خلطات مسجلة بعد.</div>';return;}host.innerHTML='<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الناتج</th><th>الوزن</th><th>المكونات</th><th>التكلفة</th><th>العملة</th></tr></thead><tbody>'+cloudMixBatches.map(b=>{const out=cloudItems.find(p=>String(p.id)===String(b.output_product_id));return '<tr><td>'+esc(b.mix_date)+'</td><td>'+esc(out?.name||'—')+'</td><td>'+Number(b.total_quantity||0).toLocaleString('en-US',{maximumFractionDigits:3})+' كغ</td><td>'+b.items.map(i=>{const p=cloudItems.find(x=>String(x.id)===String(i.product_id));return esc(p?.name||'صنف')+': '+Number(i.quantity||0).toLocaleString('en-US',{maximumFractionDigits:3})+' كغ';}).join('، ')+'</td><td>'+Number(b.total_cost||0).toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+esc(b.currency||'')+'</td></tr>';}).join('')+'</tbody></table></div>';}
+function renderMixHistory(){const host=$('mixHistory');if(!host)return;if(!cloudMixBatches.length){host.innerHTML='<div class="box muted">لا توجد خلطات مسجلة بعد.</div>';return;}host.innerHTML='<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الناتج</th><th>الوزن</th><th>المكونات</th><th>التكلفة</th><th>العملة</th><th>إجراءات</th></tr></thead><tbody>'+cloudMixBatches.map(b=>{const out=cloudItems.find(p=>String(p.id)===String(b.output_product_id));return '<tr><td>'+esc(b.mix_date)+'</td><td>'+esc(out?.name||'—')+'</td><td>'+Number(b.total_quantity||0).toLocaleString('en-US',{maximumFractionDigits:3})+' كغ</td><td>'+b.items.map(i=>{const p=cloudItems.find(x=>String(x.id)===String(i.product_id));return esc(p?.name||'صنف')+': '+Number(i.quantity||0).toLocaleString('en-US',{maximumFractionDigits:3})+' كغ';}).join('، ')+'</td><td>'+Number(b.total_cost||0).toLocaleString('en-US',{maximumFractionDigits:2})+'</td><td>'+esc(b.currency||'')+'</td><td><button class="light" type="button" onclick="editMixBatch(\''+esc(b.id)+'\')">تعديل</button> <button class="light" type="button" onclick="deleteMixBatch(\''+esc(b.id)+'\')" style="color:#b42318">حذف</button></td></tr>';}).join('')+'</tbody></table></div>';}
+function closeMixEditor(){$('mix-edit-overlay')?.remove();}
+function addMixEditLine(productId='',quantity='',unitCost=''){
+ const host=$('mixEditLines');if(!host)return;
+ const row=document.createElement('div');row.className='mix-edit-line';row.style.cssText='display:grid;grid-template-columns: minmax(130px,1.4fr) minmax(85px,.8fr) minmax(85px,.8fr) auto;gap:8px;align-items:end;margin:8px 0';
+ row.innerHTML='<div><label>المكوّن</label><select class="mix-edit-product"><option value="">اختر الصنف</option>'+cloudItems.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select></div><div><label>الوزن (كغ)</label><input class="mix-edit-qty" type="number" min="0.001" step="0.001" value="'+esc(quantity)+'"></div><div><label>تكلفة الكيلو</label><input class="mix-edit-cost" type="number" min="0" step="0.01" value="'+esc(unitCost)+'"></div><button class="light" type="button" onclick="this.closest(\'.mix-edit-line\').remove()">حذف السطر</button>';
+ host.appendChild(row);row.querySelector('.mix-edit-product').value=productId;
+}
+function editMixBatch(id){
+ const b=cloudMixBatches.find(x=>String(x.id)===String(id));if(!b){alert('لم يتم العثور على الخلطة.');return;}
+ closeMixEditor();
+ const overlay=document.createElement('div');overlay.id='mix-edit-overlay';
+ overlay.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#0009;display:flex;align-items:center;justify-content:center;overflow:auto;padding:12px;direction:rtl';
+ overlay.innerHTML='<section style="background:var(--panel,#fff);color:var(--text,#183b37);width:min(720px,100%);padding:16px;border-radius:16px;max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 12px 40px #0004"><h2 style="margin-top:0">تعديل الخلطة</h2><div class="grid"><div><label>تاريخ التصنيع</label><input id="mixEditDate" type="date" lang="en-GB" dir="ltr" value="'+esc(b.mix_date||'')+'"></div><div><label>الصنف الناتج</label><select id="mixEditOutput"><option value="">اختر الصنف الناتج</option>'+cloudItems.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select></div><div><label>العملة</label><select id="mixEditCurrency"><option value="ليرة سورية">ليرة سورية</option><option value="دولار أمريكي">دولار أمريكي</option></select></div></div><h3>مكونات الخلطة</h3><div id="mixEditLines"></div><button class="light" type="button" onclick="addMixEditLine()">+ إضافة مكوّن</button><div style="margin-top:12px"><label>ملاحظات</label><textarea id="mixEditNotes" rows="2" style="width:100%;box-sizing:border-box">'+esc(b.notes||'')+'</textarea></div><p id="mixEditMsg" class="muted"></p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="action" id="mixEditSave" type="button" onclick="saveMixBatchEdit(\''+esc(b.id)+'\')">حفظ التعديلات</button><button class="light" type="button" onclick="closeMixEditor()">إلغاء</button></div></section>';
+ document.body.appendChild(overlay);$('mixEditOutput').value=b.output_product_id;$('mixEditCurrency').value=b.currency||'ليرة سورية';
+ b.items.forEach(i=>addMixEditLine(i.product_id,Number(i.quantity||0),Number(i.unit_cost||0)));
+}
+async function saveMixBatchEdit(id){
+ const b=cloudMixBatches.find(x=>String(x.id)===String(id));if(!b)return;
+ const outputId=$('mixEditOutput').value,date=$('mixEditDate').value,currency=$('mixEditCurrency').value,notes=$('mixEditNotes').value;
+ const lines=[...document.querySelectorAll('#mixEditLines .mix-edit-line')].map(row=>({product_id:row.querySelector('.mix-edit-product').value,quantity:Number(row.querySelector('.mix-edit-qty').value||0),unit_cost:Number(row.querySelector('.mix-edit-cost').value||0)})).filter(x=>x.product_id&&x.quantity>0);
+ const total=lines.reduce((n,x)=>n+x.quantity,0),msg=$('mixEditMsg'),btn=$('mixEditSave');
+ if(!outputId||!lines.length||!Number.isFinite(total)||total<=0){msg.textContent='اختر الناتج وأدخل مكونات وأوزاناً صحيحة.';return;}
+ if(lines.some(x=>x.product_id===outputId)){msg.textContent='لا يمكن أن يكون الناتج أحد مكونات الخلطة.';return;}
+ if(lines.some(x=>!Number.isFinite(x.unit_cost)||x.unit_cost<0)){msg.textContent='تحقق من تكاليف المكونات.';return;}
+ if(new Set(lines.map(x=>x.product_id)).size!==lines.length){msg.textContent='لا تكرر الصنف؛ اجمع وزنه في سطر واحد.';return;}
+ const openingFor=p=>openingInventory.filter(x=>String(x.product_id)===String(p.id)).sort((a,z)=>String(z.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;
+ const oldBatchCounts=openingInventory.length===0||!openingFor(cloudItems.find(p=>String(p.id)===String(b.output_product_id)))||String(b.mix_date||'')>String(openingFor(cloudItems.find(p=>String(p.id)===String(b.output_product_id)))?.count_date||'');
+ for(const line of lines){
+  const p=cloudItems.find(x=>String(x.id)===String(line.product_id));if(!p){msg.textContent='يوجد صنف غير موجود.';return;}
+  const opening=openingFor(p),counts=!opening||String(b.mix_date||'')>String(opening.count_date||'');
+  let available=getCurrentItemStock(p,opening);
+  if(counts){if(String(b.output_product_id)===String(p.id))available-=Number(b.total_quantity||0);const oldQty=b.items.filter(x=>String(x.product_id)===String(p.id)).reduce((n,x)=>n+Number(x.quantity||0),0);available+=oldQty;}
+  if(line.quantity>available+0.000001){msg.textContent='المخزون غير كافٍ من '+p.name+'. المتاح بعد استبعاد الخلطة الحالية '+Math.max(0,available).toFixed(3)+' كغ.';return;}
+ }
+ btn.disabled=true;msg.textContent='جارٍ حفظ التعديلات...';
+ try{const {error}=await supabaseClient.rpc('update_mix_batch',{p_batch_id:id,p_mix_date:date||null,p_output_product_id:outputId,p_total_quantity:Number(total.toFixed(3)),p_currency:currency,p_notes:notes,p_items:lines});if(error)throw error;await loadCloudData();renderAll();closeMixEditor();alert('تم تعديل الخلطة وتحديث أثرها على المخزون.');}
+ catch(error){msg.textContent='تعذر تعديل الخلطة: '+(error.message||'تحقق من الاتصال والصلاحيات.');}
+ finally{if($('mixEditSave'))$('mixEditSave').disabled=false;}
+}
+async function deleteMixBatch(id){
+ const b=cloudMixBatches.find(x=>String(x.id)===String(id));if(!b)return;
+ if(!confirm('تأكيد حذف هذه الخلطة؟ سيُلغى أثرها على مخزون المكونات والناتج، ولن تُحذف أي فاتورة أخرى.'))return;
+ try{const {error}=await supabaseClient.rpc('delete_mix_batch',{p_batch_id:id});if(error)throw error;await loadCloudData();renderAll();alert('تم حذف الخلطة وتحديث المخزون.');}
+ catch(error){alert('تعذر حذف الخلطة: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}
+}
 async function saveMixBatch(){
  const date=$('mixDate')?.value||new Date().toISOString().slice(0,10),outputId=$('mixOutput')?.value,currency=$('mixCurrency')?.value,notes=$('mixNotes')?.value||'',lines=readMixLines(),total=lines.reduce((n,x)=>n+x.quantity,0);
  if(!outputId||!lines.length||total<=0){alert('اختر الصنف الناتج وأدخل مكوّناً واحداً على الأقل مع وزن صحيح.');return;}if(lines.some(x=>x.product_id===outputId)){alert('لا يمكن أن يكون صنف الناتج أحد مكونات الخلطة نفسها.');return;}if(lines.some(x=>x.unit_cost<0||!Number.isFinite(x.unit_cost))){alert('تحقق من تكلفة كيلو كل مكوّن.');return;}const dup=lines.map(x=>x.product_id).filter((x,i,a)=>a.indexOf(x)!==i);if(dup.length){alert('لا تكرر الصنف نفسه في أكثر من سطر؛ اجمع وزنه في سطر واحد.');return;}
