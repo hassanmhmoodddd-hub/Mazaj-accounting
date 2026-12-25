@@ -225,7 +225,7 @@ body{line-height:1.55}
 <div class="box"><h3 style="margin-top:0">إضافة حساب جديد</h3><div class="grid">
 <div><label>الاسم الكامل</label><input id="personName" maxlength="120" placeholder="اسم الزبون أو المورد"></div>
 <div><label>نوع الحساب</label><select id="personType"><option>زبون</option><option>مورد</option><option>زبون ومورد</option></select></div>
-<div><label>رقم الهاتف</label><input id="personPhone" type="tel" maxlength="40"></div>
+<div><label>رقم الهاتف</label><input id="personPhone" type="tel" maxlength="40" placeholder="09xxxxxxxx أو +963..."><small class="muted">الأرقام السورية المحلية تتحول تلقائياً للصيغة الدولية.</small></div>
 <div><label>العنوان</label><input id="personAddress" maxlength="200"></div>
 <div style="grid-column:1/-1"><label>ملاحظات</label><textarea id="personNote" rows="2" maxlength="1000"></textarea></div></div>
 <button class="action" type="button" onclick="addPerson()">حفظ الحساب</button><div id="peopleMsg" class="muted" role="status"></div></div>
@@ -1700,6 +1700,18 @@ function printStatement(){
  popup.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كشف حساب مزاج</title><style>body{font-family:Tahoma,Arial,sans-serif;padding:24px;color:#203432}h2{color:#123c3b}.summary{margin:12px 0;color:#52645f}.tablewrap{overflow:visible}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccd8d4;padding:8px;text-align:right;font-size:12px}th{background:#eff6f4}@media print{body{padding:0}}</style></head><body><h2>محمصة مزاج — كشف حساب</h2><p>الاسم: '+esc(person)+' | النوع: '+kind+'</p><p class="summary">'+esc(summary)+'</p>'+table+'</body></html>');
  popup.document.close();popup.focus();setTimeout(()=>popup.print(),350);
 }
+function normalizeWhatsAppPhone(value){
+ const raw=String(value||'').trim();
+ if(!raw)return '';
+ let digits=raw.replace(/\D/g,'');
+ if(!digits)return '';
+ if(raw.startsWith('00'))digits=digits.replace(/^00/,'');
+ if(digits.startsWith('963'))return digits;
+ if(digits.startsWith('0'))return '963'+digits.slice(1);
+ if(digits.length===9&&digits.startsWith('9'))return '963'+digits;
+ if(raw.startsWith('+'))return digits;
+ return '';
+}
 function shareStatementWhatsApp(){
  const kind=$('statementKind')?.value||'customer',selection=$('statementPerson')?.value||'',currencyFilter=accountCurrencyKey($('statementCurrency')?.value||'');
  const [selectedKind,personId]=selection.split(':',2);const person=selectedKind===kind&&personId?cloudPeople.find(x=>String(x.id)===String(personId)&&x.type===(kind==='customer'?'زبون':'مورد')):null;const note=$('shareStatementMsg');if(!person){if(note)note.textContent='اختر الحساب أولاً.';return;}
@@ -1708,7 +1720,7 @@ function shareStatementWhatsApp(){
  else{cloudPurchaseInvoices.filter(x=>String(x.supplier_id)===String(personId)).forEach(x=>movements.push({date:x.invoice_date,type:'فاتورة مشتريات',no:x.invoice_no||'—',currency:accountCurrencyKey(x.currency),amount:Number(x.total)||0}));cloudSupplierPayments.filter(x=>String(x.supplier_id)===String(personId)).forEach(x=>movements.push({date:x.payment_date,type:'دفعة للمورد',no:'—',currency:accountCurrencyKey(x.currency),amount:-Number(x.amount||0)}));}
  const list=movements.filter(x=>!currencyFilter||x.currency===currencyFilter).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));if(!list.length){if(note)note.textContent='لا توجد حركات لإرسالها.';return;}
  const balances={};let message='كشف حساب محمصة مزاج\nالاسم: '+person.name+'\nالنوع: '+(kind==='customer'?'زبون':'مورد');list.forEach(x=>{balances[x.currency]=(balances[x.currency]||0)+x.amount;message+='\n'+(x.date||'بدون تاريخ')+' | '+x.type+' | '+x.no+' | '+formatMoney(Math.abs(x.amount))+' '+accountCurrencyLabel(x.currency)+' | الرصيد: '+formatMoney(balances[x.currency]);});message+='\n\nالرصيد النهائي:';Object.keys(balances).forEach(c=>message+='\n'+accountCurrencyLabel(c)+': '+formatMoney(balances[c]));
- const phone=String(person.phone||'').replace(/[^0-9+]/g,'').replace(/^00/,'+');if(!phone){if(note)note.textContent='لا يوجد رقم هاتف مسجل لهذا الحساب. أضف الرقم ثم أعد المحاولة.';return;}window.open('https://wa.me/'+phone.replace(/\D/g,'')+'?text='+encodeURIComponent(message),'_blank','noopener');if(note)note.textContent='تم تجهيز رسالة كشف الحساب في واتساب؛ راجعها واضغط إرسال.';
+ const phone=normalizeWhatsAppPhone(person.phone);if(!phone){if(note)note.textContent=person.phone?'تعذر فهم صيغة الرقم. اكتب الرقم مع رمز الدولة مثل +963 أو +31.':'لا يوجد رقم هاتف مسجل لهذا الحساب. أضف الرقم ثم أعد المحاولة.';return;}const waUrl='https://wa.me/'+phone+'?text='+encodeURIComponent(message);const opened=window.open(waUrl,'_blank');if(!opened){if(note)note.textContent='تعذر فتح واتساب تلقائياً. اسمح بفتح النوافذ المنبثقة ثم أعد المحاولة.';return;}if(note)note.textContent='تم فتح محادثة الرقم في واتساب؛ راجع كشف الحساب واضغط إرسال.';
 }
 function renderDebtAlerts(){
  const host=$('debtAlerts');if(!host)return;
