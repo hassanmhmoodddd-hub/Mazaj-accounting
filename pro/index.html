@@ -535,10 +535,12 @@ function renderOpeningInventory(){
  host.innerHTML=!rows.length?'<p class="muted">لم يتم تسجيل جرد افتتاحي بعد.</p>':'<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>الكمية المجردة</th><th>الوحدة</th><th>تاريخ الجرد</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(x.unit)+'</td><td>'+esc(x.count_date||'')+'</td><td>'+esc(x.notes||'')+'</td><td><button class="light" onclick="editOpeningInventory(\''+x.id+'\')">تعديل</button></td></tr>').join('')+'</tbody></table></div>';
 }
 async function saveOpeningInventory(){
- const productId=$('invProduct').value,quantity=Number($('invQty').value),countDate=$('invDate').value||new Date().toISOString().slice(0,10),notes=$('invNote').value.trim();
- if(!productId||!Number.isFinite(quantity)||quantity<0){msg('invMsg','اختر الصنف وأدخل كمية صحيحة (صفر أو أكثر).');return;}
+ const productId=$('invProduct').value,rawQty=$('invQty').value,quantity=Number(rawQty),countDate=$('invDate').value||new Date().toISOString().slice(0,10),notes=$('invNote').value.trim();
+ if(!productId||rawQty===''||!Number.isFinite(quantity)||quantity<0){msg('invMsg','اختر الصنف وأدخل كمية صحيحة (صفر أو أكثر).');return;}
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(countDate)||!Number.isFinite(Date.parse(countDate+'T00:00:00'))){msg('invMsg','أدخل تاريخ جرد صحيحاً.');return;}
+ if(openingInventory.some(x=>String(x.product_id)===String(productId))){msg('invMsg','هذا الصنف له جرد افتتاحي مسجل مسبقاً. استخدم زر «تعديل» بجانب الصنف لتحديثه دون إنشاء سجل مكرر.');return;}
  try{
-  const {error}=await supabaseClient.from('inventory_opening_balances').upsert({product_id:productId,quantity,count_date:countDate,notes:notes||null},{onConflict:'user_id,product_id'});
+  const {error}=await supabaseClient.from('inventory_opening_balances').insert({product_id:productId,quantity,count_date:countDate,notes:notes||null});
   if(error)throw error;
   $('invQty').value='';$('invNote').value='';await loadOpeningInventory();msg('invMsg','تم حفظ كمية الجرد على السحابة بنجاح.');
  }catch(error){msg('invMsg','لم يتم حفظ الجرد: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}
