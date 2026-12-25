@@ -1,0 +1,16 @@
+const fs=require('fs');
+const vm=require('vm');
+const html=fs.readFileSync('pro/index.html','utf8');
+const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
+let failed=false;
+console.log('Inline scripts:',scripts.length);
+scripts.forEach((s,i)=>{try{new vm.Script(s,{filename:'inline-'+(i+1)+'.js'});console.log('JS syntax OK:',i+1)}catch(e){failed=true;console.error('JS SYNTAX ERROR:',i+1,e.message)}});
+const ids=[...html.matchAll(/\bid=["']([^"']+)["']/g)].map(m=>m[1]);
+const dup=ids.filter((v,i)=>ids.indexOf(v)!==i);
+console.log('Duplicate HTML ids:',[...new Set(dup)]);
+const declared=new Set([...html.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\(/g)].map(m=>m[1]));
+const handlers=[...html.matchAll(/\bonclick=["']\s*([A-Za-z_$][\w$]*)\s*\(/g)].map(m=>m[1]);
+const missing=[...new Set(handlers.filter(h=>!declared.has(h)))];
+console.log('Inline onclick handlers:',handlers.length,'missing function declarations:',missing);
+for(const id of ['loginEmail','loginPassword','loginButton','loginMsg','loginPanel','appLayout']) console.log('Login element',id,html.includes('id="'+id+'"')||html.includes("id='"+id+"'")?'present':'MISSING');
+if(failed)process.exit(1);
