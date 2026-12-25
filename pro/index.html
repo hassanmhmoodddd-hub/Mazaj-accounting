@@ -965,6 +965,20 @@ async function editCloudItem(id){
  if(cloudItems.some(x=>String(x.id)!==String(id)&&String(x.name||'').trim().toLocaleLowerCase()===name.trim().toLocaleLowerCase())){alert('يوجد صنف آخر بالاسم نفسه. اختر اسماً مختلفاً لتجنب خلط حركات المخزون.');return;}
  const minStockText=prompt('حد تنبيه المخزون ('+(unit.trim()||'وحدة')+'):',String(p.min_stock??0));if(minStockText===null)return;
  const minStock=Number(minStockText);if(!Number.isFinite(minStock)||minStock<0){alert('أدخل حد تنبيه صحيحاً (صفر أو أكثر).');return;}
+ if(unit.trim()!==String(p.unit||'كغ')){
+  const checks=await Promise.all([
+   supabaseClient.from('sale_items').select('id',{count:'exact',head:true}).eq('product_id',id),
+   supabaseClient.from('purchase_items').select('id',{count:'exact',head:true}).eq('product_id',id),
+   supabaseClient.from('inventory_opening_balances').select('id',{count:'exact',head:true}).eq('product_id',id),
+   supabaseClient.from('inventory_adjustments').select('id',{count:'exact',head:true}).eq('product_id',id),
+   supabaseClient.from('production_batches').select('id',{count:'exact',head:true}).or('raw_product_id.eq.'+id+',output_product_id.eq.'+id),
+   supabaseClient.from('mix_batch_items').select('id',{count:'exact',head:true}).eq('product_id',id),
+   supabaseClient.from('mix_batches').select('id',{count:'exact',head:true}).eq('output_product_id',id)
+  ]);
+  const checkError=checks.find(x=>x.error)?.error;
+  if(checkError){msg('itemsMsg','تعذر التحقق من حركات الصنف قبل تغيير الوحدة: '+checkError.message);return;}
+  if(checks.some(x=>(x.count||0)>0)){alert('لا يمكن تغيير وحدة القياس لهذا الصنف لأنه مرتبط بحركات مخزون أو فواتير أو إنتاج أو خلطات. يمكنك تعديل الاسم والتصنيف وحد التنبيه دون تغيير الوحدة.');return;}
+ }
  if(!confirm('تأكيد تعديل بيانات الصنف وحد التنبيه؟ لن تتغير كميات الجرد أو الفواتير المرتبطة به.'))return;
  try{
   const {error}=await supabaseClient.from('products').update({name:name.trim(),category:category.trim()||'أخرى',unit:unit.trim(),min_stock:minStock}).eq('id',id);
