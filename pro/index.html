@@ -572,6 +572,8 @@ function readSaleLines(){return [...document.querySelectorAll('#saleLines .sale-
 function calcSaleFormTotal(){const t=readSaleLines().reduce((n,x)=>n+x.qty*x.price,0);if($('saleFormTotal'))$('saleFormTotal').textContent='الإجمالي: '+t.toLocaleString('en-US',{maximumFractionDigits:2});}
 
 async function addSale(){
+ const invoiceDate=v('sDate')||new Date().toISOString().slice(0,10);
+ if(!num('sExchangeRate')){const {data:dailyRate,error:rateError}=await supabaseClient.from('exchange_rates').select('rate').eq('from_currency','USD').eq('to_currency','SYP').eq('rate_date',invoiceDate).limit(1);if(rateError){msg('sMsg','تعذر جلب سعر الصرف المحفوظ لهذا التاريخ: '+rateError.message);return;}if(dailyRate?.length){$('sExchangeRate').value=dailyRate[0].rate;}}
  const customerName=v('sPerson'),lines=readSaleLines(),paid=num('sPaid'),total=Number(lines.reduce((n,x)=>n+x.qty*x.price,0).toFixed(2));
  if(!customerName||!Number.isFinite(num('sExchangeRate'))||num('sExchangeRate')<=0||!lines.length||lines.some(x=>!x.name||!Number.isFinite(x.qty)||x.qty<=0||!Number.isFinite(x.price)||x.price<0||(x.unit==='ظرف'&&(!Number.isFinite(x.weight)||x.weight<=0)))||!Number.isFinite(paid)||paid<0||paid>total){msg('sMsg','تحقق من الزبون والأصناف والكميات والأسعار ووزن الظرف والمقبوض.');return;}
  const saveButton=document.querySelector('#sales .box .action');if(saveButton)saveButton.disabled=true;
