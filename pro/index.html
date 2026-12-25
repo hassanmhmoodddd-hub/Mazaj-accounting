@@ -1712,15 +1712,70 @@ function normalizeWhatsAppPhone(value){
  if(raw.startsWith('+'))return digits;
  return '';
 }
-function shareStatementWhatsApp(){
+async function buildStatementPng(person,kind,list){
+ const width=1080,rowH=116,headerH=330,footerH=190,height=headerH+list.length*rowH+footerH;
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#f3f8f6';ctx.fillRect(0,0,width,height);
+ const round=(x,y,w,h,r,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();};
+ round(34,28,width-68,headerH-48,28,'#0d3b36');
+ ctx.direction='rtl';ctx.textAlign='right';ctx.fillStyle='#ffffff';
+ ctx.font='bold 54px Arial';ctx.fillText('مزاج | كشف حساب',width-82,112);
+ ctx.font='bold 42px Arial';ctx.fillText(person.name||'—',width-82,184);
+ ctx.font='28px Arial';ctx.fillText(kind==='customer'?'حساب زبون':'حساب مورد',width-82,238);
+ ctx.fillText('تاريخ الكشف: '+new Date().toLocaleDateString('en-GB'),width-82,286);
+ const balances={};list.forEach(x=>balances[x.currency]=(balances[x.currency]||0)+x.amount);
+ const finalY=headerH-2;
+ round(54,finalY,width-108,116,22,'#ffffff');
+ ctx.fillStyle='#174f48';ctx.font='bold 30px Arial';ctx.textAlign='right';ctx.direction='rtl';
+ ctx.fillText('الرصيد النهائي',width-90,finalY+44);
+ let balanceText=Object.keys(balances).map(c=>accountCurrencyLabel(c)+': '+formatMoney(balances[c])).join('   |   ');
+ ctx.textAlign='left';ctx.direction='ltr';ctx.font='bold 30px Arial';ctx.fillText(balanceText,88,finalY+88,width-176);
+ let y=headerH+142;
+ ctx.textAlign='right';ctx.direction='rtl';ctx.fillStyle='#174f48';ctx.font='bold 30px Arial';
+ ctx.fillText('تفاصيل الحركات',width-72,y-34);
+ let running={};
+ list.forEach((x,index)=>{
+  running[x.currency]=(running[x.currency]||0)+x.amount;
+  const top=y+index*rowH;
+  round(54,top,width-108,rowH-14,18,index%2?'#ffffff':'#e7f1ed');
+  ctx.fillStyle='#173b36';ctx.font='bold 27px Arial';ctx.textAlign='right';ctx.direction='rtl';
+  ctx.fillText((x.date||'بدون تاريخ')+'  •  '+x.type,width-86,top+42,width-170);
+  ctx.font='24px Arial';ctx.fillStyle='#536b65';
+  ctx.fillText('رقم: '+(x.no||'—'),width-86,top+82,width-170);
+  ctx.textAlign='left';ctx.direction='ltr';ctx.font='bold 25px Arial';ctx.fillStyle='#174f48';
+  ctx.fillText('المبلغ: '+formatMoney(Math.abs(x.amount))+' '+accountCurrencyLabel(x.currency),82,top+42,430);
+  ctx.font='23px Arial';ctx.fillStyle='#536b65';
+  ctx.fillText('الرصيد: '+formatMoney(running[x.currency])+' '+accountCurrencyLabel(x.currency),82,top+82,430);
+ });
+ const footerY=headerH+142+list.length*rowH+12;
+ ctx.textAlign='center';ctx.direction='rtl';ctx.fillStyle='#61756f';ctx.font='24px Arial';
+ ctx.fillText('محمصة مزاج • كشف حساب صادر من النظام المحاسبي',width/2,footerY);
+ return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('تعذر إنشاء صورة الكشف')),'image/png'));
+}
+async function shareStatementWhatsApp(){
  const kind=$('statementKind')?.value||'customer',selection=$('statementPerson')?.value||'',currencyFilter=accountCurrencyKey($('statementCurrency')?.value||'');
  const [selectedKind,personId]=selection.split(':',2);const person=selectedKind===kind&&personId?cloudPeople.find(x=>String(x.id)===String(personId)&&x.type===(kind==='customer'?'زبون':'مورد')):null;const note=$('shareStatementMsg');if(!person){if(note)note.textContent='اختر الحساب أولاً.';return;}
  const movements=[];
  if(kind==='customer'){cloudSalesInvoices.filter(x=>String(x.customer_id)===String(personId)).forEach(x=>movements.push({date:x.invoice_date,type:'فاتورة مبيعات',no:x.invoice_no||'—',currency:accountCurrencyKey(x.currency),amount:Number(x.total)||0}));cloudCustomerPayments.filter(x=>String(x.customer_id)===String(personId)).forEach(x=>movements.push({date:x.payment_date,type:'دفعة قبض',no:'—',currency:accountCurrencyKey(x.currency),amount:-Number(x.amount||0)}));}
  else{cloudPurchaseInvoices.filter(x=>String(x.supplier_id)===String(personId)).forEach(x=>movements.push({date:x.invoice_date,type:'فاتورة مشتريات',no:x.invoice_no||'—',currency:accountCurrencyKey(x.currency),amount:Number(x.total)||0}));cloudSupplierPayments.filter(x=>String(x.supplier_id)===String(personId)).forEach(x=>movements.push({date:x.payment_date,type:'دفعة للمورد',no:'—',currency:accountCurrencyKey(x.currency),amount:-Number(x.amount||0)}));}
  const list=movements.filter(x=>!currencyFilter||x.currency===currencyFilter).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));if(!list.length){if(note)note.textContent='لا توجد حركات لإرسالها.';return;}
- const balances={};let message='كشف حساب محمصة مزاج\nالاسم: '+person.name+'\nالنوع: '+(kind==='customer'?'زبون':'مورد');list.forEach(x=>{balances[x.currency]=(balances[x.currency]||0)+x.amount;message+='\n'+(x.date||'بدون تاريخ')+' | '+x.type+' | '+x.no+' | '+formatMoney(Math.abs(x.amount))+' '+accountCurrencyLabel(x.currency)+' | الرصيد: '+formatMoney(balances[x.currency]);});message+='\n\nالرصيد النهائي:';Object.keys(balances).forEach(c=>message+='\n'+accountCurrencyLabel(c)+': '+formatMoney(balances[c]));
- const phone=normalizeWhatsAppPhone(person.phone);if(!phone){if(note)note.textContent=person.phone?'تعذر فهم صيغة الرقم. اكتب الرقم مع رمز الدولة مثل +963 أو +31.':'لا يوجد رقم هاتف مسجل لهذا الحساب. أضف الرقم ثم أعد المحاولة.';return;}const waUrl='https://wa.me/'+phone+'?text='+encodeURIComponent(message);const opened=window.open(waUrl,'_blank');if(!opened){if(note)note.textContent='تعذر فتح واتساب تلقائياً. اسمح بفتح النوافذ المنبثقة ثم أعد المحاولة.';return;}if(note)note.textContent='تم فتح محادثة الرقم في واتساب؛ راجع كشف الحساب واضغط إرسال.';
+ if(note)note.textContent='جارٍ تجهيز صورة كشف الحساب...';
+ try{
+  const blob=await buildStatementPng(person,kind,list);
+  const file=new File([blob],'Mazaj-Statement.png',{type:'image/png'});
+  if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){
+   await navigator.share({files:[file],title:'كشف حساب '+person.name,text:'كشف حساب '+person.name+' من محمصة مزاج'});
+   if(note)note.textContent='تم فتح قائمة المشاركة بالصورة. اختر واتساب ثم اختر المحادثة واضغط إرسال.';
+  }else{
+   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Mazaj-Statement.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   if(note)note.textContent='تم تنزيل صورة كشف الحساب. افتح واتساب وأرفق الصورة بالمحادثة.';
+  }
+ }catch(error){
+  if(error&&error.name==='AbortError'){if(note)note.textContent='تم إلغاء المشاركة.';return;}
+  if(note)note.textContent='تعذر مشاركة الصورة مباشرة؛ حاول مرة أخرى أو استخدم الطباعة لحفظ الكشف PDF.';
+  console.error('Statement image share failed',error);
+ }
 }
 function renderDebtAlerts(){
  const host=$('debtAlerts');if(!host)return;
