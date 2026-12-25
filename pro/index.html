@@ -1165,6 +1165,8 @@ function normalizeInventoryCurrency(value){
 function getInventoryValuation(product){
  const inv=openingInventory.filter(x=>String(x.product_id)===String(product.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;
  const allProductPurchases=cloudPurchases.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0);
+ // لا نستخدم مشتريات لاحقة لتسعير رصيد الجرد الافتتاحي؛ وإلا نُسند تكلفة مستقبلية لمخزون قديم.
+ const openingReferencePurchases=allProductPurchases.filter(x=>!inv||String(x.date||'')<=String(inv.count_date||''));
  const purchases=allProductPurchases.filter(x=>isMovementAfterOpening(x,inv));
  const sales=cloudSales.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,inv));
  const adjustments=inventoryAdjustments.filter(x=>String(x.product_id)===String(product.id)&&isAdjustmentAfterOpening(x,inv));
@@ -1174,7 +1176,7 @@ function getInventoryValuation(product){
  currencies.forEach(c=>{qtyByCurrency[c]=0;costByCurrency[c]={qty:0,cost:0};});
  // تُستخدم كل فواتير الصنف المسجلة كمرجع لتكلفة الجرد الافتتاحي فقط؛
  // أما طبقات المخزون الفعلية فتظل مقتصرة على المشتريات بعد تاريخ الجرد.
- allProductPurchases.forEach(x=>{const q=Number(x.qty||0),price=Number(x.unitPrice);if(currencies.includes(x.currency)&&q>0)qtyByCurrency[x.currency]+=q;if(currencies.includes(x.currency)&&q>0&&Number.isFinite(price)&&price>0){costByCurrency[x.currency].qty+=q;costByCurrency[x.currency].cost+=q*price;}});
+ openingReferencePurchases.forEach(x=>{const q=Number(x.qty||0),price=Number(x.unitPrice);if(currencies.includes(x.currency)&&q>0)qtyByCurrency[x.currency]+=q;if(currencies.includes(x.currency)&&q>0&&Number.isFinite(price)&&price>0){costByCurrency[x.currency].qty+=q;costByCurrency[x.currency].cost+=q*price;}});
  const knownQty=currencies.reduce((sum,c)=>sum+qtyByCurrency[c],0),openingQty=Number(inv?.quantity||0),openingLots=[];
  if(openingQty>0&&knownQty>0){currencies.forEach(c=>{const q=openingQty*qtyByCurrency[c]/knownQty;if(q>0){const avg=costByCurrency[c].qty>0?costByCurrency[c].cost/costByCurrency[c].qty:null;openingLots.push({currency:c,qty:q,unitCost:avg});}});}else if(openingQty>0)openingLots.push({currency:'غير مسعّر',qty:openingQty,unitCost:null});
  const events=[];
