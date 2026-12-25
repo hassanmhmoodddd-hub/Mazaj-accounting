@@ -114,6 +114,30 @@ input,select,textarea,button{max-width:100%;min-width:0}
   header{padding:12px}
   .brand{font-size:20px}
 }
+
+/* Readability and responsive profit report */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body,input,select,textarea,button{font-family:Tahoma,Arial,sans-serif}
+body{line-height:1.55}
+#profits .topline{gap:8px;flex-wrap:wrap}
+#profits .topline .muted{font-size:12px;line-height:1.6}
+#profits .cards{grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}
+#profits .card{min-width:0}
+#profits .card strong{font-size:clamp(14px,4vw,18px);overflow-wrap:anywhere;word-break:normal;line-height:1.5}
+#profits .box{min-width:0}
+#profits .tablewrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+#profits .tablewrap table{min-width:720px}
+#profits th,#profits td{vertical-align:middle;line-height:1.55}
+#profitWarnings{font-size:13px;line-height:1.8;overflow-wrap:anywhere}
+@media(max-width:420px){
+ #profits .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #profits .card{padding:10px}
+ #profits .card small{font-size:11px;line-height:1.5}
+ #profits .card strong{font-size:14px}
+ #profits .box{padding:10px}
+ #profits .tablewrap table{min-width:700px}
+}
+
 </style>
 </head>
 <body>
