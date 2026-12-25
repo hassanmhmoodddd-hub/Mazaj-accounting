@@ -2148,7 +2148,7 @@ function exportProfitReport(){
 function printProfitReport(){const d=getProfitReportData();if(d.error){alert(d.error);return;}const w=window.open('','_blank');if(!w){alert('اسمح بفتح نافذة الطباعة.');return;}w.document.write('<html dir="rtl"><meta charset="utf-8"><title>تقرير أرباح مزاج</title><body style="font-family:Tahoma,Arial;padding:24px"><h1>تقرير أرباح محمصة مزاج</h1><p>الفترة: '+esc($('profitFrom').value||'البداية')+' — '+esc($('profitTo').value||'حتى اليوم')+'</p>'+d.totals.map(x=>'<h3>'+esc(x.currency)+'</h3><p>المبيعات: '+profitMoney(x.sales)+' | تكلفة المبيع: '+profitMoney(x.cost)+' | الربح الإجمالي: '+profitMoney(x.gross)+' ('+x.margin.toFixed(2)+'%) | المصروفات: '+profitMoney(x.expenses)+' | صافي الربح: '+profitMoney(x.net)+'</p>').join('')+$('profitInvoices').innerHTML+'</body></html>');w.document.close();w.print();}
 
 function renderDashboard(){
- const now=new Date(),dateKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-'),monthKey=dateKey.slice(0,7);
+ const now=new Date(),dateKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
  const dateLabel=now.toLocaleDateString('ar-SY',{weekday:'long',year:'numeric',month:'long',day:'numeric'});if($('dashboardDate'))$('dashboardDate').textContent=dateLabel;
  const sum=(rows,dateField,currency,date)=>rows.filter(x=>String(x[dateField]||'').slice(0,10)===date&&accountCurrencyKey(x.currency)===currency).reduce((n,x)=>n+Number(x.total||0),0);
  const count=(rows,dateField,currency,date)=>rows.filter(x=>String(x[dateField]||'').slice(0,10)===date&&accountCurrencyKey(x.currency)===currency).length;
@@ -2161,7 +2161,7 @@ function renderDashboard(){
  const balance=(invoices,payments,idField,currency)=>{const invoiced=invoices.filter(x=>accountCurrencyKey(x.currency)===currency).reduce((n,x)=>n+Number(x.total||0),0);const paid=payments.filter(x=>accountCurrencyKey(x.currency)===currency).reduce((n,x)=>n+Number(x.amount||0),0);return Math.max(0,invoiced-paid);};
  set('dashCustomerSyp',formatMoney(balance(cloudSalesInvoices,cloudCustomerPayments,'customer_id','SYP')));set('dashCustomerUsd',formatMoney(balance(cloudSalesInvoices,cloudCustomerPayments,'customer_id','USD')));
  set('dashSupplierSyp',formatMoney(balance(cloudPurchaseInvoices,cloudSupplierPayments,'supplier_id','SYP')));set('dashSupplierUsd',formatMoney(balance(cloudPurchaseInvoices,cloudSupplierPayments,'supplier_id','USD')));
- const alerts=cloudItems.map(p=>({p,qty:getCurrentItemStock(p),min:Number(p.min_stock||0)})).filter(x=>x.min>0&&x.qty<=x.min).sort((a,b)=>a.qty-b.qty);
+ const alerts=cloudItems.map(p=>{const opening=openingInventory.filter(x=>String(x.product_id)===String(p.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;return {p,qty:getCurrentItemStock(p,opening),min:Number(p.min_stock||0)};}).filter(x=>x.min>0&&x.qty<=x.min).sort((a,b)=>a.qty-b.qty);
  set('dashStockAlertCount',alerts.length);
  if($('dashStockAlerts'))$('dashStockAlerts').innerHTML=alerts.length?alerts.map(x=>'<div class="dash-alert-item"><span>'+esc(x.p.name)+'</span><strong>'+(x.qty<=0?'نفد المخزون': 'متبقي '+formatMoney(x.qty)+' '+esc(x.p.unit||''))+'</strong></div>').join(''):'<div class="dash-alert-ok">المخزون ضمن حدود التنبيه المحددة حالياً.</div>';
 }
