@@ -29,7 +29,7 @@ jobs:
       - name: Prepare professional app identity
         working-directory: android
         run: |
-          sed -i "s/applicationId .*/applicationId 'com.mazaj.accounting.professional113'/" app/build.gradle
+          sed -i "s/applicationId .*/applicationId 'com.mazaj.accounting.professional116'/" app/build.gradle
           sed -i "s/versionCode .*/versionCode 7/" app/build.gradle
           sed -i "s/versionName .*/versionName '1.1.6'/" app/build.gradle
           sed -i 's/مزاج – المحاسبة/مزاج الاحترافي/' app/src/main/AndroidManifest.xml
