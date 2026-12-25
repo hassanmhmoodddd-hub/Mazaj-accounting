@@ -431,7 +431,7 @@ async function loadCloudDataNow(){
    read('تخصيص قبض الزبائن',supabaseClient.from('customer_payment_allocations').select('id,payment_id,invoice_id,amount,user_id,created_at')),
    read('تخصيص دفعات الموردين',supabaseClient.from('supplier_payment_allocations').select('id,payment_id,invoice_id,amount,user_id,created_at')),
    read('فواتير المشتريات',supabaseClient.from('purchases').select('id,supplier_id,invoice_date,invoice_no,total,currency,notes,created_at').order('invoice_date',{ascending:false})),
-   read('تفاصيل المشتريات',supabaseClient.from('purchase_items').select('id,purchase_id,product_id,quantity,unit_price,total,included_in_opening')),
+   read('تفاصيل المشتريات',supabaseClient.from('purchase_items').select('id,purchase_id,product_id,quantity,unit_price,total,unit,included_in_opening')),
    read('تشغيلات الإنتاج',supabaseClient.from('production_batches').select('id,batch_no,production_date,raw_product_id,raw_quantity,roasted_quantity,output_product_id,raw_cost,raw_unit_price,raw_total_cost,output_unit_cost,operating_cost,labor_cost,energy_cost,packaging_cost,currency,notes,is_test,roast_level,start_time,end_time,quality_result,quality_notes,created_at').order('production_date',{ascending:false}))
   ]);
   cloudPeople=[
