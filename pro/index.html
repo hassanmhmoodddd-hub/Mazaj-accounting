@@ -1753,7 +1753,7 @@ async function buildStatementPng(person,kind,list){
  ctx.fillText('محمصة مزاج • كشف حساب صادر من النظام المحاسبي',width/2,footerY);
  return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('تعذر إنشاء صورة الكشف')),'image/png'));
 }
-async async function shareStatementWhatsApp(){
+async function shareStatementWhatsApp(){
  const kind=$('statementKind')?.value||'customer',selection=$('statementPerson')?.value||'',currencyFilter=accountCurrencyKey($('statementCurrency')?.value||'');
  const [selectedKind,personId]=selection.split(':',2);const person=selectedKind===kind&&personId?cloudPeople.find(x=>String(x.id)===String(personId)&&x.type===(kind==='customer'?'زبون':'مورد')):null;const note=$('shareStatementMsg');if(!person){if(note)note.textContent='اختر الحساب أولاً.';return;}
  const movements=[];
@@ -1764,7 +1764,10 @@ async async function shareStatementWhatsApp(){
  try{
   const blob=await buildStatementPng(person,kind,list);
   if(!window.AndroidMazaj||typeof window.AndroidMazaj.shareWhatsApp!=='function'){
-   if(note)note.textContent='الإرسال المباشر متاح من تطبيق مزاج للأندرويد بعد تحديثه.';
+   const imageUrl=URL.createObjectURL(blob),link=document.createElement('a');
+   link.href=imageUrl;link.download='Mazaj-Statement.png';document.body.appendChild(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(imageUrl),60000);
+   if(note)note.textContent='تم تجهيز صورة كشف الحساب وتنزيلها. الإرسال المباشر إلى واتساب متاح من تطبيق أندرويد.';
    return;
   }
   const phone=normalizeWhatsAppPhone(person.phone);
