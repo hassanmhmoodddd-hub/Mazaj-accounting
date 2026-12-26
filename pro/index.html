@@ -15,10 +15,11 @@ async function ensureDistributionVehicle(){
 }
 async function loadDistribution(){
  try{distributionMsg('جارٍ تحميل البيانات...');distributionVehicle=await ensureDistributionVehicle();
- const a=await supabaseClient.from('distribution_trips').select('*').eq('vehicle_id',distributionVehicle.id).order('trip_date',{ascending:false}).limit(100);if(a.error)throw a.error;
-  const ids=new Set((a.data||[]).map(x=>String(x.id)));let allMoves=[],offset=0;
+ let allTrips=[],tripOffset=0;
+  while(true){const a=await supabaseClient.from('distribution_trips').select('*').eq('vehicle_id',distributionVehicle.id).order('trip_date',{ascending:false}).range(tripOffset,tripOffset+499);if(a.error)throw a.error;const page=a.data||[];allTrips.push(...page);if(page.length<500)break;tripOffset+=500;}
+  const ids=new Set(allTrips.map(x=>String(x.id)));let allMoves=[],offset=0;
   while(true){const b=await supabaseClient.from('distribution_stock_movements').select('*').order('created_at',{ascending:false}).range(offset,offset+999);if(b.error)throw b.error;const page=b.data||[];allMoves.push(...page);if(page.length<1000)break;offset+=1000;}
-  distributionTrips=a.data||[];distributionMovements=allMoves.filter(x=>ids.has(String(x.trip_id)));distributionMovementsCache=allMoves;renderDistribution();distributionMsg('تم تحديث بيانات السيارة.');
+  distributionTrips=allTrips;distributionMovements=allMoves.filter(x=>ids.has(String(x.trip_id)));distributionMovementsCache=allMoves;renderDistribution();distributionMsg('تم تحديث بيانات السيارة.');
  }catch(e){distributionMsg('تعذر تحميل بيانات السيارة: '+e.message);}
 }
 function activeDistributionTrip(){return distributionTrips.find(x=>x.status==='open')||null;}
@@ -33,21 +34,21 @@ async function writeDistributionMovement(type,pid,qty,notes){
  const trip=activeDistributionTrip();if(!trip){distributionMsg('افتح جولة قبل تسجيل الحركة.');return;}
  try{const {data:{user},error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!user)throw new Error('انتهت جلسة الدخول.');
  const z=await supabaseClient.from('distribution_stock_movements').insert({user_id:user.id,trip_id:trip.id,product_id:pid,movement_type:type,quantity:qty,notes:notes||null});if(z.error)throw z.error;
- await loadDistribution();await loadCloudData();renderAll();distributionMsg(type==='load'?'تم تحميل البضاعة إلى السيارة.':type==='return'?'تم إرجاع الكمية السليمة إلى المحمصة.':'تم تسجيل التالف.');
- }catch(e){distributionMsg('لم تُسجل الحركة: '+e.message);}
+ await loadDistribution();await loadCloudData();renderAll();distributionMsg(type==='load'?'تم تحميل البضاعة إلى السيارة.':type==='return'?'تم إرجاع الكمية السليمة إلى المحمصة.':'تم تسجيل التالف.');return true;
+ }catch(e){distributionMsg('لم تُسجل الحركة: '+e.message);return false;}
 }
 async function addDistributionLoad(){
  const pid=$('distProduct').value,qty=Number($('distLoadQty').value),p=cloudItems.find(x=>String(x.id)===String(pid));
  if(!pid||!Number.isFinite(qty)||qty<=0){distributionMsg('اختر الصنف وأدخل كمية صحيحة.');return;}if(!p){distributionMsg('الصنف غير موجود.');return;}
  const op=openingInventory.filter(x=>String(x.product_id)===String(pid)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null,available=getCurrentItemStock(p,op);
  if(qty>available+1e-6){distributionMsg('المخزون غير كافٍ. المتوفر '+available.toFixed(3)+' كغ.');return;}
- await writeDistributionMovement('load',pid,qty,$('distLoadNotes').value.trim());$('distLoadQty').value='';$('distLoadNotes').value='';
+ const saved=await writeDistributionMovement('load',pid,qty,$('distLoadNotes').value.trim());if(saved){$('distLoadQty').value='';$('distLoadNotes').value='';}
 }
 async function addDistributionReturn(){
  const pid=$('distReturnProduct').value,qty=Number($('distReturnQty').value),type=$('distReturnType').value,trip=activeDistributionTrip();
  if(!trip){distributionMsg('لا توجد جولة مفتوحة.');return;}if(!pid||!Number.isFinite(qty)||qty<=0){distributionMsg('اختر الصنف وأدخل كمية صحيحة.');return;}
  const available=distributionStockForTrip(trip.id,pid);if(qty>available+1e-6){distributionMsg('الكمية أكبر من رصيد السيارة ('+available.toFixed(3)+' كغ).');return;}
- await writeDistributionMovement(type,pid,qty,type==='return'?'إرجاع سليم للمحمصة':'تالف من عهدة السيارة');$('distReturnQty').value='';
+ const saved=await writeDistributionMovement(type,pid,qty,type==='return'?'إرجاع سليم للمحمصة':'تالف من عهدة السيارة');if(saved)$('distReturnQty').value='';
 }
 async function reopenDistributionTrip(id){
  if(activeDistributionTrip()){distributionMsg('أغلق الجولة المفتوحة أولاً قبل إعادة فتح جولة سابقة.');return;}
@@ -691,13 +692,13 @@ async function refreshDistributionSaleTrips(){
   let vehicles=[];
   if(ids.length){const q=await supabaseClient.from('distribution_vehicles').select('id,name').in('id',ids);if(q.error)throw q.error;vehicles=q.data||[];}
   select.innerHTML='<option value="">من مستودع المحمصة</option>'+openTrips.map(t=>{const vehicle=vehicles.find(x=>String(x.id)===String(t.vehicle_id));return '<option value="'+esc(t.id)+'">'+esc(vehicle?.name||'سيارة التوزيع')+' — جولة '+esc(t.trip_date)+'</option>';}).join('');
-  if(openTrips.some(t=>String(t.id)===String(keep)))select.value=keep;
- }catch(e){console.warn('تعذر تحميل جولات التوزيع لقائمة المبيعات:',e);}
+  if(openTrips.some(t=>String(t.id)===String(keep)))select.value=keep;delete select.dataset.loadError;
+ }catch(e){select.dataset.loadError='true';console.warn('تعذر تحميل جولات التوزيع لقائمة المبيعات:',e);}
 }
 async function addSale(){
  const invoiceDate=v('sDate')||new Date().toISOString().slice(0,10);
  if(!num('sExchangeRate')){const {data:dailyRate,error:rateError}=await supabaseClient.from('exchange_rates').select('rate').eq('from_currency','USD').eq('to_currency','SYP').eq('rate_date',invoiceDate).limit(1);if(rateError){msg('sMsg','تعذر جلب سعر الصرف المحفوظ لهذا التاريخ: '+rateError.message);return;}if(dailyRate?.length){$('sExchangeRate').value=dailyRate[0].rate;}}
- await refreshDistributionSaleTrips();const selectedTripId=v('sDistributionTrip');const customerName=v('sPerson'),lines=readSaleLines(),paid=num('sPaid'),total=Number(lines.reduce((n,x)=>n+x.qty*x.price,0).toFixed(2));
+ await refreshDistributionSaleTrips();if($('sDistributionTrip')?.dataset.loadError==='true'){msg('sMsg','تعذر تحميل جولات سيارة التوزيع؛ لم تُحفظ الفاتورة. حدّث الاتصال وحاول مجدداً.');return;}const selectedTripId=v('sDistributionTrip');const customerName=v('sPerson'),lines=readSaleLines(),paid=num('sPaid'),total=Number(lines.reduce((n,x)=>n+x.qty*x.price,0).toFixed(2));
  if(!customerName||!Number.isFinite(num('sExchangeRate'))||num('sExchangeRate')<=0||!lines.length||lines.some(x=>!x.name||!Number.isFinite(x.qty)||x.qty<=0||!Number.isFinite(x.price)||x.price<0||(x.unit==='ظرف'&&(!Number.isFinite(x.weight)||x.weight<=0)))||!Number.isFinite(paid)||paid<0||paid>total){msg('sMsg','تحقق من الزبون والأصناف والكميات والأسعار ووزن الظرف والمقبوض.');return;}
  const saveButton=document.querySelector('#sales .box .action');if(saveButton)saveButton.disabled=true;
  msg('sMsg','جارٍ حفظ الفاتورة...');
