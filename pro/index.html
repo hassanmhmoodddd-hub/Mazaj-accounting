@@ -5,7 +5,69 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>مزاج الاحترافي | نظام المحاسبة والإدارة</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2'"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2'">
+let distributionVehicle=null,distributionTrips=[],distributionMovements=[];
+function distributionMsg(t){const e=$('distMsg');if(e)e.textContent=t||'';}
+async function ensureDistributionVehicle(){
+ const {data:{user},error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!user)throw new Error('انتهت جلسة الدخول.');
+ const q=await supabaseClient.from('distribution_vehicles').select('*').eq('user_id',user.id).eq('is_active',true).order('created_at').limit(1);if(q.error)throw q.error;if(q.data?.length)return q.data[0];
+ const z=await supabaseClient.from('distribution_vehicles').insert({user_id:user.id,name:'سيارة التوزيع',is_active:true}).select('*').single();if(z.error)throw z.error;return z.data;
+}
+async function loadDistribution(){
+ try{distributionMsg('جارٍ تحميل البيانات...');distributionVehicle=await ensureDistributionVehicle();
+ const [a,b]=await Promise.all([supabaseClient.from('distribution_trips').select('*').eq('vehicle_id',distributionVehicle.id).order('trip_date',{ascending:false}).limit(100),supabaseClient.from('distribution_stock_movements').select('*').order('created_at',{ascending:false}).limit(1000)]);
+ if(a.error)throw a.error;if(b.error)throw b.error;distributionTrips=a.data||[];const ids=new Set(distributionTrips.map(x=>String(x.id)));distributionMovements=(b.data||[]).filter(x=>ids.has(String(x.trip_id)));distributionMovementsCache=distributionMovements.slice();renderDistribution();distributionMsg('تم تحديث بيانات السيارة.');
+ }catch(e){distributionMsg('تعذر تحميل بيانات السيارة: '+e.message);}
+}
+function activeDistributionTrip(){return distributionTrips.find(x=>x.status==='open')||null;}
+async function openDistributionTrip(){
+ if(activeDistributionTrip()){distributionMsg('هناك جولة مفتوحة بالفعل.');return;}
+ try{const {data:{user},error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!user)throw new Error('انتهت جلسة الدخول.');
+ const z=await supabaseClient.from('distribution_trips').insert({user_id:user.id,vehicle_id:distributionVehicle.id,trip_date:$('distTripDateInput').value||new Date().toISOString().slice(0,10),status:'open',notes:$('distTripNotes').value.trim()||null}).select('*').single();if(z.error)throw z.error;distributionTrips.unshift(z.data);renderDistribution();distributionMsg('تم فتح جولة التوزيع.');
+ }catch(e){distributionMsg('تعذر فتح الجولة: '+e.message);}
+}
+function distributionStockForTrip(tid,pid){return distributionMovements.filter(m=>String(m.trip_id)===String(tid)&&String(m.product_id)===String(pid)).reduce((n,m)=>n+(['load','return'].includes(m.movement_type)?1:-1)*Number(m.quantity||0),0);}
+async function writeDistributionMovement(type,pid,qty,notes){
+ const trip=activeDistributionTrip();if(!trip){distributionMsg('افتح جولة قبل تسجيل الحركة.');return;}
+ try{const {data:{user},error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!user)throw new Error('انتهت جلسة الدخول.');
+ const z=await supabaseClient.from('distribution_stock_movements').insert({user_id:user.id,trip_id:trip.id,product_id:pid,movement_type:type,quantity:qty,notes:notes||null});if(z.error)throw z.error;
+ await loadDistribution();await loadCloudData();renderAll();distributionMsg(type==='load'?'تم تحميل البضاعة إلى السيارة.':type==='return'?'تم إرجاع الكمية السليمة إلى المحمصة.':'تم تسجيل التالف.');
+ }catch(e){distributionMsg('لم تُسجل الحركة: '+e.message);}
+}
+async function addDistributionLoad(){
+ const pid=$('distProduct').value,qty=Number($('distLoadQty').value),p=cloudItems.find(x=>String(x.id)===String(pid));
+ if(!pid||!Number.isFinite(qty)||qty<=0){distributionMsg('اختر الصنف وأدخل كمية صحيحة.');return;}if(!p){distributionMsg('الصنف غير موجود.');return;}
+ const op=openingInventory.filter(x=>String(x.product_id)===String(pid)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null,available=getCurrentItemStock(p,op);
+ if(qty>available+1e-6){distributionMsg('المخزون غير كافٍ. المتوفر '+available.toFixed(3)+' كغ.');return;}
+ await writeDistributionMovement('load',pid,qty,$('distLoadNotes').value.trim());$('distLoadQty').value='';$('distLoadNotes').value='';
+}
+async function addDistributionReturn(){
+ const pid=$('distReturnProduct').value,qty=Number($('distReturnQty').value),type=$('distReturnType').value,trip=activeDistributionTrip();
+ if(!trip){distributionMsg('لا توجد جولة مفتوحة.');return;}if(!pid||!Number.isFinite(qty)||qty<=0){distributionMsg('اختر الصنف وأدخل كمية صحيحة.');return;}
+ const available=distributionStockForTrip(trip.id,pid);if(qty>available+1e-6){distributionMsg('الكمية أكبر من رصيد السيارة ('+available.toFixed(3)+' كغ).');return;}
+ await writeDistributionMovement(type,pid,qty,type==='return'?'إرجاع سليم للمحمصة':'تالف من عهدة السيارة');$('distReturnQty').value='';
+}
+async function closeDistributionTrip(id){
+ const remaining={};distributionMovements.filter(m=>String(m.trip_id)===String(id)).forEach(m=>{const k=String(m.product_id);remaining[k]=(remaining[k]||0)+(['load','return'].includes(m.movement_type)?1:-1)*Number(m.quantity||0);});
+ if(Object.values(remaining).some(q=>q>0.000001)){distributionMsg('أعد أو سوِّ كل الكميات المتبقية قبل إغلاق الجولة.');return;}
+ if(!confirm('تأكيد إغلاق الجولة؟'))return;
+ const z=await supabaseClient.from('distribution_trips').update({status:'closed',closed_at:new Date().toISOString()}).eq('id',id).eq('status','open');if(z.error){distributionMsg('تعذر الإغلاق: '+z.error.message);return;}await loadDistribution();distributionMsg('تم إغلاق الجولة.');
+}
+function renderDistribution(){
+ if(!distributionVehicle)return;$('distVehicleName').textContent=distributionVehicle.name;
+ const t=activeDistributionTrip();$('distTripStatus').textContent=t?'مفتوحة':'لا توجد جولة مفتوحة';$('distTripDate').textContent=t?.trip_date||'—';$('distOpenTripBtn').disabled=!!t;
+ const opts='<option value="">اختر الصنف</option>'+cloudItems.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' ('+esc(p.unit||'كغ')+')</option>').join('');$('distProduct').innerHTML=opts;$('distReturnProduct').innerHTML=opts;
+ if(t){const bal={};distributionMovements.filter(m=>String(m.trip_id)===String(t.id)).forEach(m=>{const k=String(m.product_id);bal[k]=(bal[k]||0)+(['load','return'].includes(m.movement_type)?1:-1)*Number(m.quantity||0);});
+ const rows=Object.entries(bal).filter(x=>x[1]>0.000001).map(([id,q])=>'<tr><td>'+esc(cloudItems.find(p=>String(p.id)===id)?.name||'—')+'</td><td>'+q.toFixed(3)+' كغ</td></tr>');
+ $('distStockTable').innerHTML=rows.length?'<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>المتبقي</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>':'السيارة فارغة حالياً.';
+ const labels={load:'تحميل',return:'إرجاع',damage:'تالف',sale:'بيع'},logs=distributionMovements.filter(m=>String(m.trip_id)===String(t.id));
+ $('distMovementTable').innerHTML=logs.length?'<div class="tablewrap"><table><thead><tr><th>الوقت</th><th>الصنف</th><th>الحركة</th><th>الكمية</th></tr></thead><tbody>'+logs.map(m=>'<tr><td>'+new Date(m.created_at).toLocaleString('ar-SY')+'</td><td>'+esc(cloudItems.find(p=>String(p.id)===String(m.product_id))?.name||'—')+'</td><td>'+labels[m.movement_type]+'</td><td>'+Number(m.quantity).toFixed(3)+' كغ</td></tr>').join('')+'</tbody></table></div>':'لا توجد حركات بعد.';
+ $('distStockTable').insertAdjacentHTML('beforeend','<p><button class="light" type="button" onclick="closeDistributionTrip(this.dataset.id)" data-id="'+t.id+'">إغلاق الجولة</button></p>');
+ }else{$('distStockTable').textContent='افتح جولة لعرض رصيد السيارة.';$('distMovementTable').textContent='لا توجد جولة مفتوحة.';}
+ $('distTripsTable').innerHTML=distributionTrips.length?'<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الحالة</th><th>ملاحظات</th></tr></thead><tbody>'+distributionTrips.map(x=>'<tr><td>'+esc(x.trip_date)+'</td><td>'+(x.status==='open'?'مفتوحة':'مغلقة')+'</td><td>'+esc(x.notes||'—')+'</td></tr>').join('')+'</tbody></table></div>':'لا توجد جولات سابقة.';
+}
+
+</script>
 <style>
 :root{--teal:#176f69;--dark:#123c3b;--mint:#eaf4f1;--bg:#f4f7f6;--line:#dce7e4;--text:#203432}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif}
@@ -161,7 +223,7 @@ body{line-height:1.55}
 <button type="button" class="active" data-view="home" onclick="showView('home')">لوحة التحكم</button>
 <button type="button" data-view="sales" onclick="showView('sales')">المبيعات</button><button type="button" data-view="purchases" onclick="showView('purchases')">المشتريات</button><button type="button" data-view="payments" onclick="showView('payments')">الدفعات</button>
 <button type="button" data-view="people" onclick="showView('people')">الزبائن والموردون</button><button type="button" data-view="balances" onclick="showView('balances')">الأرصدة والديون</button><button type="button" data-view="items" onclick="showView('items')">الأصناف والمخزون</button>
-<button type="button" data-view="inventory" onclick="showView('inventory')">جرد المخزون</button>
+<button type="button" data-view="inventory" onclick="showView('inventory')">جرد المخزون</button><button type="button" data-view="distribution" onclick="showView('distribution')">سيارة التوزيع</button>
 <button type="button" data-view="production" onclick="showView('production')">التحميص والإنتاج</button><button type="button" data-view="mixing" onclick="showView('mixing')">تصنيع الخلطات</button><button type="button" data-view="expenses" onclick="showView('expenses')">المصروفات</button><button type="button" data-view="profits" onclick="showView('profits')">الأرباح</button>
 <button type="button" data-view="cash" onclick="showView('cash')">حركة الصندوق</button><button type="button" data-view="settings" onclick="showView('settings')">الإعدادات</button>
 </nav>
@@ -265,6 +327,15 @@ body{line-height:1.55}
 </div><button class="action" onclick="saveOpeningInventory()">حفظ الجرد</button>
 <button class="light" onclick="loadOpeningInventory()">تحديث القائمة</button><div id="invMsg" class="muted"></div></div>
 <div id="inventoryTable"></div></section>
+<section id="distribution" class="view">
+<h1>سيارة التوزيع</h1>
+<div class="notice">السيارة مستودع متنقل: التحميل ينقل الكمية من مخزون المحمصة إلى عهدة الجولة، والإرجاع السليم يعيدها للمستودع، والتالف يسجل منفصلاً. ربط البيع بالفاتورة سيأتي بعد استكمال دورة المخزون المحاسبية.</div>
+<div class="cards"><div class="card"><small>السيارة</small><strong id="distVehicleName">سيارة التوزيع</strong></div><div class="card"><small>حالة الجولة</small><strong id="distTripStatus">لا توجد جولة مفتوحة</strong></div><div class="card"><small>تاريخ الجولة</small><strong id="distTripDate">—</strong></div></div>
+<div class="box"><h3>إدارة الجولة</h3><div class="grid"><div><label>تاريخ الجولة</label><input id="distTripDateInput" type="date" lang="en-GB" dir="ltr"></div><div><label>ملاحظات</label><input id="distTripNotes" placeholder="اختياري"></div></div><button class="action" id="distOpenTripBtn" type="button" onclick="openDistributionTrip()">فتح جولة جديدة</button> <button class="light" type="button" onclick="loadDistribution()">تحديث البيانات</button><div id="distMsg" class="muted" role="status"></div></div>
+<div class="box"><h3>تحميل السيارة من المحمصة</h3><div class="grid"><div><label>الصنف</label><select id="distProduct"></select></div><div><label>الكمية بالكيلو</label><input id="distLoadQty" type="number" min="0.001" step="0.001"></div><div><label>ملاحظات</label><input id="distLoadNotes" placeholder="اختياري"></div></div><button class="action" type="button" onclick="addDistributionLoad()">تحميل السيارة</button></div>
+<div class="box"><h3>إرجاع أو تسجيل تالف</h3><div class="grid"><div><label>الصنف</label><select id="distReturnProduct"></select></div><div><label>الكمية بالكيلو</label><input id="distReturnQty" type="number" min="0.001" step="0.001"></div><div><label>نوع الحركة</label><select id="distReturnType"><option value="return">إرجاع سليم للمحمصة</option><option value="damage">تالف من عهدة السيارة</option></select></div></div><button class="action" type="button" onclick="addDistributionReturn()">تسجيل الحركة</button></div>
+<div class="box"><h3>مخزون السيارة الحالي</h3><div id="distStockTable"></div></div><div class="box"><h3>سجل الجولة</h3><div id="distMovementTable"></div></div><div class="box"><h3>الجولات السابقة</h3><div id="distTripsTable"></div></div>
+</section>
 <section id="production" class="view"><h1>التحميص والإنتاج والتعبئة</h1><div class="box production-hero"><h2>إدارة تشغيلات التحميص</h2><p>سجّل وزن الخام والناتج وتكاليف التشغيل. يحسب النظام تكلفة الكيلو المحمّص تلقائياً، ويحدّث رصيد الصنف نفسه بعد اعتماد التشغيلة.</p></div><div id="productionStats" class="production-stats"></div><div class="box production-form"><h3 class="production-section-title">بيانات التشغيلة</h3><div class="grid">
 <div><label>تاريخ الإنتاج</label><input id="rDate" type="date" lang="en-GB" dir="ltr"></div><div><label>رقم التشغيلة</label><input id="rNo" value="يُنشأ تلقائياً عند الحفظ" readonly><small class="muted">يُمنح رقم متسلسل تلقائياً بعد اعتماد التشغيلة.</small></div>
 <div><label>الصنف الخام</label><select id="rRaw" onchange="updateProductionPreview()"><option value="">اختر الصنف الخام</option></select></div>
@@ -529,7 +600,7 @@ function showView(id){
  document.querySelectorAll('#nav button[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===id));
  document.querySelectorAll('main .view').forEach(x=>x.classList.toggle('active',x.id===id));
  target.scrollIntoView({block:'start',behavior:'instant'});
- if(id==='cash')loadCashReconciliations();
+ if(id==='cash')loadCashReconciliations();if(id==='distribution')loadDistribution();
 }
 document.getElementById('nav')?.addEventListener('click',function(e){
  const button=e.target.closest('button[data-view]');if(button)showView(button.dataset.view);
@@ -1148,14 +1219,16 @@ async function saveMixBatch(){
  const btn=$('mixSaveBtn');if(btn.disabled)return;btn.disabled=true;try{const {data,error}=await supabaseClient.rpc('create_mix_batch',{p_mix_date:date,p_output_product_id:outputId,p_total_quantity:Number(total.toFixed(3)),p_currency:currency,p_notes:notes,p_items:totalLines,p_package_count:packageCount});if(error)throw error;await loadCloudData();renderAll();$('mixLines').innerHTML='';mixLineCounter=0;addMixLine();$('mixNotes').value='';$('mixPackageCount').value='1';updateMixPreview();alert('تم حفظ الخلطة بنجاح. تم خصم إجمالي مكونات الظروف وإضافة الناتج إلى المخزون.');}catch(error){console.error('Mazaj mix batch save error:',error);alert('لم يتم حفظ الخلطة: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}finally{btn.disabled=false;}
 }
 
+let distributionMovementsCache=[];
 function getCurrentItemStock(product,opening){
  const base=Number(opening?.quantity||0);
+ const distDelta=distributionMovementsCache.filter(m=>String(m.product_id)===String(product.id)&&['load','return'].includes(m.movement_type)).reduce((n,m)=>n+(m.movement_type==='load'?-1:1)*Number(m.quantity||0),0);
  const bought=cloudPurchases.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,opening)).reduce((sum,x)=>sum+Number(x.qty||0),0);
  const sold=cloudSales.filter(x=>String(x.productId)===String(product.id)&&Number(x.qty)>0&&isMovementAfterOpening(x,opening)).reduce((sum,x)=>sum+(x.unit==='ظرف'?(Number(x.qty||0)*Number(x.packageWeight||0)/1000):Number(x.qty||0)),0);
  const adjusted=inventoryAdjustments.filter(x=>String(x.product_id)===String(product.id)&&isAdjustmentAfterOpening(x,opening)).reduce((sum,x)=>sum+Number(x.quantity_change||0),0);
  const produced=cloudProductionBatches.filter(x=>x.is_test!==true&&isProductionAfterOpening(x,opening)).reduce((sum,x)=>sum+(String(x.output_product_id)===String(product.id)?Number(x.roasted_quantity||0):0)-(String(x.raw_product_id)===String(product.id)?Number(x.raw_quantity||0):0),0);
  const mixed=cloudMixBatches.filter(x=>!opening||String(x.mix_date||'')>String(opening.count_date||'')).reduce((sum,b)=>sum+(String(b.output_product_id)===String(product.id)?Number(b.total_quantity||0):0)-b.items.filter(i=>String(i.product_id)===String(product.id)).reduce((n,i)=>n+Number(i.quantity||0),0),0);
- return base+bought-sold+adjusted+produced+mixed;
+ return base+bought-sold+adjusted+produced+mixed+distDelta;
 }
 function renderCloudItems(){
  const host=$('itemsTable'),stats=$('inventoryQuickStats');
