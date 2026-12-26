@@ -15,8 +15,10 @@ async function ensureDistributionVehicle(){
 }
 async function loadDistribution(){
  try{distributionMsg('جارٍ تحميل البيانات...');distributionVehicle=await ensureDistributionVehicle();
- const [a,b]=await Promise.all([supabaseClient.from('distribution_trips').select('*').eq('vehicle_id',distributionVehicle.id).order('trip_date',{ascending:false}).limit(100),supabaseClient.from('distribution_stock_movements').select('*').order('created_at',{ascending:false}).limit(1000)]);
- if(a.error)throw a.error;if(b.error)throw b.error;distributionTrips=a.data||[];const ids=new Set(distributionTrips.map(x=>String(x.id)));distributionMovements=(b.data||[]).filter(x=>ids.has(String(x.trip_id)));distributionMovementsCache=distributionMovements.slice();renderDistribution();distributionMsg('تم تحديث بيانات السيارة.');
+ const a=await supabaseClient.from('distribution_trips').select('*').eq('vehicle_id',distributionVehicle.id).order('trip_date',{ascending:false}).limit(100);if(a.error)throw a.error;
+  const ids=new Set((a.data||[]).map(x=>String(x.id)));let allMoves=[],offset=0;
+  while(true){const b=await supabaseClient.from('distribution_stock_movements').select('*').order('created_at',{ascending:false}).range(offset,offset+999);if(b.error)throw b.error;const page=b.data||[];allMoves.push(...page);if(page.length<1000)break;offset+=1000;}
+  distributionTrips=a.data||[];distributionMovements=allMoves.filter(x=>ids.has(String(x.trip_id)));distributionMovementsCache=allMoves;renderDistribution();distributionMsg('تم تحديث بيانات السيارة.');
  }catch(e){distributionMsg('تعذر تحميل بيانات السيارة: '+e.message);}
 }
 function activeDistributionTrip(){return distributionTrips.find(x=>x.status==='open')||null;}
@@ -57,10 +59,13 @@ async function reopenDistributionTrip(id){
  await loadDistribution();distributionMsg('تمت إعادة فتح الجولة؛ راجع الكميات ثم أغلقها بعد المطابقة.');
 }
 async function closeDistributionTrip(id){
- const remaining={};distributionMovements.filter(m=>String(m.trip_id)===String(id)).forEach(m=>{const k=String(m.product_id);remaining[k]=(remaining[k]||0)+(['load','return'].includes(m.movement_type)?1:-1)*Number(m.quantity||0);});
- if(Object.values(remaining).some(q=>q>0.000001)){distributionMsg('أعد أو سوِّ كل الكميات المتبقية قبل إغلاق الجولة.');return;}
- if(!confirm('تأكيد إغلاق الجولة؟'))return;
- const z=await supabaseClient.from('distribution_trips').update({status:'closed',closed_at:new Date().toISOString()}).eq('id',id).eq('status','open');if(z.error){distributionMsg('تعذر الإغلاق: '+z.error.message);return;}await loadDistribution();distributionMsg('تم إغلاق الجولة.');
+ if(!confirm('تأكيد إغلاق الجولة؟ سيُفحص رصيد كل صنف مباشرة من قاعدة البيانات قبل الإغلاق.'))return;
+ try{
+  const {data,error}=await supabaseClient.rpc('close_distribution_trip',{p_trip_id:id});
+  if(error)throw error;
+  await loadDistribution();
+  distributionMsg('تم إغلاق الجولة بعد التحقق من تصفير عهدة جميع الأصناف.');
+ }catch(e){distributionMsg('تعذر إغلاق الجولة: '+(e.message||'راجع أرصدة السيارة وحاول مجدداً.'));}
 }
 function renderDistribution(){
  if(!distributionVehicle)return;$('distVehicleName').textContent=distributionVehicle.name;
@@ -73,7 +78,7 @@ function renderDistribution(){
  const movementTotal=type=>tripMoves.filter(m=>m.movement_type===type).reduce((n,m)=>n+Number(m.quantity||0),0);
  const tripInvoices=cloudSalesInvoices.filter(x=>String(x.distribution_trip_id)===String(t.id));
  const currencies=['SYP','USD'],moneyRows=currencies.map(cur=>{const invs=tripInvoices.filter(x=>x.currency===cur),sales=invs.reduce((n,x)=>n+Number(x.total||0),0),received=invs.reduce((n,x)=>n+cloudCustomerPaymentAllocations.filter(a=>String(a.invoice_id)===String(x.id)).reduce((z,a)=>z+Number(a.amount||0),0),0);return {cur,sales,received,due:Math.max(0,sales-received)};}).filter(x=>x.sales||x.received);
- $('distTripSummary').innerHTML='<div class="cards"><div class="card"><small>إجمالي المحمّل</small><strong>'+movementTotal('load').toFixed(3)+' كغ</strong></div><div class="card"><small>إجمالي المباع</small><strong>'+movementTotal('sale').toFixed(3)+' كغ</strong></div><div class="card"><small>المرتجع السليم</small><strong>'+movementTotal('return').toFixed(3)+' كغ</strong></div><div class="card"><small>التالف</small><strong>'+movementTotal('damage').toFixed(3)+' كغ</strong></div></div>'+(moneyRows.length?'<div class="tablewrap"><table><thead><tr><th>العملة</th><th>قيمة الفواتير</th><th>المقبوض المخصص</th><th>المتبقي على المحلات</th></tr></thead><tbody>'+moneyRows.map(x=>'<tr><td>'+x.cur+'</td><td>'+formatMoney(x.sales)+'</td><td>'+formatMoney(x.received)+'</td><td>'+formatMoney(x.due)+'</td></tr>').join('')+'</tbody></table></div>':'لا توجد فواتير مبيعات مرتبطة بهذه الجولة.');
+ $('distTripSummary').innerHTML='<div class="cards"><div class="card"><small>إجمالي المحمّل</small><strong>'+movementTotal('load').toFixed(3)+' كغ</strong></div><div class="card"><small>إجمالي المباع</small><strong>'+movementTotal('sale').toFixed(3)+' كغ</strong></div><div class="card"><small>المرتجع السليم</small><strong>'+movementTotal('return').toFixed(3)+' كغ</strong></div><div class="card"><small>التالف</small><strong>'+movementTotal('damage').toFixed(3)+' كغ</strong></div></div>'+(moneyRows.length?'<div class="tablewrap"><table><thead><tr><th>العملة</th><th>قيمة الفواتير</th><th>المقبوض المخصص</th><th>المتبقي على المحلات</th></tr></thead><tbody>'+moneyRows.map(x=>'<tr><td>'+x.cur+'</td><td>'+formatMoney(x.sales)+'</td><td>'+formatMoney(x.received)+'</td><td>'+formatMoney(x.due)+'</td></tr>').join('')+'</tbody></table></div>':'لا توجد فواتير مبيعات مرتبطة بهذه الجولة.')+'<p class="muted">المقبوض المعروض هو المربوط مباشرة بفواتير هذه الجولة. أي دفعة زبون غير مخصصة لفاتورة لا تُنسب تلقائياً للسيارة حتى لا يُحسب قبضها مرتين أو على جولة خاطئة.</p>';
  const labels={load:'تحميل',return:'إرجاع',damage:'تالف',sale:'بيع'},logs=distributionMovements.filter(m=>String(m.trip_id)===String(t.id));
  $('distMovementTable').innerHTML=logs.length?'<div class="tablewrap"><table><thead><tr><th>الوقت</th><th>الصنف</th><th>الحركة</th><th>الكمية</th></tr></thead><tbody>'+logs.map(m=>'<tr><td>'+new Date(m.created_at).toLocaleString('ar-SY')+'</td><td>'+esc(cloudItems.find(p=>String(p.id)===String(m.product_id))?.name||'—')+'</td><td>'+labels[m.movement_type]+'</td><td>'+Number(m.quantity).toFixed(3)+' كغ</td></tr>').join('')+'</tbody></table></div>':'لا توجد حركات بعد.';
  $('distStockTable').insertAdjacentHTML('beforeend','<p><button class="light" type="button" onclick="closeDistributionTrip(this.dataset.id)" data-id="'+t.id+'">إغلاق الجولة</button></p>');
@@ -568,8 +573,9 @@ async function loadCloudDataNow(){
    read('خلطات الإنتاج',supabaseClient.from('mix_batches').select('id,batch_no,mix_date,output_product_id,total_quantity,total_cost,currency,notes,package_count,created_at').order('mix_date',{ascending:false})),
    read('مكونات الخلطات',supabaseClient.from('mix_batch_items').select('id,batch_id,product_id,quantity,unit_cost,total_cost,created_at'))
   ]);
-  const distributionRows=await read('حركات سيارة التوزيع',supabaseClient.from('distribution_stock_movements').select('id,user_id,trip_id,product_id,movement_type,quantity,reference_id,notes,created_at').order('created_at',{ascending:false}));
-  distributionMovementsCache=distributionRows;
+  let distributionRows=[],distributionOffset=0,distributionReadFailed=false;
+  while(true){const {data:page,error}=await supabaseClient.from('distribution_stock_movements').select('id,user_id,trip_id,product_id,movement_type,quantity,reference_id,notes,created_at').order('created_at',{ascending:false}).range(distributionOffset,distributionOffset+999);if(error){warnings.push('حركات سيارة التوزيع: '+error.message);console.error('Mazaj load distribution movements',error);distributionReadFailed=true;break;}const rows=page||[];distributionRows.push(...rows);if(rows.length<1000)break;distributionOffset+=1000;}
+  distributionMovementsCache=distributionReadFailed?[]:distributionRows;
   cloudMixBatchItems=mixItemsRows;
   cloudMixBatches=mixRows.map(b=>({...b,items:mixItemsRows.filter(x=>String(x.batch_id)===String(b.id))}));
   cloudPurchases=purchasesData.flatMap(purchase=>{
@@ -2493,7 +2499,7 @@ async function verifyCloudBackupFile(){
  if(button)button.disabled=true;say('جارٍ قراءة الملف وفحص بنيته وملكيته…');
  try{
   const raw=await file.text(),backup=JSON.parse(raw);
-  const expected=['mix_batches','mix_batch_items','customers','suppliers','products','purchases','purchase_items','sales','sale_items','customer_payments','supplier_payments','customer_payment_allocations','supplier_payment_allocations','production_batches','inventory_opening_balances','inventory_adjustments','cash_opening_balances','cash_transactions','cash_transaction_audit','expenses','profiles','stock_movements','roast_batches','exchange_rates','cash_reconciliations','mazaj_settings'];
+  const expected=['mix_batches','mix_batch_items','customers','suppliers','products','purchases','purchase_items','sales','sale_items','customer_payments','supplier_payments','customer_payment_allocations','supplier_payment_allocations','production_batches','inventory_opening_balances','inventory_adjustments','cash_opening_balances','cash_transactions','cash_transaction_audit','expenses','profiles','stock_movements','roast_batches','exchange_rates','cash_reconciliations','mazaj_settings','distribution_vehicles','distribution_trips','distribution_stock_movements'];
   if(backup.app!=='Mazaj'||backup.backup_type!=='authenticated_full_cloud_export'||!backup.tables||typeof backup.tables!=='object')throw new Error('هذا ليس ملف النسخة السحابية الكاملة المعتمد لنظام مزاج.');
   const missing=expected.filter(t=>!Array.isArray(backup.tables[t]));
   const extra=Object.keys(backup.tables).filter(t=>!expected.includes(t));
