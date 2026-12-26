@@ -8,6 +8,9 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2'">
 let distributionVehicle=null,distributionTrips=[],distributionMovements=[];
 function distributionMsg(t){const e=$('distMsg');if(e)e.textContent=t||'';}
+$('distLoadQty')?.addEventListener('input',updateDistributionLoadPreview);
+$('distPieceWeight')?.addEventListener('input',updateDistributionLoadPreview);
+$('distCartonWeight')?.addEventListener('input',updateDistributionLoadPreview);
 async function ensureDistributionVehicle(){
  const {data:{user},error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!user)throw new Error('انتهت جلسة الدخول.');
  const q=await supabaseClient.from('distribution_vehicles').select('*').eq('user_id',user.id).eq('is_active',true).order('created_at').limit(1);if(q.error)throw q.error;if(q.data?.length)return q.data[0];
@@ -37,12 +40,34 @@ async function writeDistributionMovement(type,pid,qty,notes){
  await loadDistribution();await loadCloudData();renderAll();distributionMsg(type==='load'?'تم تحميل البضاعة إلى السيارة.':type==='return'?'تم إرجاع الكمية السليمة إلى المحمصة.':'تم تسجيل التالف.');return true;
  }catch(e){distributionMsg('لم تُسجل الحركة: '+e.message);return false;}
 }
+function toggleDistributionLoadUnit(){
+ const unit=$('distLoadUnit').value,piece=['sachet','box'].includes(unit);
+ $('distPieceWeightWrap').style.display=piece?'block':'none';
+ $('distCartonWeightWrap').style.display=unit==='carton'?'block':'none';
+ $('distLoadQtyLabel').textContent=unit==='kg'?'الكمية بالكيلو':unit==='carton'?'عدد الكراتين':'عدد '+(unit==='sachet'?'الظروف':'العلب');
+ $('distPieceWeightLabel').textContent=unit==='box'?'وزن العلبة بالغرام':'وزن الظرف بالغرام';
+ updateDistributionLoadPreview();
+}
+function distributionLoadKg(){
+ const unit=$('distLoadUnit').value,count=Number($('distLoadQty').value);
+ if(!Number.isFinite(count)||count<=0)return NaN;
+ if(unit==='kg')return count;
+ if(unit==='carton'){const w=Number($('distCartonWeight').value);return Number.isFinite(w)&&w>0?count*w:NaN;}
+ const w=Number($('distPieceWeight').value);return Number.isFinite(w)&&w>0?count*w/1000:NaN;
+}
+function updateDistributionLoadPreview(){
+ const kg=distributionLoadKg(),e=$('distLoadPreview');
+ if(e)e.textContent='الكمية المحوّلة إلى كيلو: '+(Number.isFinite(kg)?kg.toFixed(3)+' كغ':'أدخل الوزن الصحيح للوحدة.');
+}
 async function addDistributionLoad(){
- const pid=$('distProduct').value,qty=Number($('distLoadQty').value),p=cloudItems.find(x=>String(x.id)===String(pid));
- if(!pid||!Number.isFinite(qty)||qty<=0){distributionMsg('اختر الصنف وأدخل كمية صحيحة.');return;}if(!p){distributionMsg('الصنف غير موجود.');return;}
+ const pid=$('distProduct').value,qty=Number($('distLoadQty').value),kg=distributionLoadKg(),unit=$('distLoadUnit').value,p=cloudItems.find(x=>String(x.id)===String(pid));
+ if(!pid||!Number.isFinite(qty)||qty<=0||!Number.isFinite(kg)||kg<=0){distributionMsg('اختر الصنف والوحدة وأدخل الكمية والوزن الصحيح.');return;}if(!p){distributionMsg('الصنف غير موجود.');return;}
  const op=openingInventory.filter(x=>String(x.product_id)===String(pid)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null,available=getCurrentItemStock(p,op);
- if(qty>available+1e-6){distributionMsg('المخزون غير كافٍ. المتوفر '+available.toFixed(3)+' كغ.');return;}
- const saved=await writeDistributionMovement('load',pid,qty,$('distLoadNotes').value.trim());if(saved){$('distLoadQty').value='';$('distLoadNotes').value='';}
+ if(kg>available+1e-6){distributionMsg('المخزون غير كافٍ. المطلوب '+kg.toFixed(3)+' كغ والمتوفر '+available.toFixed(3)+' كغ.');return;}
+ const weightNote=unit==='kg'?'':unit==='carton'?'، '+$('distCartonWeight').value+' كغ للكرتونة':'، '+$('distPieceWeight').value+' غ للوحدة';
+ const unitLabel={kg:'كغ',sachet:'ظرف',box:'علبة',carton:'كرتونة'}[unit];
+ const note=[$('distLoadNotes').value.trim(), 'تحميل '+qty+' '+unitLabel+weightNote+' = '+kg.toFixed(3)+' كغ'].filter(Boolean).join(' | ');
+ const saved=await writeDistributionMovement('load',pid,kg,note);if(saved){$('distLoadQty').value='';$('distPieceWeight').value='';$('distCartonWeight').value='';$('distLoadNotes').value='';updateDistributionLoadPreview();}
 }
 async function addDistributionReturn(){
  const pid=$('distReturnProduct').value,qty=Number($('distReturnQty').value),type=$('distReturnType').value,trip=activeDistributionTrip();
@@ -352,7 +377,7 @@ body{line-height:1.55}
 <div class="notice">السيارة مستودع متنقل: التحميل ينقل الكمية من مخزون المحمصة إلى عهدة الجولة، والبيع ينشئ فاتورة مرتبطة بالزبون وينقص من عهدة السيارة، والإرجاع السليم يعيدها للمستودع، والتالف يُسجل كخسارة مخزون.</div>
 <div class="cards"><div class="card"><small>السيارة</small><strong id="distVehicleName">سيارة التوزيع</strong></div><div class="card"><small>حالة الجولة</small><strong id="distTripStatus">لا توجد جولة مفتوحة</strong></div><div class="card"><small>تاريخ الجولة</small><strong id="distTripDate">—</strong></div></div>
 <div class="box"><h3>إدارة الجولة</h3><div class="grid"><div><label>تاريخ الجولة</label><input id="distTripDateInput" type="date" lang="en-GB" dir="ltr"></div><div><label>ملاحظات</label><input id="distTripNotes" placeholder="اختياري"></div></div><button class="action" id="distOpenTripBtn" type="button" onclick="openDistributionTrip()">فتح جولة جديدة</button> <button class="light" type="button" onclick="loadDistribution()">تحديث البيانات</button><div id="distMsg" class="muted" role="status"></div></div>
-<div class="box"><h3>تحميل السيارة من المحمصة</h3><div class="grid"><div><label>الصنف</label><select id="distProduct"></select></div><div><label>الكمية بالكيلو</label><input id="distLoadQty" type="number" min="0.001" step="0.001"></div><div><label>ملاحظات</label><input id="distLoadNotes" placeholder="اختياري"></div></div><button class="action" type="button" onclick="addDistributionLoad()">تحميل السيارة</button></div>
+<div class="box"><h3>تحميل السيارة من المحمصة</h3><p class="muted">اختر طريقة العدّ. يحوّل النظام الكمية إلى كيلو تلقائياً قبل خصمها من مخزون المحمصة. وزن العلبة مستقل وأقل من وزن الظرف حسب الوزن الذي تدخله.</p><div class="grid"><div><label>الصنف</label><select id="distProduct"></select></div><div><label>وحدة التحميل</label><select id="distLoadUnit" onchange="toggleDistributionLoadUnit()"><option value="kg">كيلو</option><option value="sachet">ظرف</option><option value="box">علبة</option><option value="carton">كرتونة</option></select></div><div><label id="distLoadQtyLabel">الكمية بالكيلو</label><input id="distLoadQty" type="number" min="0.001" step="any" placeholder="أدخل الكمية"></div><div id="distPieceWeightWrap" style="display:none"><label id="distPieceWeightLabel">وزن الظرف بالغرام</label><input id="distPieceWeight" type="number" min="0.001" step="any" placeholder="مثال: 80"></div><div id="distCartonWeightWrap" style="display:none"><label>وزن الكرتونة الصافي بالكيلو</label><input id="distCartonWeight" type="number" min="0.001" step="any" placeholder="مثال: 8"></div><div><label>ملاحظات</label><input id="distLoadNotes" placeholder="اختياري"></div></div><div id="distLoadPreview" class="muted">الكمية المحوّلة إلى كيلو: —</div><button class="action" type="button" onclick="addDistributionLoad()">تحميل السيارة</button></div>
 <div class="box"><h3>إرجاع أو تسجيل تالف</h3><div class="grid"><div><label>الصنف</label><select id="distReturnProduct"></select></div><div><label>الكمية بالكيلو</label><input id="distReturnQty" type="number" min="0.001" step="0.001"></div><div><label>نوع الحركة</label><select id="distReturnType"><option value="return">إرجاع سليم للمحمصة</option><option value="damage">تالف من عهدة السيارة</option></select></div></div><button class="action" type="button" onclick="addDistributionReturn()">تسجيل الحركة</button></div>
 <div class="box"><h3>ملخص الجولة المالي والكمي</h3><div id="distTripSummary" class="muted">افتح جولة لعرض ملخصها.</div></div><div class="box"><h3>مخزون السيارة الحالي</h3><div id="distStockTable"></div></div><div class="box"><h3>سجل الجولة</h3><div id="distMovementTable"></div></div><div class="box"><h3>الجولات السابقة</h3><div id="distTripsTable"></div></div>
 </section>
