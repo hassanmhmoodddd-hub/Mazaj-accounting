@@ -602,7 +602,7 @@ function showView(id){
  document.querySelectorAll('#nav button[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===id));
  document.querySelectorAll('main .view').forEach(x=>x.classList.toggle('active',x.id===id));
  target.scrollIntoView({block:'start',behavior:'instant'});
- if(id==='cash')loadCashReconciliations();if(id==='distribution')loadDistribution();
+ if(id==='cash')loadCashReconciliations();if(id==='distribution')loadDistribution();if(id==='sales')refreshDistributionSaleTrips();
 }
 document.getElementById('nav')?.addEventListener('click',function(e){
  const button=e.target.closest('button[data-view]');if(button)showView(button.dataset.view);
@@ -832,7 +832,9 @@ async function saveSaleEdit(id){
  const invoiceNo=no.trim(),currentInvoiceNo=String(sale.no||'').trim();
  if(invoiceNo&&invoiceNo!==currentInvoiceNo){const dup=await supabaseClient.from('sales').select('id,invoice_no').eq('invoice_no',invoiceNo);if(dup.error){msg('se-msg','تعذر التحقق من رقم الفاتورة: '+dup.error.message);return;}const other= (dup.data||[]).find(x=>String(x.id)!==String(sale.id));if(other){msg('se-msg','رقم الفاتورة مستخدم في فاتورة أخرى. اترك الرقم الحالي كما هو أو اختر رقماً جديداً.');return;}}
  const oldKg={},newKg={};old.forEach(x=>oldKg[x.productId]=(oldKg[x.productId]||0)+(x.unit==='ظرف'?Number(x.qty)*Number(x.packageWeight||0)/1000:Number(x.qty)));rows.forEach(x=>newKg[x.product]=(newKg[x.product]||0)+(x.unit==='ظرف'?x.qty*x.weight/1000:x.qty));
- for(const pid of Object.keys(newKg)){const p=cloudItems.find(x=>String(x.id)===pid),opening=openingInventory.filter(x=>String(x.product_id)===pid).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null,available=p?getCurrentItemStock(p,opening)+(oldKg[pid]||0):0;if(!p||newKg[pid]>available+1e-6){msg('se-msg','المخزون غير كافٍ أو الصنف غير موجود: '+(p?.name||''));return;}}
+ let editTripMovements=[];
+ if(sale.distributionTripId){const q=await supabaseClient.from('distribution_stock_movements').select('product_id,movement_type,quantity').eq('trip_id',sale.distributionTripId);if(q.error){msg('se-msg','تعذر التحقق من عهدة السيارة: '+q.error.message);return;}editTripMovements=q.data||[];}
+ for(const pid of Object.keys(newKg)){const p=cloudItems.find(x=>String(x.id)===pid);let available=0;if(sale.distributionTripId){available=editTripMovements.filter(m=>String(m.product_id)===pid).reduce((n,m)=>n+(['load','return'].includes(m.movement_type)?1:-1)*Number(m.quantity||0),0)+(oldKg[pid]||0);}else{const opening=openingInventory.filter(x=>String(x.product_id)===pid).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;available=p?getCurrentItemStock(p,opening)+(oldKg[pid]||0):0;}if(!p||newKg[pid]>available+1e-6){msg('se-msg',(sale.distributionTripId?'رصيد السيارة غير كافٍ أو ':'المخزون غير كافٍ أو ')+'الصنف غير موجود: '+(p?.name||'')+'. المتوفر '+available.toFixed(3)+' كغ.');return;}}
  const total=Number(rows.reduce((n,x)=>n+x.qty*x.price,0).toFixed(2));
  const allocated=cloudCustomerPaymentAllocations.filter(x=>String(x.invoice_id)===String(id)).reduce((n,x)=>n+Number(x.amount||0),0);
  if(total+0.000001<allocated){msg('se-msg','لا يمكن تخفيض إجمالي الفاتورة إلى أقل من الدفعات المخصصة لها ('+allocated.toLocaleString('en-US')+'). عدّل تخصيص الدفعات أولاً.');return;}
