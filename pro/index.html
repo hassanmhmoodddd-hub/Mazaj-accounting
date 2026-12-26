@@ -171,10 +171,16 @@ async function distributionOcrImageData(file){
  let bitmap;
  if(window.createImageBitmap)bitmap=await createImageBitmap(file);
  else bitmap=await new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{URL.revokeObjectURL(url);resolve(img);};img.onerror=reject;img.src=url;});
- const max=1900,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');
+ // Enlarge small receipts and improve contrast without discarding the original colour channels.
+ const max=2800,scale=Math.min(2.2,max/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');
  canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
- const ctx=canvas.getContext('2d');ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);if(bitmap.close)bitmap.close();
- return await new Promise((resolve,reject)=>canvas.toBlob(blob=>{if(!blob){reject(new Error('تعذر تجهيز إحدى الصور.'));return;}const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);},'image/jpeg',0.82));
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+ ctx.filter='grayscale(1) contrast(1.22) brightness(1.04)';ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);ctx.filter='none';
+ if(bitmap.close)bitmap.close();
+ // Light sharpening makes small printed Arabic characters easier to distinguish.
+ const frame=ctx.getImageData(0,0,canvas.width,canvas.height),src=frame.data,w=canvas.width,h=canvas.height;
+ if(w*h<5000000){const copy=new Uint8ClampedArray(src);for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=(y*w+x)*4;for(let k=0;k<3;k++){const v=copy[i+k]*1.35-(copy[i-4+k]+copy[i+4+k]+copy[i-w*4+k]+copy[i+w*4+k])*0.0875;src[i+k]=Math.max(0,Math.min(255,v));}}ctx.putImageData(frame,0,0);}
+ return await new Promise((resolve,reject)=>canvas.toBlob(blob=>{if(!blob){reject(new Error('تعذر تجهيز إحدى الصور.'));return;}const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);},'image/jpeg',0.94));
 }
 function distributionOcrParseText(raw){
  const text=String(raw||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٬،]/g,',').replace(/[٫]/g,'.');
@@ -209,7 +215,8 @@ async function loadDistributionTesseract(){
   else if(m.status==='loading language traineddata')distributionOcrMsg('تنزيل ملفات اللغة العربية والإنكليزية: '+p+'٪ (أول مرة فقط)');
   else if(m.status==='initializing api')distributionOcrMsg('تجهيز اللغة العربية للتعرّف على الفواتير...');
   else if(m.status==='recognizing text')distributionOcrMsg('جارٍ قراءة النص العربي والأرقام: '+p+'٪');
- }},{langPath:'https://tessdata.projectnaptha.com/4.0.0_fast',gzip:true});
+ }},{langPath:'https://tessdata.projectnaptha.com/4.0.0_best',gzip:true});
+ await distributionTesseractWorker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});
  return distributionTesseractWorker;
 }
 async function analyzeDistributionInvoices(){
