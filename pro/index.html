@@ -766,7 +766,7 @@ function removeSaleLine(b){b.closest('.sale-line').remove();refreshSaleLines();c
 function refreshSaleLines(){const a=[...document.querySelectorAll('#saleLines .sale-line')];a.forEach(x=>x.querySelector('.sl-remove').style.display=a.length>1?'block':'none');}
 function toggleSalePackageWeight(el){const w=el.closest('.sale-line').querySelector('.sl-weight-wrap');w.style.display=el.value==='ظرف'?'block':'none';calcSaleFormTotal();}
 function readSaleLines(){return [...document.querySelectorAll('#saleLines .sale-line')].map(r=>({name:r.querySelector('.sl-item').value.trim(),qty:Number(r.querySelector('.sl-qty').value||0),unit:r.querySelector('.sl-unit').value,weight:r.querySelector('.sl-unit').value==='ظرف'?Number(r.querySelector('.sl-weight').value||0):null,price:Number(r.querySelector('.sl-price').value||0)}));}
-function calcSaleFormTotal(){const t=readSaleLines().reduce((n,x)=>n+Number((x.qty*x.price).toFixed(2)),0);if($('saleFormTotal'))$('saleFormTotal').textContent='الإجمالي: '+t.toLocaleString('en-US',{maximumFractionDigits:2});}
+function calcSaleFormTotal(){const t=readSaleLines().reduce((n,x)=>n+Number((x.qty*x.price).toFixed(2)),0);if($('saleFormTotal'))$('saleFormTotal').textContent='إجمالي الفاتورة: '+t.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
 
 async function refreshDistributionSaleTrips(){
  const select=$('sDistributionTrip');if(!select)return;
