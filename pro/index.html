@@ -372,7 +372,7 @@ body{line-height:1.55}
 <div><label>العملة</label><select id="sCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div><div><label>سعر الدولار الموازي بتاريخ الفاتورة (ليرة سورية قديمة)</label><input id="sExchangeRate" type="number" min="1" step="1" placeholder="مثال: 15500"><small class="muted">أدخل السعر بالليرة السورية القديمة لكل دولار. مثال: 15500 ليرة قديمة = 15.5 ليرة جديدة. يُحفظ السعر مع الفاتورة ويُستخدم لتحويل تكلفة البضاعة فقط.</small></div>
 <div><label>المقبوض</label><input id="sPaid" type="number" min="0" value="0"></div>
 <div><label>ملاحظات</label><input id="sNote"></div></div>
-<button class="action" onclick="addSale()">حفظ فاتورة البيع</button><div id="sMsg" class="notice"></div></div><div class="box"><h3>سجل فواتير المبيعات</h3><div class="grid" style="margin-bottom:12px"><div><label>بحث</label><input id="salesSearch" type="search" placeholder="رقم الفاتورة أو الزبون أو الصنف" oninput="renderSalesTable()"></div><div><label>العملة</label><select id="salesCurrencyFilter" onchange="renderSalesTable()"><option value="">كل العملات</option><option>ليرة سورية</option><option>دولار أمريكي</option></select></div><div><label>نوع البيع</label><select id="salesTypeFilter" onchange="renderSalesTable()"><option value="">الكل</option><option>مفرق</option><option>جملة</option></select></div></div><button class="light" type="button" onclick="exportSalesReport()">تصدير سجل المبيعات Excel (CSV)</button><div id="salesTable"></div></div>
+<button class="action" onclick="addSale()">حفظ فاتورة البيع</button><div id="sMsg" class="notice"></div></div><div class="box"><h3>سجل فواتير المبيعات</h3><div class="grid" style="margin-bottom:12px"><div><label>بحث</label><input id="salesSearch" type="search" placeholder="رقم الفاتورة أو الزبون أو الصنف" oninput="renderSalesTable()"></div><div><label>العملة</label><select id="salesCurrencyFilter" onchange="renderSalesTable()"><option value="">كل العملات</option><option>ليرة سورية</option><option>دولار أمريكي</option></select></div><div><label>نوع البيع</label><select id="salesTypeFilter" onchange="renderSalesTable()"><option value="">الكل</option><option>مفرق</option><option>جملة</option></select></div></div><div class="grid" style="margin:12px 0"><div><label>تصفية حسب الزبون</label><input id="salesExportCustomer" list="salesExportCustomers" placeholder="كل الزبائن أو اكتب اسم الزبون" oninput="renderSalesTable()"><datalist id="salesExportCustomers"></datalist></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="action" type="button" onclick="exportSalesReport()">تنزيل Excel للفواتير المحددة</button><button class="light" type="button" onclick="printSalesInvoicesBulk()">طباعة / حفظ كل الفواتير PDF</button></div><p class="muted">تُستخدم فترة التاريخ المحددة بالأعلى، مع فلاتر العملة ونوع البيع والبحث والزبون. في نافذة الطباعة اختر «حفظ بصيغة PDF» لتنزيل ملف واحد يضم جميع الفواتير.</p><div id="salesTable"></div></div>
 <div class="box"><h3>تحليل المبيعات التفصيلي</h3><p class="muted">اعرض ترتيب الأصناف الأكثر مبيعاً أو الزبائن حسب قيمة مشترياتهم، مع فصل كل عملة.</p>
 <div class="grid">
 <div><label>التجميع</label><select id="salesAnalysisGroup" onchange="renderSalesAnalysis()"><option value="item">حسب الصنف</option><option value="person">حسب الزبون</option></select></div>
@@ -2242,20 +2242,57 @@ function deleteLocalPurchase(index){
 function getLastInteraction(person){
  if(!person.cloud||!person.id)return '—';const dates=[];if(person.type==='زبون'){cloudSalesInvoices.filter(x=>String(x.customer_id)===String(person.id)).forEach(x=>dates.push(x.invoice_date));cloudCustomerPayments.filter(x=>String(x.customer_id)===String(person.id)).forEach(x=>dates.push(x.payment_date));}if(person.type==='مورد'){cloudPurchaseInvoices.filter(x=>String(x.supplier_id)===String(person.id)).forEach(x=>dates.push(x.invoice_date));cloudSupplierPayments.filter(x=>String(x.supplier_id)===String(person.id)).forEach(x=>dates.push(x.payment_date));}return dates.filter(Boolean).sort().pop()||'لا يوجد تعامل';
 }
-function exportSalesReport(){
+function getFilteredSalesInvoiceGroups(){
  const from=$('salesFromDate')?.value||'',to=$('salesToDate')?.value||'';
- if(from&&to&&from>to){alert('تاريخ البداية يجب أن يكون قبل تاريخ النهاية أو مساوياً له.');return;}
- const query=($('salesSearch')?.value||'').trim().toLocaleLowerCase();
- const currency=$('salesCurrencyFilter')?.value||'',type=$('salesTypeFilter')?.value||'';
- const rows=[...db.sales,...cloudSales].filter(r=>(!from||String(r.date||'')>=from)&&(!to||String(r.date||'')<=to)&&(!currency||accountCurrencyKey(r.currency)===accountCurrencyKey(currency))&&(!type||r.type===type)&&(!query||[r.no,r.person,r.item,r.date].some(x=>String(x||'').toLocaleLowerCase().includes(query))));
- if(!rows.length){alert('لا توجد فواتير مطابقة للتصدير.');return;}
- const headers=['التاريخ','رقم الفاتورة','الزبون','الصنف','نوع البيع','الكمية','الوحدة','وزن الظرف بالغرام','سعر الوحدة','الإجمالي','العملة','ملاحظات'];
+ if(from&&to&&from>to)return {error:'تاريخ البداية يجب أن يكون قبل تاريخ النهاية أو مساوياً له.',groups:[]};
+ const query=($('salesSearch')?.value||'').trim().toLocaleLowerCase(),currency=$('salesCurrencyFilter')?.value||'',type=$('salesTypeFilter')?.value||'',customer=($('salesExportCustomer')?.value||'').trim().toLocaleLowerCase();
+ const groups=new Map();
+ cloudSales.forEach(x=>{const id=String(x.id);if(!groups.has(id))groups.set(id,[]);groups.get(id).push(x);});
+ const result=[...groups.entries()].map(([id,items])=>({id,items,h:items[0],invoice:cloudSalesInvoices.find(x=>String(x.id)===id)}))
+ .filter(g=>(!from||String(g.h.date||'')>=from)&&(!to||String(g.h.date||'')<=to)&&(!currency||accountCurrencyKey(g.h.currency)===accountCurrencyKey(currency))&&(!type||g.h.type===type)&&(!customer||String(g.h.person||'').toLocaleLowerCase().includes(customer))&&(!query||[g.h.no,g.h.person,g.h.date,...g.items.map(x=>x.item)].some(x=>String(x||'').toLocaleLowerCase().includes(query))));
+ result.sort((a,b)=>String(a.h.date||'').localeCompare(String(b.h.date||''))||String(a.h.no||'').localeCompare(String(b.h.no||''),'ar'));
+ return {error:'',groups:result};
+}
+function refreshSalesExportCustomers(){
+ const dl=$('salesExportCustomers');if(!dl)return;
+ const names=[...new Set(cloudPeople.filter(p=>p.type==='زبون').map(p=>p.name).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+ dl.innerHTML=names.map(n=>'<option value="'+esc(n)+'"></option>').join('');
+}
+function exportSalesReport(){
+ const result=getFilteredSalesInvoiceGroups();if(result.error){alert(result.error);return;}
+ if(!result.groups.length){alert('لا توجد فواتير مطابقة للتنزيل.');return;}
  const quote=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
- const data=rows.map(r=>[r.date,r.no,r.person,r.item,r.type,r.qty,r.unit||'كغ',r.packageWeight,r.unitPrice,r.total,r.currency,r.notes].map(quote).join(','));
+ const headers=['التاريخ','رقم الفاتورة','الزبون','نوع البيع','الصنف','الكمية','الوحدة','وزن الظرف بالغرام','سعر الوحدة','إجمالي السطر','إجمالي الفاتورة','المدفوع المطبق','المتبقي','العملة','ملاحظات'];
+ const data=[];
+ result.groups.forEach(g=>{
+  const inv=g.invoice,total=Number(inv?.total??g.h.total??0),remaining=inv?invoiceOutstanding('customer',inv):total,paid=Math.max(0,total-remaining);
+  g.items.forEach((r,i)=>data.push([g.h.date,g.h.no,g.h.person,g.h.type,r.item,r.qty,r.unit||'كغ',r.packageWeight,r.unitPrice,r.lineTotal??r.total??(Number(r.qty||0)*Number(r.unitPrice||0)),i===0?total:'',i===0?paid:'',i===0?remaining:'',g.h.currency,g.h.notes].map(quote).join(',')));
+ });
  const csv='\uFEFF'+[headers.map(quote).join(','),...data].join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
- a.href=url;a.download='mazaj-sales'+(from?'_'+from:'')+(to?'_'+to:'')+'.csv';
- document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const from=$('salesFromDate')?.value||'',to=$('salesToDate')?.value||'';
+ a.href=url;a.download='mazaj-invoices'+(from?'_'+from:'')+(to?'_'+to:'')+'.csv';
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function printSalesInvoicesBulk(){
+ const result=getFilteredSalesInvoiceGroups();if(result.error){alert(result.error);return;}
+ if(!result.groups.length){alert('لا توجد فواتير مطابقة للطباعة.');return;}
+ const e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const money=n=>Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const date=x=>{const m=String(x||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:x||'—';};
+ const pages=result.groups.map(g=>{
+  const inv=g.invoice,total=Number(inv?.total??g.h.total??0),remaining=inv?invoiceOutstanding('customer',inv):total,paid=Math.max(0,total-remaining);
+  const person=cloudPeople.find(p=>p.type==='زبون'&&String(p.id)===String(inv?.customer_id));
+  const lines=g.items.map(x=>{
+   const q=Number(x.qty||0),w=Number(x.packageWeight||0),unit=x.unit||'كغ';
+   const weight=unit==='ظرف'?'وزن الظرف '+w+' غ — '+(q*w/1000).toFixed(3)+' كغ':unit==='علبة'?'وزن العلبة الصافي':unit==='كرتونة'?'وزن الكرتونة الصافي':'—';
+   return '<tr><td>'+e(x.item)+'</td><td>'+e(q+' '+unit)+'</td><td>'+e(weight)+'</td><td>'+money(x.unitPrice)+'</td><td>'+money(x.lineTotal??x.total??q*x.unitPrice)+'</td></tr>';
+  }).join('');
+  return '<section class="invoice"><header><h1>محمصة مزاج</h1><h2>فاتورة مبيعات</h2></header><div class="meta"><div>رقم الفاتورة: '+e(g.h.no||'—')+'</div><div>التاريخ: '+e(date(g.h.date))+'</div><div>الزبون: '+e(g.h.person||'—')+'</div><div>الهاتف: '+e(person?.phone||'—')+'</div><div>نوع البيع: '+e(g.h.type||'—')+'</div><div>العملة: '+e(g.h.currency||'—')+'</div></div><table><thead><tr><th>الصنف</th><th>الكمية</th><th>تفاصيل الوزن</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead><tbody>'+lines+'</tbody></table><div class="totals"><strong>الإجمالي: '+money(total)+' '+e(g.h.currency)+'</strong><p>المدفوع المطبق: '+money(paid)+' — المتبقي: '+money(remaining)+'</p></div><footer>شكراً لتعاملكم مع محمصة مزاج</footer></section>';
+ }).join('');
+ const win=window.open('','_blank','width=950,height=750');if(!win){alert('اسمح بالنوافذ المنبثقة حتى تفتح صفحة الفواتير.');return;}
+ win.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>فواتير مزاج</title><style>body{font-family:Tahoma,Arial;color:#183b37;margin:0}.toolbar{position:sticky;top:0;background:#fff;padding:12px;text-align:center;border-bottom:1px solid #ccc}.toolbar button{padding:10px 22px;font-size:16px}.invoice{padding:22mm 16mm;min-height:240mm;box-sizing:border-box;page-break-after:always;break-after:page}.invoice:last-child{page-break-after:auto;break-after:auto}header{text-align:center;border-bottom:3px solid #176f69;padding-bottom:12px}h1{margin:0 0 8px}h2{margin:0;font-size:18px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:22px 0}.meta div{background:#f1f7f5;padding:10px}table{width:100%;border-collapse:collapse;margin:20px 0}td,th{border:1px solid #ccd9d5;padding:10px;text-align:right}th{background:#eaf4f1}.totals{text-align:left;margin-top:24px}.totals strong{font-size:19px}footer{text-align:center;margin-top:55px;color:#52716c}@media print{.toolbar{display:none}.invoice{min-height:0;padding:12mm 10mm}@page{size:A4;margin:8mm}}</style><body><div class="toolbar"><button onclick="window.print()">طباعة / حفظ كملف PDF</button> — عدد الفواتير: '+result.groups.length+'</div>'+pages+'</body></html>');
+ win.document.close();win.focus();
 }
 
 function printSaleInvoice(id){
@@ -2323,10 +2360,10 @@ function renderSalesTable(){
  if($('salesTotalUsd'))$('salesTotalUsd').textContent=sum('USD').toLocaleString('en-US');
  if($('salesTotalKg'))$('salesTotalKg').textContent=pr.reduce((n,x)=>n+(x.unit==='ظرف'?Number(x.qty)*Number(x.packageWeight||0)/1000:Number(x.qty||0)),0).toLocaleString('en-US',{maximumFractionDigits:3});
  if(from&&to&&from>to){$('salesTable').innerHTML='<p class="muted">تاريخ البداية يجب أن يسبق تاريخ النهاية أو يساويه.</p>';return;}
- const q=($('salesSearch')?.value||'').trim().toLocaleLowerCase(),c=$('salesCurrencyFilter')?.value||'',t=$('salesTypeFilter')?.value||'',groups=new Map();
+ const q=($('salesSearch')?.value||'').trim().toLocaleLowerCase(),c=$('salesCurrencyFilter')?.value||'',t=$('salesTypeFilter')?.value||'',customer=($('salesExportCustomer')?.value||'').trim().toLocaleLowerCase(),groups=new Map();
  cloudSales.forEach(x=>{if(!groups.has(String(x.id)))groups.set(String(x.id),[]);groups.get(String(x.id)).push(x);});
  const visible=[...groups.entries()].map(([id,items])=>({id,items,h:items[0],invoice:cloudSalesInvoices.find(x=>String(x.id)===id)}))
- .filter(g=>(!from||String(g.h.date||'')>=from)&&(!to||String(g.h.date||'')<=to)&&(!c||accountCurrencyKey(g.h.currency)===accountCurrencyKey(c))&&(!t||g.h.type===t)&&(!q||[g.h.no,g.h.person,g.h.date,...g.items.map(x=>x.item)].some(x=>String(x||'').toLocaleLowerCase().includes(q))));
+ .filter(g=>(!from||String(g.h.date||'')>=from)&&(!to||String(g.h.date||'')<=to)&&(!c||accountCurrencyKey(g.h.currency)===accountCurrencyKey(c))&&(!t||g.h.type===t)&&(!customer||String(g.h.person||'').toLocaleLowerCase().includes(customer))&&(!q||[g.h.no,g.h.person,g.h.date,...g.items.map(x=>x.item)].some(x=>String(x||'').toLocaleLowerCase().includes(q))));
  if(!visible.length){$('salesTable').innerHTML='<p class="muted">لا توجد فواتير مطابقة للبحث.</p>';return;}
  visible.sort((a,b)=>String(b.h.date||'').localeCompare(String(a.h.date||'')));
  $('salesTable').innerHTML='<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>رقم الفاتورة</th><th>الزبون</th><th>الأصناف</th><th>عددها</th><th>نوع البيع</th><th>الإجمالي</th><th>المتبقي</th><th>العملة</th><th>إجراء</th></tr></thead><tbody>'+visible.map(g=>{
