@@ -194,6 +194,7 @@ let distributionTesseractWorker=null;
 async function loadDistributionTesseract(){
  if(distributionTesseractWorker)return distributionTesseractWorker;
  if(!window.Tesseract){
+  distributionOcrMsg('تحميل محرك القراءة المجاني...');
   await new Promise((resolve,reject)=>{
    const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
    s.onload=resolve;s.onerror=()=>reject(new Error('تعذر تحميل محرك القراءة المجاني. تحقق من الإنترنت ثم حاول مجدداً.'));
@@ -202,8 +203,13 @@ async function loadDistributionTesseract(){
  }
  if(!window.Tesseract?.createWorker)throw new Error('محرك القراءة المجاني لم يبدأ بشكل صحيح.');
  distributionTesseractWorker=await window.Tesseract.createWorker('ara+eng',1,{logger:m=>{
-  if(m.status==='recognizing text')distributionOcrMsg('جارٍ قراءة النص العربي والأرقام: '+Math.round((m.progress||0)*100)+'٪');
- }},{langPath:'https://tessdata.projectnaptha.com/4.0.0_best',gzip:true});
+  const p=Math.round((m.progress||0)*100);
+  if(m.status==='loading tesseract core')distributionOcrMsg('تجهيز محرك قراءة الصور: '+p+'٪');
+  else if(m.status==='initializing tesseract')distributionOcrMsg('تهيئة قارئ الفواتير...');
+  else if(m.status==='loading language traineddata')distributionOcrMsg('تنزيل ملفات اللغة العربية والإنكليزية: '+p+'٪ (أول مرة فقط)');
+  else if(m.status==='initializing api')distributionOcrMsg('تجهيز اللغة العربية للتعرّف على الفواتير...');
+  else if(m.status==='recognizing text')distributionOcrMsg('جارٍ قراءة النص العربي والأرقام: '+p+'٪');
+ }},{langPath:'https://tessdata.projectnaptha.com/4.0.0_fast',gzip:true});
  return distributionTesseractWorker;
 }
 async function analyzeDistributionInvoices(){
