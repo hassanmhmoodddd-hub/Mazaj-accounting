@@ -330,7 +330,7 @@ body{line-height:1.55}
 </div><button class="action" id="saveSettingsBtn" type="button">حفظ بيانات المنشأة سحابياً</button></div>
 <div class="box"><h3>الاتصال والمزامنة</h3><p class="muted">تحديث البيانات المعروضة من قاعدة البيانات السحابية دون حذف أو تعديل أي سجل.</p><button class="light" type="button" onclick="refreshSettingsCloud()">تحديث الاتصال والبيانات</button><p id="settingsSyncMsg" class="muted"></p></div>
 <div class="box"><h3>النسخ الاحتياطي</h3><p class="muted">هذه هي النسخة المعتمدة لحماية بيانات محمصة مزاج: تُقرأ السجلات مباشرة من قاعدة Supabase السحابية بعد التحقق من تسجيل الدخول.</p><button class="action" type="button" onclick="downloadCloudBackup()">تنزيل النسخة الاحتياطية الكاملة من السحابة (JSON)</button><p id="cloudBackupMsg" class="muted" aria-live="polite"></p><details style="margin-top:12px"><summary>خيارات إضافية — نسخة محلية محدودة</summary><p class="notice">هذه النسخة تشمل ذاكرة هذا الجهاز فقط، ولا تشمل فواتير أو سجلات قاعدة البيانات السحابية. لا تستخدمها كنسخة احتياطية رئيسية.</p><button class="light" type="button" onclick="downloadBackup()">تنزيل نسخة بيانات الجهاز فقط (JSON)</button></details><div class="box" style="margin-top:12px"><h3>سجل النسخ الاحتياطية</h3><p class="muted">يسجل هذا الجهاز آخر النسخ التي تم تجهيزها للتنزيل. السجل محلي على هذا الجهاز ولا يُعد بديلاً عن ملف النسخة.</p><div id="backupHistory" class="muted">لم تُسجل نسخة على هذا الجهاز بعد.</div></div>
-<div class="box" style="margin-top:12px"><h3>فحص ملف نسخة قبل الاستعادة</h3><p class="muted">افحص الملف وتأكد من بنيته وحساب المستخدم وعدد السجلات قبل أي استعادة. هذا الفحص لا يكتب إلى قاعدة البيانات ولا يستعيد البيانات.</p><input id="backupVerifyFile" type="file" accept=".json,application/json"><button class="light" type="button" id="verifyBackupBtn" onclick="verifyCloudBackupFile()">فحص ملف النسخة بأمان</button><p id="backupVerifyMsg" class="muted" aria-live="polite"></p><p class="notice">الاستعادة الفعلية ما زالت متوقفة لحماية بياناتك؛ يلزم إعداد مشروع Supabase تجريبي مستقل واختبار الاستعادة عليه أولاً.</p></div></div>
+<div class="box" style="margin-top:12px"><h3>دمج نسخة احتياطية بأمان</h3><p class="muted">يضيف السجلات غير الموجودة فقط إلى حسابك الحالي. لا يحذف ولا يحدّث أي سجل موجود. السجلات المتعارضة أو التي تفتقد سجلاً مرتبطاً تُتجاوز ويظهر عددها في التقرير.</p><input id="backupVerifyFile" type="file" accept=".json,application/json" onchange="resetBackupRestore()"><button class="light" type="button" id="verifyBackupBtn" onclick="verifyCloudBackupFile()">فحص ملف النسخة</button><p id="backupVerifyMsg" class="muted" aria-live="polite"></p><div id="backupRestorePreview" class="muted"></div><button class="action" type="button" id="restoreBackupBtn" onclick="restoreVerifiedBackup()" disabled>دمج السجلات الناقصة فقط</button><p class="notice">تنبيه: لا تستبدل هذه العملية البيانات الحالية. تأكد من تنزيل نسخة سحابية حديثة قبل الدمج.</p></div></div>
 <div class="box"><h3>إدارة الجلسة</h3><p class="muted">استخدم تسجيل الخروج عند فتح النظام من جهاز مشترك.</p><button class="light" type="button" onclick="logoutMazaj()">تسجيل الخروج</button></div>
 <div id="settingsMsg" class="muted"></div></section>
 <section id="profits" class="view"><div class="topline"><h1>الأرباح</h1><span class="muted">تحليل ربحية المبيعات حسب التكلفة الفعلية للمخزون FIFO</span></div>
@@ -2355,17 +2355,27 @@ function saveBackupHistory(meta){
  try{localStorage.setItem('mazaj_backup_history',JSON.stringify(rows.slice(0,10)));renderBackupHistory();}
  catch(error){console.warn('تعذر حفظ سجل النسخ على هذا الجهاز:',error);}
 }
+let verifiedMazajBackup=null;
+function resetBackupRestore(){
+ verifiedMazajBackup=null;
+ const btn=$('restoreBackupBtn');if(btn)btn.disabled=true;
+ const preview=$('backupRestorePreview');if(preview)preview.textContent='';
+ const status=$('backupVerifyMsg');if(status)status.textContent='تم تغيير الملف؛ أعد الفحص قبل الدمج.';
+}
 async function verifyCloudBackupFile(){
  const input=$('backupVerifyFile'),status=$('backupVerifyMsg'),button=$('verifyBackupBtn');
  const say=(message,ok=false)=>{status.textContent=message;status.style.padding='10px';status.style.borderRadius='8px';status.style.background=ok?'#e8f7ef':'#fff0f0';status.style.color=ok?'#17633a':'#9b2525';};
- const file=input?.files?.[0];if(!file){say('اختر ملف JSON أولاً.');return;}
- if(button)button.disabled=true;say('جارٍ قراءة الملف وفحص بنيته دون تعديل قاعدة البيانات…');
+ const file=input?.files?.[0];verifiedMazajBackup=null; if($('restoreBackupBtn'))$('restoreBackupBtn').disabled=true;
+ if(!file){say('اختر ملف JSON أولاً.');return;}
+ if(file.size>1800000){say('حجم الملف أكبر من الحد الآمن للرفع المباشر (1.8 ميغابايت). لم يتم تغيير أي بيانات.');return;}
+ if(button)button.disabled=true;say('جارٍ قراءة الملف وفحص بنيته وملكيته…');
  try{
   const raw=await file.text(),backup=JSON.parse(raw);
   const expected=['mix_batches','mix_batch_items','customers','suppliers','products','purchases','purchase_items','sales','sale_items','customer_payments','supplier_payments','customer_payment_allocations','supplier_payment_allocations','production_batches','inventory_opening_balances','inventory_adjustments','cash_opening_balances','cash_transactions','cash_transaction_audit','expenses','profiles','stock_movements','roast_batches','exchange_rates','cash_reconciliations','mazaj_settings'];
   if(backup.app!=='Mazaj'||backup.backup_type!=='authenticated_full_cloud_export'||!backup.tables||typeof backup.tables!=='object')throw new Error('هذا ليس ملف النسخة السحابية الكاملة المعتمد لنظام مزاج.');
   const missing=expected.filter(t=>!Array.isArray(backup.tables[t]));
-  if(missing.length)throw new Error('الملف ناقص الجداول التالية: '+missing.join('، '));
+  const extra=Object.keys(backup.tables).filter(t=>!expected.includes(t));
+  if(missing.length||extra.length)throw new Error('قائمة الجداول غير مطابقة للمخطط المعتمد.');
   const counts=Object.fromEntries(expected.map(t=>[t,backup.tables[t].length]));
   const total=Object.values(counts).reduce((a,b)=>a+b,0);
   if(!backup.summary||backup.summary.table_count!==expected.length||backup.summary.row_count!==total)throw new Error('ملخص عدد الجداول أو السجلات لا يطابق محتوى الملف.');
@@ -2373,9 +2383,44 @@ async function verifyCloudBackupFile(){
   if(!session)throw new Error('سجّل الدخول أولاً للتحقق من ملكية النسخة.');
   if(backup.user_id!==session.user.id)throw new Error('النسخة تخص حساباً مختلفاً عن الحساب المسجل حالياً.');
   if(!counts.products)throw new Error('النسخة لا تحتوي أصنافاً؛ تم رفضها كنسخة غير مكتملة.');
-  say('اجتاز الملف الفحص البنيوي: '+expected.length+' جدولاً و'+total+' سجلاً، والحساب مطابق. لم تتم الاستعادة ولم تتغير قاعدة البيانات.',true);
- }catch(error){say('فشل فحص النسخة: '+(error.message||'ملف غير صالح')+'. لم يتم إجراء أي تغيير.');}
+  for(const table of expected){
+   for(const row of backup.tables[table]){
+    if(table==='profiles'){if(row.id!==session.user.id)throw new Error('ملف المستخدم داخل النسخة لا يطابق الحساب الحالي.');}
+    else if(row.user_id!==session.user.id)throw new Error('يوجد سجل لا يطابق ملكية الحساب في جدول '+table+'.');
+   }
+  }
+  verifiedMazajBackup=backup;
+  const preview=$('backupRestorePreview');
+  if(preview)preview.textContent='ملف صالح: '+total+' سجل في '+expected.length+' جدولاً. سيتم إدراج الناقص فقط وتجاوز الموجود أو المتعارض.';
+  if($('restoreBackupBtn'))$('restoreBackupBtn').disabled=false;
+  say('اجتاز الملف الفحص البنيوي وملكية الحساب. لم تتغير قاعدة البيانات؛ يمكنك الآن بدء الدمج الآمن.',true);
+ }catch(error){verifiedMazajBackup=null;say('فشل فحص النسخة: '+(error.message||'ملف غير صالح')+'. لم يتم إجراء أي تغيير.');}
  finally{if(button)button.disabled=false;}
+}
+async function restoreVerifiedBackup(){
+ const btn=$('restoreBackupBtn'),status=$('backupVerifyMsg');
+ if(!verifiedMazajBackup){status.textContent='افحص ملف النسخة أولاً.';return;}
+ const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();
+ if(sessionError||!session){status.textContent='انتهت الجلسة؛ سجّل الدخول وأعد الفحص.';return;}
+ if(verifiedMazajBackup.user_id!==session.user.id){status.textContent='الحساب الحالي لا يطابق مالك النسخة.';return;}
+ const total=verifiedMazajBackup.summary.row_count;
+ if(!window.confirm('تأكيد دمج '+total+' سجل من النسخة؟ سيتم إضافة السجلات الناقصة فقط، ولن يتم حذف أو تعديل أي سجل حالي.'))return;
+ btn.disabled=true;status.textContent='جارٍ دمج السجلات بالترتيب الصحيح… لا تغلق الصفحة.';
+ try{
+  const {data,error}=await supabaseClient.rpc('mazaj_restore_merge',{p_tables:verifiedMazajBackup.tables});
+  if(error)throw error;
+  const inserted=Number(data?.inserted||0),skipped=Number(data?.skipped||0);
+  status.textContent='اكتمل الدمج الآمن. أُضيف '+inserted+' سجل جديد، وتم تجاوز '+skipped+' سجل موجود أو متعارض. لم يتم حذف أو تحديث أي سجل.';
+  status.style.padding='10px';status.style.borderRadius='8px';status.style.background='#e8f7ef';status.style.color='#17633a';
+  verifiedMazajBackup=null;btn.disabled=true;
+  const preview=$('backupRestorePreview');if(preview)preview.textContent='اكتمل الدمج. حدّث بيانات النظام لمراجعة النتائج.';
+  await loadCloudData();
+ }catch(error){
+  console.error('Mazaj safe backup merge:',error);
+  status.textContent='توقف الدمج: '+(error.message||'خطأ غير معروف')+'. لم تُحذف أو تُحدّث أي بيانات. قد تكون بعض السجلات قد أُضيفت قبل التوقف؛ أعد تنزيل نسخة حديثة ثم افحصها قبل أي متابعة.';
+  status.style.padding='10px';status.style.borderRadius='8px';status.style.background='#fff0f0';status.style.color='#9b2525';
+  btn.disabled=false;
+ }
 }
 function downloadBackup(){
  const now=new Date(),stamp=now.toISOString().replace(/[:.]/g,'-');
