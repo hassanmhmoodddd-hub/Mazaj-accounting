@@ -140,7 +140,7 @@ function renderDistributionMovementRows(logs,trip){
  return groups.map(g=>{
   const detail=g.items.map(m=>{
    const name=esc(cloudItems.find(p=>String(p.id)===String(m.product_id))?.name||'—');
-   const controls=m.movement_type==='sale'?'من فاتورة البيع':trip.status==='open'?'<button class="light" type="button" onclick="editDistributionMovement(\\''+m.id+'\\')">تعديل</button> <button class="light" type="button" onclick="deleteDistributionMovement(\\''+m.id+'\\')">حذف</button>':'—';
+   const controls=m.movement_type==='sale'?'من فاتورة البيع':trip.status==='open'?'<button class="light" type="button" onclick="editDistributionMovement(\''+m.id+'\')">تعديل</button> <button class="light" type="button" onclick="deleteDistributionMovement(\''+m.id+'\')">حذف</button>':'—';
    return '<div>'+name+' — '+Number(m.quantity).toFixed(3)+' كغ <span class="muted">'+controls+'</span></div>';
   }).join('');
   return '<tr><td>'+new Date(g.created_at).toLocaleString('ar-SY')+'</td><td>'+detail+'</td><td>'+(g.batch?'سند تحميل موحّد':labels[g.movement_type])+'</td><td>'+g.quantity.toFixed(3)+' كغ</td></tr>';
