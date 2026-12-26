@@ -176,23 +176,48 @@ async function distributionOcrImageData(file){
  const ctx=canvas.getContext('2d');ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);if(bitmap.close)bitmap.close();
  return await new Promise((resolve,reject)=>canvas.toBlob(blob=>{if(!blob){reject(new Error('تعذر تجهيز إحدى الصور.'));return;}const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);},'image/jpeg',0.82));
 }
+let distributionTesseractWorker=null;
+async function loadDistributionTesseract(){
+ if(distributionTesseractWorker)return distributionTesseractWorker;
+ if(!window.Tesseract){
+  await new Promise((resolve,reject)=>{
+   const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+   s.onload=resolve;s.onerror=()=>reject(new Error('تعذر تحميل محرك القراءة المجاني. تحقق من الإنترنت ثم حاول مجدداً.'));
+   document.head.appendChild(s);
+  });
+ }
+ if(!window.Tesseract?.createWorker)throw new Error('محرك القراءة المجاني لم يبدأ بشكل صحيح.');
+ distributionTesseractWorker=await window.Tesseract.createWorker('ara+eng',1,{logger:m=>{
+  if(m.status==='recognizing text')distributionOcrMsg('جارٍ قراءة النص العربي والأرقام: '+Math.round((m.progress||0)*100)+'٪');
+ }},{langPath:'https://tessdata.projectnaptha.com/4.0.0_best',gzip:true});
+ return distributionTesseractWorker;
+}
 async function analyzeDistributionInvoices(){
  const files=[...($('distOcrFiles')?.files||[])];if(!files.length){distributionOcrMsg('اختر صور الفواتير أولاً.');return;}
  if(files.length>12){distributionOcrMsg('الحد الأقصى 12 صورة في الدفعة الواحدة.');return;}
  const trip=activeDistributionTrip();if(!trip){distributionOcrMsg('افتح جولة السيارة أو اختر الجولة المفتوحة أولاً.');return;}
  const btn=$('distOcrAnalyzeBtn');if(btn)btn.disabled=true;
  try{
-  distributionOcrMsg('جارٍ تجهيز الصور وقراءتها. قد يستغرق ذلك قليلاً...');
-  const images=[];for(const file of files){if(!/^image\/(jpeg|png|webp)$/i.test(file.type))throw new Error('الصورة '+file.name+' ليست JPG أو PNG أو WEBP.');images.push({name:file.name,mime_type:'image/jpeg',data_url:await distributionOcrImageData(file)});}
-  const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();if(sessionError)throw sessionError;if(!session)throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.');
-  const response=await fetch(SUPABASE_URL+'/functions/v1/mazaj-invoice-ocr',{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({images,products:cloudItems.map(x=>x.name)})});
-  const result=await response.json();if(!response.ok)throw new Error(result.error||'تعذرت قراءة الصور.');
-  if(!Array.isArray(result.invoices)||!result.invoices.length)throw new Error('لم يتم العثور على فواتير في الصور.');
-  distributionOcrDrafts=result.invoices.map(distributionOcrNormalizeInvoice);
-  await Promise.all(distributionOcrDrafts.map(async inv=>{if(!inv.exchange_rate&&inv.invoice_date){const q=await supabaseClient.from('exchange_rates').select('rate').eq('from_currency','USD').eq('to_currency','SYP').eq('rate_date',inv.invoice_date).order('created_at',{ascending:false}).limit(1);if(!q.error&&q.data?.length)inv.exchange_rate=q.data[0].rate;}}));
+  distributionOcrMsg('جارٍ تشغيل قارئ الفواتير المجاني على جهازك. لا يتم إرسال الصور إلى OpenAI أو أي خدمة مدفوعة...');
+  const worker=await loadDistributionTesseract(),drafts=[];
+  for(let i=0;i<files.length;i++){
+   const file=files[i];
+   if(!/^image\/(jpeg|png|webp)$/i.test(file.type))throw new Error('الصورة '+file.name+' ليست JPG أو PNG أو WEBP.');
+   distributionOcrMsg('قراءة الفاتورة '+(i+1)+' من '+files.length+': '+file.name);
+   const image=await distributionOcrImageData(file);
+   const result=await worker.recognize(image);
+   const text=String(result?.data?.text||'').trim();
+   drafts.push(distributionOcrNormalizeInvoice({
+    invoice_no:'',invoice_date:'',customer_name:'',currency:'',sale_type:'',
+    exchange_rate:'',total:'',paid:0,notes:text,
+    warnings:[text?'تم استخراج النص محلياً. راجع النص المنسوخ وأدخل بيانات الفاتورة والأصناف في الحقول.':'لم يتعرف القارئ على نص واضح؛ جرّب صورة أوضح.'],
+    items:[]
+   }));
+  }
+  distributionOcrDrafts=drafts;
   renderDistributionOcrReview();
-  distributionOcrMsg('اكتملت القراءة: '+distributionOcrDrafts.length+' فاتورة. راجع كل البيانات والأصناف قبل الاعتماد.');
- }catch(e){distributionOcrMsg('تعذرت قراءة الصور: '+(e.message||'خطأ غير معروف'));}
+  distributionOcrMsg('اكتملت القراءة المجانية محلياً: '+drafts.length+' فاتورة. النص المستخرج محفوظ في الملاحظات؛ أدخل الحقول والأصناف وراجعها قبل الحفظ.');
+ }catch(e){distributionOcrMsg('تعذرت القراءة المجانية: '+(e.message||'خطأ غير معروف'));}
  finally{if(btn)btn.disabled=false;}
 }
 function updateDistributionOcrInvoice(i,key,value){if(!distributionOcrDrafts[i])return;const inv=distributionOcrDrafts[i],numeric=['total','paid','exchange_rate'].includes(key);inv[key]=numeric?(value===''?'':Number(value)):value;if(key==='invoice_date'){inv.exchange_rate='';if(value)supabaseClient.from('exchange_rates').select('rate').eq('from_currency','USD').eq('to_currency','SYP').eq('rate_date',value).order('created_at',{ascending:false}).limit(1).then(q=>{if(!q.error&&q.data?.length&&inv.invoice_date===value){inv.exchange_rate=q.data[0].rate;renderDistributionOcrReview();}});}}
@@ -542,14 +567,14 @@ body{line-height:1.55}
 <div class="cards"><div class="card"><small>السيارة</small><strong id="distVehicleName">سيارة التوزيع</strong></div><div class="card"><small>حالة الجولة</small><strong id="distTripStatus">لا توجد جولة مفتوحة</strong></div><div class="card"><small>تاريخ الجولة</small><strong id="distTripDate">—</strong></div></div>
 <div class="box"><h3>إدارة الجولة</h3><div class="grid"><div><label>الجولة التي تعمل عليها</label><select id="distActiveTripSelect" onchange="renderDistribution()"><option value="">لا توجد جولة مفتوحة</option></select></div><div><label>تاريخ الجولة</label><input id="distTripDateInput" type="date" lang="en-GB" dir="ltr"></div><div><label>ملاحظات</label><input id="distTripNotes" placeholder="اختياري"></div></div><button class="action" id="distOpenTripBtn" type="button" onclick="openDistributionTrip()">فتح جولة جديدة</button> <button class="light" type="button" onclick="loadDistribution()">تحديث البيانات</button><div id="distMsg" class="muted" role="status"></div></div>
 <div class="box" id="distributionOcrBox">
-<h3>استيراد فواتير السيارة بالتصوير</h3>
+<h3>استيراد فواتير السيارة بالتصوير — قراءة مجانية</h3>
 <p class="muted">صوّر الفواتير أو اختر صورها دفعة واحدة. سيقرأ مزاج البيانات ويجهزها للمراجعة، ولن تُحفظ أي فاتورة قبل اعتمادك.</p>
 <div class="grid">
 <div><label>صور الفواتير (حتى 12 صورة)</label><input id="distOcrFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple capture="environment"></div>
 <div><label>الجولة التي ستُربط بها الفواتير</label><div id="distOcrTripLabel" class="notice">اختر جولة مفتوحة من الأعلى.</div></div>
 </div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-<button class="action" type="button" id="distOcrAnalyzeBtn" onclick="analyzeDistributionInvoices()">قراءة الصور وتجهيز الفواتير</button>
+<button class="action" type="button" id="distOcrAnalyzeBtn" onclick="analyzeDistributionInvoices()">قراءة الصور مجاناً على الجهاز</button>
 <button class="light" type="button" onclick="clearDistributionOcr()">مسح الصور والنتائج</button>
 </div>
 <div id="distOcrMsg" class="muted" role="status"></div>
