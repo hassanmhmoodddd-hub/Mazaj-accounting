@@ -14,7 +14,9 @@ async function ensureDistributionVehicle(){
  const z=await supabaseClient.from('distribution_vehicles').insert({user_id:user.id,name:'سيارة التوزيع',is_active:true}).select('*').single();if(z.error)throw z.error;return z.data;
 }
 async function loadDistribution(){
- try{distributionMsg('جارٍ تحميل البيانات...');distributionVehicle=await ensureDistributionVehicle();
+ try{distributionMsg('جارٍ تحميل البيانات...');
+  await loadCloudData();
+  distributionVehicle=await ensureDistributionVehicle();
  let allTrips=[],tripOffset=0;
   while(true){const a=await supabaseClient.from('distribution_trips').select('*').eq('vehicle_id',distributionVehicle.id).order('trip_date',{ascending:false}).range(tripOffset,tripOffset+499);if(a.error)throw a.error;const page=a.data||[];allTrips.push(...page);if(page.length<500)break;tripOffset+=500;}
   const ids=new Set(allTrips.map(x=>String(x.id)));let allMoves=[],offset=0;
@@ -25,7 +27,11 @@ async function loadDistribution(){
 function activeDistributionTrip(){return distributionTrips.find(x=>x.status==='open')||null;}
 async function openDistributionTrip(){
  if(activeDistributionTrip()){distributionMsg('هناك جولة مفتوحة بالفعل.');return;}
- try{const {data:{user},error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!user)throw new Error('انتهت جلسة الدخول.');
+ try{
+  if(!distributionVehicle)distributionVehicle=await ensureDistributionVehicle();
+  if(!cloudItems.length)await loadCloudData();
+  if(!cloudItems.length)throw new Error('لم تصل قائمة الأصناف من السحابة بعد. اضغط تحديث البيانات ثم حاول مجدداً.');
+  const {data:{user},error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!user)throw new Error('انتهت جلسة الدخول.');
  const z=await supabaseClient.from('distribution_trips').insert({user_id:user.id,vehicle_id:distributionVehicle.id,trip_date:$('distTripDateInput').value||new Date().toISOString().slice(0,10),status:'open',notes:$('distTripNotes').value.trim()||null}).select('*').single();if(z.error)throw z.error;distributionTrips.unshift(z.data);renderDistribution();distributionMsg('تم فتح جولة التوزيع.');
  }catch(e){distributionMsg('تعذر فتح الجولة: '+e.message);}
 }
@@ -618,6 +624,7 @@ async function loadCloudDataNow(){
    return items.map(item=>{const product=products.find(x=>x.id===item.product_id);return {id:sale.id,itemId:item.id,date:sale.invoice_date,createdAt:sale.created_at,no:sale.invoice_no||'',person:customer?.name||'—',productId:item.product_id,item:product?.name||'—',type:sale.sale_type||'',qty:item.quantity,unit:item.unit||'كغ',packageWeight:item.package_weight_g,unitPrice:item.unit_price,lineTotal:item.total??(Number(item.quantity||0)*Number(item.unit_price||0)),total:sale.total,currency:sale.currency,exchangeRate:sale.exchange_rate,distributionTripId:sale.distribution_trip_id||null,distributionVehicleId:sale.distribution_vehicle_id||null,remaining:'—',cloud:true};});
   });
   renderAll();
+  if(distributionVehicle)renderDistribution();
   msg('peopleMsg',warnings.length?'تم تحميل البيانات المتاحة، لكن تعذر تحميل بعض الجداول.':'تم تحميل الزبائن والموردين من السحابة.');
   msg('itemsMsg',warnings.some(x=>x.startsWith('الأصناف:'))?'تعذر تحميل الأصناف: '+warnings.find(x=>x.startsWith('الأصناف:')).slice('الأصناف: '.length):'تم تحميل '+cloudItems.length+' صنفاً من السحابة.');
   if(warnings.length)console.warn('Mazaj partial cloud load:',warnings);
