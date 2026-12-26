@@ -172,14 +172,14 @@ async function distributionOcrImageData(file){
  if(window.createImageBitmap)bitmap=await createImageBitmap(file);
  else bitmap=await new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{URL.revokeObjectURL(url);resolve(img);};img.onerror=reject;img.src=url;});
  // Enlarge small receipts and improve contrast without discarding the original colour channels.
- const max=2800,scale=Math.min(2.2,max/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');
+ const max=2600,scale=Math.min(1.8,max/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');
  canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
  ctx.filter='grayscale(1) contrast(1.22) brightness(1.04)';ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);ctx.filter='none';
  if(bitmap.close)bitmap.close();
  // Light sharpening makes small printed Arabic characters easier to distinguish.
  const frame=ctx.getImageData(0,0,canvas.width,canvas.height),src=frame.data,w=canvas.width,h=canvas.height;
- if(w*h<5000000){const copy=new Uint8ClampedArray(src);for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=(y*w+x)*4;for(let k=0;k<3;k++){const v=copy[i+k]*1.35-(copy[i-4+k]+copy[i+4+k]+copy[i-w*4+k]+copy[i+w*4+k])*0.0875;src[i+k]=Math.max(0,Math.min(255,v));}}ctx.putImageData(frame,0,0);}
+ if(w*h<1500000){const copy=new Uint8ClampedArray(src);for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=(y*w+x)*4;for(let k=0;k<3;k++){const v=copy[i+k]*1.35-(copy[i-4+k]+copy[i+4+k]+copy[i-w*4+k]+copy[i+w*4+k])*0.0875;src[i+k]=Math.max(0,Math.min(255,v));}}ctx.putImageData(frame,0,0);}
  return await new Promise((resolve,reject)=>canvas.toBlob(blob=>{if(!blob){reject(new Error('تعذر تجهيز إحدى الصور.'));return;}const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);},'image/jpeg',0.94));
 }
 function distributionOcrParseText(raw){
