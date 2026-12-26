@@ -120,7 +120,7 @@ async function deleteDistributionMovement(id){
  try{const {error}=await supabaseClient.from('distribution_stock_movements').delete().eq('id',id);if(error)throw error;await loadDistribution();await loadCloudData();renderAll();distributionMsg('تم حذف الحركة.');}catch(e){alert('تعذر الحذف: '+e.message+' قد تكون الحركة استُهلكت ببيع أو أن الجولة مغلقة.');}
 }
 async function editDistributionTrip(id){
- const t=distributionTrips.find(x=>String(x.id)===String(id));if(!t)return;const date=prompt('تاريخ الجولة YYYY-MM-DD:',t.trip_date);if(date===null)return;if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)){alert('صيغة التاريخ غير صحيحة.');return;}
+ const t=distributionTrips.find(x=>String(x.id)===String(id));if(!t)return;const date=prompt('تاريخ الجولة YYYY-MM-DD:',t.trip_date);if(date===null)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){alert('صيغة التاريخ غير صحيحة.');return;}
  const notes=prompt('ملاحظات الجولة:',t.notes||'');if(notes===null)return;try{const {error}=await supabaseClient.from('distribution_trips').update({trip_date:date,notes:notes.trim()||null}).eq('id',id);if(error)throw error;await loadDistribution();distributionMsg('تم تعديل بيانات الجولة.');}catch(e){alert('تعذر تعديل الجولة: '+e.message);}
 }
 async function deleteDistributionTrip(id){
