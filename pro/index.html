@@ -111,8 +111,8 @@ async function closeDistributionTrip(id){
   (movements||[]).forEach(m=>{const key=String(m.product_id),sign=m.movement_type==='load'?1:-1;balances.set(key,(balances.get(key)||0)+sign*Number(m.quantity||0));});
   const remaining=[...balances.entries()].filter(([,qty])=>qty>0.000001);
   if(remaining.length){
-   const details=remaining.map(([pid,qty])=>(cloudItems.find(p=>String(p.id)===pid)?.name||'صنف غير معروف')+' : '+qty.toFixed(3)+' كغ').join('\\n');
-   alert('ما فيك تنهي الجولة قبل تصفية عهدة السيارة.\\nالكميات المتبقية:\\n'+details+'\\n\\nسجّل المرتجع السليم أو التالف، وبعدها اضغط إنهاء الجولة.');
+   const details=remaining.map(([pid,qty])=>(cloudItems.find(p=>String(p.id)===pid)?.name||'صنف غير معروف')+' : '+qty.toFixed(3)+' كغ').join('\n');
+   alert('ما فيك تنهي الجولة قبل تصفية عهدة السيارة.\nالكميات المتبقية:\n'+details+'\n\nسجّل المرتجع السليم أو التالف، وبعدها اضغط إنهاء الجولة.');
    return;
   }
   if(!confirm('تأكيد إنهاء الجولة؟ بعد الإنهاء ستُقفل الجولة وتبقى تقاريرها محفوظة.'))return;
