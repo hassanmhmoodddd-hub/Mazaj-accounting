@@ -104,13 +104,23 @@ async function reopenDistributionTrip(id){
  await loadDistribution();distributionMsg('تمت إعادة فتح الجولة؛ راجع الكميات ثم أغلقها بعد المطابقة.');
 }
 async function closeDistributionTrip(id){
- if(!confirm('تأكيد إغلاق الجولة؟ سيُفحص رصيد كل صنف مباشرة من قاعدة البيانات قبل الإغلاق.'))return;
  try{
-  const {data,error}=await supabaseClient.rpc('close_distribution_trip',{p_trip_id:id});
+  const {data:movements,error:me}=await supabaseClient.from('distribution_stock_movements').select('product_id,movement_type,quantity').eq('trip_id',id);
+  if(me)throw me;
+  const balances=new Map();
+  (movements||[]).forEach(m=>{const key=String(m.product_id),sign=m.movement_type==='load'?1:-1;balances.set(key,(balances.get(key)||0)+sign*Number(m.quantity||0));});
+  const remaining=[...balances.entries()].filter(([,qty])=>qty>0.000001);
+  if(remaining.length){
+   const details=remaining.map(([pid,qty])=>(cloudItems.find(p=>String(p.id)===pid)?.name||'صنف غير معروف')+' : '+qty.toFixed(3)+' كغ').join('\\n');
+   alert('ما فيك تنهي الجولة قبل تصفية عهدة السيارة.\\nالكميات المتبقية:\\n'+details+'\\n\\nسجّل المرتجع السليم أو التالف، وبعدها اضغط إنهاء الجولة.');
+   return;
+  }
+  if(!confirm('تأكيد إنهاء الجولة؟ بعد الإنهاء ستُقفل الجولة وتبقى تقاريرها محفوظة.'))return;
+  const {error}=await supabaseClient.rpc('close_distribution_trip',{p_trip_id:id});
   if(error)throw error;
   await loadDistribution();
-  distributionMsg('تم إغلاق الجولة بعد التحقق من تصفير عهدة جميع الأصناف.');
- }catch(e){distributionMsg('تعذر إغلاق الجولة: '+(e.message||'راجع أرصدة السيارة وحاول مجدداً.'));}
+  distributionMsg('تم إنهاء الجولة وإغلاقها بنجاح.');
+ }catch(e){distributionMsg('تعذر إنهاء الجولة: '+(e.message||'حدّث بيانات السيارة وراجع أرصدتها ثم حاول مجدداً.'));}
 }
 async function editDistributionMovement(id){
  const m=distributionMovements.find(x=>String(x.id)===String(id));if(!m)return;
@@ -208,7 +218,7 @@ function renderDistribution(){
  $('distTripSummary').insertAdjacentHTML('beforeend',renderDistributionTripProfit(t));
  const labels={load:'تحميل',return:'إرجاع',damage:'تالف',sale:'بيع'},logs=distributionMovements.filter(m=>String(m.trip_id)===String(t.id));
  $('distMovementTable').innerHTML=logs.length?'<div class="tablewrap"><table><thead><tr><th>الوقت</th><th>الأصناف والتفاصيل</th><th>نوع الحركة</th><th>الإجمالي</th></tr></thead><tbody>'+renderDistributionMovementRows(logs,t)+'</tbody></table></div>':'لا توجد حركات بعد.';
- $('distStockTable').insertAdjacentHTML('beforeend','<p><button class="light" type="button" onclick="closeDistributionTrip(this.dataset.id)" data-id="'+t.id+'">إغلاق الجولة</button></p>');
+ $('distStockTable').insertAdjacentHTML('beforeend','<p><button class="light" type="button" onclick="closeDistributionTrip(this.dataset.id)" data-id="'+t.id+'">إنهاء الجولة</button></p>');
  }else{$('distStockTable').textContent='افتح جولة لعرض رصيد السيارة.';$('distMovementTable').textContent='لا توجد جولة مفتوحة.';if($('distTripSummary'))$('distTripSummary').textContent='افتح جولة لعرض ملخصها.';}
  $('distTripsTable').innerHTML=distributionTrips.length?'<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الحالة</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+distributionTrips.map(x=>'<tr><td>'+esc(x.trip_date)+'</td><td>'+(x.status==='open'?'مفتوحة':'مغلقة')+'</td><td>'+esc(x.notes||'—')+'</td><td><button class="light" type="button" onclick="editDistributionTrip(\''+x.id+'\')">تعديل</button> '+(x.status==='closed'?'<button class="light" type="button" onclick="reopenDistributionTrip(\''+x.id+'\')">إعادة فتح</button>':'جولة مفتوحة')+' <button class="light" type="button" onclick="deleteDistributionTrip(\''+x.id+'\')">حذف</button></td></tr>').join('')+'</tbody></table></div>':'لا توجد جولات سابقة.';
 }
