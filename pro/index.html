@@ -156,11 +156,11 @@ function renderDistributionMovementRows(logs,trip){
 function renderDistributionTripProfit(trip){
  const invoices=cloudSalesInvoices.filter(inv=>String(inv.distribution_trip_id)===String(trip.id));
  const costCache=new Map(),warnings=new Set(),currencies=['ليرة سورية','دولار أمريكي'];
- const rows=currencies.map(currency=>({currency,sales:0,cost:0,unpriced:0,foreign:0,count:0}));
+ const rows=currencies.map(currency=>({currency,sales:0,collected:0,cost:0,unpriced:0,foreign:0,count:0}));
  for(const inv of invoices){
   const cur=normalizeInventoryCurrency(inv.currency),row=rows.find(x=>x.currency===cur);
   if(!row){warnings.add('عملة فاتورة غير معروفة: '+String(inv.currency||'—'));continue;}
-  row.sales+=Number(inv.total??inv.total_amount??0);row.count++;
+  row.sales+=Number(inv.total??inv.total_amount??0);row.collected+=cloudCustomerPaymentAllocations.filter(a=>String(a.invoice_id)===String(inv.id)).reduce((n,a)=>n+Number(a.amount||0),0);row.count++;
   const lines=cloudSales.filter(x=>String(x.id)===String(inv.id)&&x.productId);
   if(!lines.length){warnings.add('الفاتورة '+String(inv.invoice_no||inv.id)+' بلا تفاصيل أصناف.');row.unpriced++;continue;}
   for(const line of lines){
@@ -184,7 +184,7 @@ function renderDistributionTripProfit(trip){
  const cards=rows.filter(x=>x.count||x.sales).map(x=>{
   const complete=x.unpriced<=0.000001&&x.foreign<=0.000001,gross=x.sales-x.cost;
   if(!complete)warnings.add('تكلفة بعض فواتير '+x.currency+' غير مكتملة؛ الربح المعروض غير نهائي.');
-  return '<div class="card"><small>الربح الإجمالي — '+x.currency+'</small><strong>'+profitMoney(gross)+'</strong><small>المبيعات: '+profitMoney(x.sales)+' · تكلفة البضاعة: '+profitMoney(x.cost)+'</small><small>الهامش: '+(x.sales>0?(gross/x.sales*100).toFixed(2):'0.00')+'% · الفواتير: '+x.count+'</small></div>';
+  return '<div class="card"><small>الربح الإجمالي — '+x.currency+'</small><strong>'+profitMoney(gross)+'</strong><small>المبيعات: '+profitMoney(x.sales)+' · تكلفة البضاعة: '+profitMoney(x.cost)+'</small><small>المقبوض المخصص: '+profitMoney(x.collected)+' · المتبقي: '+profitMoney(Math.max(0,x.sales-x.collected))+'</small><small>الهامش: '+(x.sales>0?(gross/x.sales*100).toFixed(2):'0.00')+'% · الفواتير: '+x.count+'</small></div>';
  }).join('');
  const damageHtml=currencies.some(cur=>damage[cur]>0)?'<p class="muted">تكلفة التالف المنسوبة لهذه الجولة: '+currencies.filter(cur=>damage[cur]>0).map(cur=>cur+': '+profitMoney(damage[cur])).join(' — ')+'</p>':'<p class="muted">لا توجد تكلفة تالف مسجلة لهذه الجولة.</p>';
  if(unpricedDamage)warnings.add('يوجد تالف غير مسعّر في سجلات المخزون؛ لم يُخصم من نتيجة الجولة.');
