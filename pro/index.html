@@ -367,7 +367,7 @@ body{line-height:1.55}
 </section>
 <section id="sales" class="view"><h1>المبيعات</h1><div class="box"><h3>ملخص المبيعات حسب الفترة</h3><div class="grid"><div><label>من تاريخ (يوم/شهر/سنة)</label><input id="salesFromDateDisplay" type="text" inputmode="numeric" dir="ltr" placeholder="DD/MM/YYYY" maxlength="10" oninput="formatSalesDateInput(this,'salesFromDate')" onchange="renderSalesTable()"><input id="salesFromDate" type="hidden"></div><div><label>إلى تاريخ (يوم/شهر/سنة)</label><input id="salesToDateDisplay" type="text" inputmode="numeric" dir="ltr" placeholder="DD/MM/YYYY" maxlength="10" oninput="formatSalesDateInput(this,'salesToDate')" onchange="renderSalesTable()"><input id="salesToDate" type="hidden"></div></div><div class="cards" style="margin-top:12px"><div class="card"><small>عدد الفواتير</small><strong id="salesInvoiceCount">0</strong></div><div class="card"><small>إجمالي المبيعات — ليرة سورية</small><strong id="salesTotalSyp">0</strong></div><div class="card"><small>إجمالي المبيعات — دولار</small><strong id="salesTotalUsd">0</strong></div><div class="card"><small>الكمية المباعة — كغ</small><strong id="salesTotalKg">0</strong></div></div><p class="muted">الملخص يتغير حسب الفترة المحددة، ويشمل جميع أنواع البيع.</p></div><div class="box"><h3>تسجيل فاتورة مبيعات</h3><div class="grid">
 <div><label>التاريخ</label><input id="sDate" type="date" lang="en-GB" dir="ltr"></div><div><label>رقم الفاتورة</label><input id="sNo"></div>
-<div><label>الزبون</label><input id="sPerson"></div><div><label>مصدر البيع</label><select id="sDistributionTrip"><option value="">من مستودع المحمصة</option></select></div><div><label>نوع البيع</label><select id="sType"><option>مفرق</option><option>جملة</option></select></div>
+<div><label>الزبون</label><input id="sPerson" list="saleCustomersList" placeholder="اكتب اسم الزبون أو اختره"><datalist id="saleCustomersList"></datalist><small class="muted">إذا كان الاسم جديداً، سيُضاف تلقائياً إلى قسم الزبائن عند حفظ الفاتورة.</small></div><div><label>مصدر البيع</label><select id="sDistributionTrip"><option value="">من مستودع المحمصة</option></select></div><div><label>نوع البيع</label><select id="sType"><option>مفرق</option><option>جملة</option></select></div>
 <style>@media(max-width:600px){#saleLines .sale-line{grid-template-columns:1fr 1fr!important}#saleLines .sale-line>div:first-child{grid-column:1/-1}}</style><div id="saleLines" style="grid-column:1/-1"><div class="sale-line" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr auto;gap:7px;align-items:end"><div><label>الصنف</label><input class="sl-item"></div><div><label>الكمية</label><input class="sl-qty" type="number" min="0.001" step="any" oninput="calcSaleFormTotal()"></div><div><label>الوحدة</label><select class="sl-unit" onchange="toggleSalePackageWeight(this)"><option>كغ</option><option>ظرف</option></select></div><div class="sl-weight-wrap" style="display:none"><label>وزن الظرف غ</label><input class="sl-weight" type="number" min="0.001" step="any"></div><div><label>سعر الوحدة</label><input class="sl-price" type="number" min="0" step="any" oninput="calcSaleFormTotal()"></div><button type="button" class="light sl-remove" onclick="removeSaleLine(this)" style="display:none">حذف</button></div></div><div style="grid-column:1/-1"><button type="button" class="light" onclick="addSaleLine()">+ إضافة صنف آخر</button><strong id="saleFormTotal">الإجمالي: 0</strong></div>
 <div><label>العملة</label><select id="sCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div><div><label>سعر الدولار الموازي بتاريخ الفاتورة (ليرة سورية قديمة)</label><input id="sExchangeRate" type="number" min="1" step="1" placeholder="مثال: 15500"><small class="muted">أدخل السعر بالليرة السورية القديمة لكل دولار. مثال: 15500 ليرة قديمة = 15.5 ليرة جديدة. يُحفظ السعر مع الفاتورة ويُستخدم لتحويل تكلفة البضاعة فقط.</small></div>
 <div><label>المقبوض</label><input id="sPaid" type="number" min="0" value="0"></div>
@@ -637,6 +637,7 @@ async function loadCloudDataNow(){
    ...customers.map(x=>({...x,type:'زبون',cloud:true})),
    ...suppliers.map(x=>({...x,type:'مورد',cloud:true}))
   ];
+  refreshSaleCustomerSuggestions();
   cloudItems=products.map(x=>({...x,cloud:true}));
   // حدّث قائمة صنف المشتريات فور وصول المنتجات، قبل تشغيل أي تقارير أو واجهات أخرى.
   const purchaseProductSelect=document.getElementById('pItem');
@@ -781,6 +782,26 @@ async function refreshDistributionSaleTrips(){
   if(openTrips.some(t=>String(t.id)===String(keep)))select.value=keep;delete select.dataset.loadError;
  }catch(e){select.dataset.loadError='true';console.warn('تعذر تحميل جولات التوزيع لقائمة المبيعات:',e);}
 }
+function refreshSaleCustomerSuggestions(){
+ const list=$('saleCustomersList');if(!list)return;
+ const names=[...new Map(cloudPeople.filter(p=>p.type==='زبون').map(p=>[normalizePersonName(p.name),p.name])).values()].sort((a,b)=>a.localeCompare(b,'ar'));
+ list.innerHTML=names.map(name=>'<option value="'+esc(name)+'"></option>').join('');
+}
+async function resolveOrCreateSaleCustomer(rawName){
+ const name=String(rawName||'').replace(/\\s+/g,' ').trim();
+ if(!name)throw new Error('أدخل اسم الزبون.');
+ const wanted=normalizePersonName(name);
+ const {data:rows,error}=await supabaseClient.from('customers').select('id,name');
+ if(error)throw error;
+ const matches=(rows||[]).filter(x=>normalizePersonName(x.name)===wanted);
+ if(matches.length>1)throw new Error('يوجد أكثر من زبون بالاسم نفسه بعد توحيد الكتابة؛ راجع قسم الزبائن قبل إصدار الفاتورة.');
+ if(matches.length===1)return matches[0];
+ const {data:created,error:createError}=await supabaseClient.from('customers').insert({name}).select('id,name').single();
+ if(createError)throw createError;
+ cloudPeople.push({...created,type:'زبون',cloud:true});
+ refreshSaleCustomerSuggestions();
+ return created;
+}
 async function addSale(){
  const invoiceDate=v('sDate')||new Date().toISOString().slice(0,10);
  if(!num('sExchangeRate')){const {data:dailyRate,error:rateError}=await supabaseClient.from('exchange_rates').select('rate').eq('from_currency','USD').eq('to_currency','SYP').eq('rate_date',invoiceDate).limit(1);if(rateError){msg('sMsg','تعذر جلب سعر الصرف المحفوظ لهذا التاريخ: '+rateError.message);return;}if(dailyRate?.length){$('sExchangeRate').value=dailyRate[0].rate;}}
@@ -790,7 +811,6 @@ async function addSale(){
  msg('sMsg','جارٍ حفظ الفاتورة...');
  let invoiceId=null,paymentId=null,itemsSaved=false;
  try{
-  const {data:customers,error:ce}=await supabaseClient.from('customers').select('id,name').eq('name',customerName);if(ce)throw ce;if(!customers||customers.length!==1)throw Error('الزبون غير موجود أو الاسم مكرر.');
   const no=v('sNo').trim();if(no){const {data:d,error}=await supabaseClient.from('sales').select('id').eq('invoice_no',no);if(error)throw error;if(d?.length)throw Error('رقم الفاتورة مستخدم مسبقاً.');}
   const resolved=[];
   for(const x of lines){const {data:p,error}=await supabaseClient.from('products').select('id,name').eq('name',x.name);if(error)throw error;if(!p||p.length!==1)throw Error('الصنف غير موجود أو الاسم مكرر: '+x.name);resolved.push({...x,product:p[0]});}
@@ -799,9 +819,10 @@ async function addSale(){
   if(selectedTripId){const tr=await supabaseClient.from('distribution_trips').select('id,vehicle_id,status,trip_date').eq('id',selectedTripId).single();if(tr.error)throw tr.error;tripRow=tr.data;if(tripRow.status!=='open')throw Error('جولة التوزيع مغلقة؛ افتح جولة جديدة.');const mv=await supabaseClient.from('distribution_stock_movements').select('product_id,movement_type,quantity').eq('trip_id',selectedTripId);if(mv.error)throw mv.error;tripMovements=mv.data||[];}
   for(const pid of Object.keys(req)){const p=resolved.find(x=>String(x.product.id)===String(pid)).product;if(tripRow){const available=tripMovements.filter(m=>String(m.product_id)===pid).reduce((n,m)=>n+(m.movement_type==='load'?1:-1)*Number(m.quantity||0),0);if(req[pid]>available+1e-6)throw Error('رصيد السيارة غير كافٍ للصنف '+p.name+'. المتوفر '+available.toFixed(3)+' كغ والمطلوب '+req[pid].toFixed(3)+' كغ.');}else{const opening=openingInventory.filter(x=>String(x.product_id)===String(pid)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null,available=getCurrentItemStock(p,opening);if(req[pid]>available+1e-6)throw Error('الكمية غير كافية للصنف '+p.name+'. المتوفر '+available.toFixed(3)+' كغ والمطلوب '+req[pid].toFixed(3)+' كغ.');}}
   const date=v('sDate')||new Date().toISOString().slice(0,10),currency=v('sCurrency');
-  const {data:sd,error:se}=await supabaseClient.from('sales').insert({customer_id:customers[0].id,invoice_date:date,total,notes:v('sNote'),currency,exchange_rate:num('sExchangeRate'),exchange_rate_source:'manual_or_daily_market',invoice_no:no||null,sale_type:v('sType'),distribution_trip_id:tripRow?.id||null,distribution_vehicle_id:tripRow?.vehicle_id||null}).select('id').single();if(se)throw se;invoiceId=sd.id;
+  const customer=await resolveOrCreateSaleCustomer(customerName);
+  const {data:sd,error:se}=await supabaseClient.from('sales').insert({customer_id:customer.id,invoice_date:date,total,notes:v('sNote'),currency,exchange_rate:num('sExchangeRate'),exchange_rate_source:'manual_or_daily_market',invoice_no:no||null,sale_type:v('sType'),distribution_trip_id:tripRow?.id||null,distribution_vehicle_id:tripRow?.vehicle_id||null}).select('id').single();if(se)throw se;invoiceId=sd.id;
   const {error:ie}=await supabaseClient.from('sale_items').insert(resolved.map(x=>({sale_id:invoiceId,product_id:x.product.id,quantity:x.qty,unit:x.unit,package_weight_g:x.weight,unit_price:x.price,total:Number((x.qty*x.price).toFixed(2))})));if(ie)throw Error('تعذر حفظ تفاصيل الأصناف: '+ie.message);itemsSaved=true;
-  if(paid>0){const {data:u,error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!u?.user?.id)throw Error('انتهت جلسة الدخول.');const {data:pd,error:pe}=await supabaseClient.from('customer_payments').insert({customer_id:customers[0].id,user_id:u.user.id,amount:paid,payment_date:date,notes:'دفعة على فاتورة '+no,currency}).select('id').single();if(pe)throw Error('تعذر تسجيل الدفعة: '+pe.message);paymentId=pd.id;const {error:ae}=await supabaseClient.from('customer_payment_allocations').insert({payment_id:pd.id,invoice_id:invoiceId,amount:paid,user_id:u.user.id});if(ae)throw Error('تعذر ربط الدفعة بالفاتورة: '+ae.message);}
+  if(paid>0){const {data:u,error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!u?.user?.id)throw Error('انتهت جلسة الدخول.');const {data:pd,error:pe}=await supabaseClient.from('customer_payments').insert({customer_id:customer.id,user_id:u.user.id,amount:paid,payment_date:date,notes:'دفعة على فاتورة '+no,currency}).select('id').single();if(pe)throw Error('تعذر تسجيل الدفعة: '+pe.message);paymentId=pd.id;const {error:ae}=await supabaseClient.from('customer_payment_allocations').insert({payment_id:pd.id,invoice_id:invoiceId,amount:paid,user_id:u.user.id});if(ae)throw Error('تعذر ربط الدفعة بالفاتورة: '+ae.message);}
   await loadCloudData();$('sPerson').value='';$('sNo').value='';$('sNote').value='';$('sPaid').value='0';$('saleLines').innerHTML=saleLineHtml();refreshSaleLines();calcSaleFormTotal();msg('sMsg',tripRow?'تم حفظ فاتورة السيارة وخصم الكميات تلقائياً من عهدتها وربط الدفعة بالزبون.':'تم حفظ الفاتورة بجميع أصنافها ودفعتها بنجاح.');
  }catch(e){
   const cleanup=[];
