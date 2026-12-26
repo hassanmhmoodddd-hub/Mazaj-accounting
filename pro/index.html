@@ -2351,6 +2351,7 @@ function exportSalesAnalysisReport(){
  a.href=url;a.download='mazaj-sales-analysis.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function renderSalesTable(){
+ refreshSalesExportCustomers();
  const from=$('salesFromDate')?.value||'',to=$('salesToDate')?.value||'';
  const pi=cloudSalesInvoices.filter(x=>(!from||String(x.invoice_date||'')>=from)&&(!to||String(x.invoice_date||'')<=to));
  const pr=cloudSales.filter(x=>(!from||String(x.date||'')>=from)&&(!to||String(x.date||'')<=to));
