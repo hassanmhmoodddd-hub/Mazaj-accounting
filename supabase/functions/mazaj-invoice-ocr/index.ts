@@ -1,20 +1,27 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+function corsHeaders(req: Request) {
+  const requested = req.headers.get("Access-Control-Request-Headers") || "";
+  const allowed = "authorization, x-client-info, apikey, content-type, x-supabase-api-version, x-supabase-client-platform, x-supabase-client-version, x-supabase-client-runtime, x-supabase-client-runtime-version";
+  return {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": requested || allowed,
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "86400",
+    "Access-Control-Expose-Headers": "content-type, x-request-id",
+    "Vary": "Access-Control-Request-Headers",
+  };
+}
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...cors, "Content-Type": "application/json; charset=utf-8" },
+    headers: { ...corsHeaders(new Request("https://local.invalid")), "Content-Type": "application/json; charset=utf-8" },
   });
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req) });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   const apiKey = Deno.env.get("OPENAI_API_KEY");
@@ -83,9 +90,18 @@ Deno.serve(async (req: Request) => {
   });
   if (!response.ok) {
     const detail = await response.text();
-    return json({ error: response.status === 429
-      ? "خدمة قراءة الصور مشغولة أو تجاوزت حد الاستخدام. حاول بعد قليل."
-      : "تعذر تحليل الصور لدى مزود الخدمة (" + response.status + "). " + detail.slice(0, 500) }, 502);
+    let upstreamCode = "";
+    try {
+      const parsedError = JSON.parse(detail);
+      upstreamCode = parsedError?.error?.code || parsedError?.error?.type || "";
+    } catch { /* keep provider response private */ }
+    let message = "تعذر تحليل الصور لدى مزود الخدمة (" + response.status + "). حاول لاحقاً.";
+    if (response.status === 429 && upstreamCode === "insufficient_quota") {
+      message = "رصيد خدمة قراءة الصور API غير كافٍ أو بلغ حد الفوترة. يلزم مراجعة Billing وUsage في منصة API؛ إعادة المحاولة وحدها لن تحل المشكلة.";
+    } else if (response.status === 429) {
+      message = "خدمة قراءة الصور عليها ضغط أو تم بلوغ حد الطلبات المؤقت. انتظر دقيقة ثم جرّب صورة واحدة فقط.";
+    }
+    return json({ error: message, provider_status: response.status, provider_code: upstreamCode || null }, 502);
   }
   const result = await response.json();
   const raw = result.choices?.[0]?.message?.content;
