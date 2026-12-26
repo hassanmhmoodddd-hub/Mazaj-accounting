@@ -176,6 +176,20 @@ async function distributionOcrImageData(file){
  const ctx=canvas.getContext('2d');ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);if(bitmap.close)bitmap.close();
  return await new Promise((resolve,reject)=>canvas.toBlob(blob=>{if(!blob){reject(new Error('تعذر تجهيز إحدى الصور.'));return;}const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);},'image/jpeg',0.82));
 }
+function distributionOcrParseText(raw){
+ const text=String(raw||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٬،]/g,',').replace(/[٫]/g,'.');
+ const findValue=labels=>{for(const line of text.split(/\\r?\\n/)){const m=line.match(new RegExp('(?:'+labels+')[\\\\s:：#-]*([A-Za-z0-9٠-٩۰-۹./,_-]{1,30})','i'));if(m)return m[1].trim();}return '';};
+ const numeric=s=>{if(!s)return '';let v=String(s).replace(/,/g,'').replace(/[^0-9.\\-]/g,'');const n=Number(v);return Number.isFinite(n)&&n>=0?n:'';};
+ let date='';const dm=text.match(/(?:^|\\D)(20\\d{2})[-/.](\\d{1,2})[-/.](\\d{1,2})(?:\\D|$)/)||text.match(/(?:^|\\D)(\\d{1,2})[-/.](\\d{1,2})[-/.](20\\d{2})(?:\\D|$)/);
+ if(dm){const y=dm[1].length===4?dm[1]:dm[3],mo=dm[1].length===4?dm[2]:dm[2],day=dm[1].length===4?dm[3]:dm[1];const mm=String(mo).padStart(2,'0'),dd=String(day).padStart(2,'0');if(+mm>=1&&+mm<=12&&+dd>=1&&+dd<=31)date=y+'-'+mm+'-'+dd;}
+ const invoiceNo=findValue('رقم\\s*الفاتورة|فاتورة\\s*رقم|invoice\\s*(?:no|number)');
+ const totalRaw=findValue('الإجمالي|الاجمالي|المجموع|الصافي|total');
+ const paidRaw=findValue('المقبوض|المدفوع|واصل|paid');
+ const customerMatch=text.match(/(?:الزبون|العميل|اسم\\s*الزبون|customer)\\s*[:：-]\\s*([^\\n]{2,60})/i);
+ const currency=/دولار|USD|\\$/.test(text)?'دولار أمريكي':(/ليرة|سوري|SYP/.test(text)?'ليرة سورية':'');
+ const sale_type=/جملة|جمله|wholesale/i.test(text)?'جملة':(/مفرق|مفرد|retail/i.test(text)?'مفرق':'');
+ return {invoice_no:invoiceNo,invoice_date:date,customer_name:customerMatch?customerMatch[1].trim():'',total:numeric(totalRaw),paid:numeric(paidRaw)||0,currency,sale_type};
+}
 let distributionTesseractWorker=null;
 async function loadDistributionTesseract(){
  if(distributionTesseractWorker)return distributionTesseractWorker;
@@ -206,11 +220,10 @@ async function analyzeDistributionInvoices(){
    distributionOcrMsg('قراءة الفاتورة '+(i+1)+' من '+files.length+': '+file.name);
    const image=await distributionOcrImageData(file);
    const result=await worker.recognize(image);
-   const text=String(result?.data?.text||'').trim();
+   const text=String(result?.data?.text||'').trim(),parsed=distributionOcrParseText(text);
    drafts.push(distributionOcrNormalizeInvoice({
-    invoice_no:'',invoice_date:'',customer_name:'',currency:'',sale_type:'',
-    exchange_rate:'',total:'',paid:0,notes:text,
-    warnings:[text?'تم استخراج النص محلياً. راجع النص المنسوخ وأدخل بيانات الفاتورة والأصناف في الحقول.':'لم يتعرف القارئ على نص واضح؛ جرّب صورة أوضح.'],
+    ...parsed,exchange_rate:'',notes:text,
+    warnings:[text?'استُخرج النص محلياً، وتم ملء الحقول التي أمكن تمييزها فقط. راجع كل قيمة وأدخل الأصناف يدوياً.':'لم يتعرف القارئ على نص واضح؛ جرّب صورة أوضح.'],
     items:[]
    }));
   }
