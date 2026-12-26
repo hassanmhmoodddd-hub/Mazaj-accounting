@@ -20,6 +20,78 @@ function json(body: unknown, status = 200) {
   });
 }
 
+function wait(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function retryDelayMs(response: Response, attempt: number) {
+  const retryMs = Number(response.headers.get("retry-after-ms"));
+  if (Number.isFinite(retryMs) && retryMs > 0) return Math.min(retryMs, 8000);
+  const retryAfter = response.headers.get("retry-after");
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds > 0) return Math.min(seconds * 1000, 8000);
+    const dateMs = Date.parse(retryAfter) - Date.now();
+    if (Number.isFinite(dateMs) && dateMs > 0) return Math.min(dateMs, 8000);
+  }
+  return attempt === 0 ? 2500 : 5000;
+}
+
+async function readOneImage(apiKey: string, imageUrl: string, prompt: string) {
+  let response: Response | null = null;
+  let detail = "";
+  let upstreamCode = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    response = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "gpt-4.1-mini",
+        temperature: 0.1,
+        max_tokens: 3000,
+        response_format: { type: "json_object" },
+        messages: [{ role: "user", content: [
+          { type: "text", text: prompt },
+          { type: "image_url", image_url: { url: imageUrl, detail: "high" } },
+        ] }],
+      }),
+    });
+    if (response.ok) break;
+
+    detail = await response.text();
+    try {
+      const parsed = JSON.parse(detail);
+      upstreamCode = parsed?.error?.code || parsed?.error?.type || "";
+    } catch { upstreamCode = ""; }
+
+    const retryable = response.status === 429 && upstreamCode !== "insufficient_quota"
+      || response.status >= 500 && response.status <= 599;
+    if (!retryable || attempt === 2) break;
+    await wait(retryDelayMs(response, attempt));
+  }
+
+  if (!response?.ok) {
+    let message = "تعذر تحليل الصورة لدى مزود الخدمة (" + (response?.status || "unknown") + ").";
+    if (response?.status === 429 && upstreamCode === "insufficient_quota") {
+      message = "رصيد خدمة قراءة الصور API غير كافٍ أو بلغ حد الفوترة. راجع Billing وUsage في منصة API.";
+    } else if (response?.status === 429) {
+      message = "خدمة قراءة الصور ما زالت ترفض الطلب بسبب حدود الاستخدام المؤقتة بعد إعادة المحاولة. جرّب لاحقاً أو راجع Limits في منصة API.";
+    } else if (response?.status === 401) {
+      message = "مفتاح خدمة قراءة الصور غير صالح أو لم يعد مفعّلاً. لا ترسل المفتاح هنا؛ راجع إعداد OPENAI_API_KEY في Supabase.";
+    }
+    return { error: message, provider_status: response?.status || null, provider_code: upstreamCode || null };
+  }
+
+  const result = await response.json();
+  const raw = result.choices?.[0]?.message?.content;
+  if (!raw) return { error: "لم تُرجع خدمة القراءة بيانات مفهومة." };
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return { error: "نتيجة قراءة الصورة لم تكن بصيغة صحيحة." }; }
+  const invoices = (parsed as { invoices?: unknown }).invoices;
+  if (!Array.isArray(invoices) || !invoices.length) return { error: "لم يتم العثور على فاتورة قابلة للقراءة في الصورة." };
+  return { invoice: invoices[0], usage: result.usage ?? null };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req) });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -57,7 +129,7 @@ Deno.serve(async (req: Request) => {
   const productNames = (Array.isArray(body.products) ? body.products : [])
     .filter((x) => typeof x === "string").slice(0, 500);
   const prompt = [
-    "أنت قارئ فواتير مبيعات عربية لمحمصة. اقرأ كل صورة كفاتورة مستقلة، ولا تدمج فاتورتين. أعد JSON فقط بالشكل:",
+    "أنت قارئ فواتير مبيعات عربية لمحمصة. اقرأ صورة واحدة فقط كفاتورة مستقلة. أعد JSON فقط بالشكل:",
     '{"invoices":[{"invoice_no":null,"invoice_date":"YYYY-MM-DD أو null","customer_name":null,"currency":"ليرة سورية أو دولار أمريكي أو null","sale_type":"جملة أو مفرق أو null","exchange_rate":null,"total":null,"paid":0,"notes":null,"items":[{"product_name":null,"quantity":null,"unit":"كغ أو ظرف أو علبة أو كرتونة","package_weight_g":null,"box_weight_g":null,"carton_weight_kg":null,"unit_price":null,"line_total":null}],"warnings":[]}]}',
     "قواعد مهمة:",
     "- استخرج الأرقام كما هي تماماً ولا تخترع رقماً أو اسماً أو تاريخاً. الحقل غير المقروء اجعله null وأضف سبباً إلى warnings.",
@@ -68,47 +140,23 @@ Deno.serve(async (req: Request) => {
     "- paid هو المقبوض الفعلي المكتوب. لا تعتبر الإجمالي كله مقبوضاً إذا لم يظهر قبض.",
     "- currency استخدم ليرة سورية أو دولار أمريكي فقط عند وجود دليل على العملة.",
     "- أسماء الأصناف الموجودة في النظام (للمطابقة فقط، لا تستبدل اسماً غير واضح بالتخمين): " + productNames.join("، "),
-    "- عدد الفواتير الناتجة يجب أن يساوي عدد الصور ما لم تكن الصورة غير فاتورة؛ في هذه الحالة أضف تحذيراً ولا تنشئ بيانات مختلقة.",
     "- النص قد يكون مطبوعاً أو بخط اليد؛ صرّح بعدم اليقين بدلاً من التخمين."
   ].join("\n");
 
-  const content: Array<Record<string, unknown>> = [{ type: "text", text: prompt }];
-  for (const image of images) {
-    content.push({ type: "image_url", image_url: { url: image.data_url, detail: "high" } });
-  }
-
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: "gpt-4.1-mini",
-      temperature: 0.1,
-      max_tokens: 9000,
-      response_format: { type: "json_object" },
-      messages: [{ role: "user", content }],
-    }),
-  });
-  if (!response.ok) {
-    const detail = await response.text();
-    let upstreamCode = "";
-    try {
-      const parsedError = JSON.parse(detail);
-      upstreamCode = parsedError?.error?.code || parsedError?.error?.type || "";
-    } catch { /* keep provider response private */ }
-    let message = "تعذر تحليل الصور لدى مزود الخدمة (" + response.status + "). حاول لاحقاً.";
-    if (response.status === 429 && upstreamCode === "insufficient_quota") {
-      message = "رصيد خدمة قراءة الصور API غير كافٍ أو بلغ حد الفوترة. يلزم مراجعة Billing وUsage في منصة API؛ إعادة المحاولة وحدها لن تحل المشكلة.";
-    } else if (response.status === 429) {
-      message = "خدمة قراءة الصور عليها ضغط أو تم بلوغ حد الطلبات المؤقت. انتظر دقيقة ثم جرّب صورة واحدة فقط.";
+  const invoices = [];
+  const usage = [];
+  for (let i = 0; i < images.length; i++) {
+    const result = await readOneImage(apiKey, images[i].data_url!, prompt);
+    if (result.error) {
+      return json({
+        error: "تعذرت قراءة الصورة رقم " + (i + 1) + (images[i].name ? " (" + images[i].name + ")" : "") + ": " + result.error,
+        provider_status: result.provider_status ?? null,
+        provider_code: result.provider_code ?? null,
+        completed_images: invoices.length,
+      }, 502);
     }
-    return json({ error: message, provider_status: response.status, provider_code: upstreamCode || null }, 502);
+    invoices.push(result.invoice);
+    if (result.usage) usage.push(result.usage);
   }
-  const result = await response.json();
-  const raw = result.choices?.[0]?.message?.content;
-  if (!raw) return json({ error: "لم تُرجع خدمة القراءة بيانات مفهومة." }, 502);
-  let parsed: unknown;
-  try { parsed = JSON.parse(raw); } catch { return json({ error: "نتيجة قراءة الصور لم تكن بصيغة صحيحة." }, 502); }
-  const invoices = (parsed as { invoices?: unknown }).invoices;
-  if (!Array.isArray(invoices)) return json({ error: "لم يتم العثور على قائمة فواتير قابلة للقراءة." }, 502);
-  return json({ invoices: invoices.slice(0, 12), usage: result.usage ?? null });
+  return json({ invoices, usage });
 });
