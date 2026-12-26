@@ -26,21 +26,22 @@ function wait(ms: number) {
 
 function retryDelayMs(response: Response, attempt: number) {
   const retryMs = Number(response.headers.get("retry-after-ms"));
-  if (Number.isFinite(retryMs) && retryMs > 0) return Math.min(retryMs, 8000);
+  if (Number.isFinite(retryMs) && retryMs > 0) return retryMs;
   const retryAfter = response.headers.get("retry-after");
   if (retryAfter) {
     const seconds = Number(retryAfter);
-    if (Number.isFinite(seconds) && seconds > 0) return Math.min(seconds * 1000, 8000);
+    if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000;
     const dateMs = Date.parse(retryAfter) - Date.now();
-    if (Number.isFinite(dateMs) && dateMs > 0) return Math.min(dateMs, 8000);
+    if (Number.isFinite(dateMs) && dateMs > 0) return dateMs;
   }
-  return attempt === 0 ? 2500 : 5000;
+  return attempt === 0 ? 3000 : 7000;
 }
 
 async function readOneImage(apiKey: string, imageUrl: string, prompt: string) {
   let response: Response | null = null;
   let detail = "";
   let upstreamCode = "";
+  let retryAfterMs = 0;
   for (let attempt = 0; attempt < 3; attempt++) {
     response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
@@ -67,7 +68,18 @@ async function readOneImage(apiKey: string, imageUrl: string, prompt: string) {
     const retryable = response.status === 429 && upstreamCode !== "insufficient_quota"
       || response.status >= 500 && response.status <= 599;
     if (!retryable || attempt === 2) break;
-    await wait(retryDelayMs(response, attempt));
+    const delayMs = retryDelayMs(response, attempt);
+    retryAfterMs = delayMs;
+    // Do not retry earlier than the provider's Retry-After instruction.
+    // If it asks for more than 30 seconds, return the wait time to the UI instead.
+    if (delayMs > 30000) break;
+    console.warn("OpenAI invoice OCR retry", {
+      status: response.status,
+      code: upstreamCode || null,
+      attempt: attempt + 1,
+      retry_after_ms: delayMs,
+    });
+    await wait(delayMs + Math.floor(Math.random() * 500));
   }
 
   if (!response?.ok) {
@@ -75,11 +87,15 @@ async function readOneImage(apiKey: string, imageUrl: string, prompt: string) {
     if (response?.status === 429 && upstreamCode === "insufficient_quota") {
       message = "رصيد خدمة قراءة الصور API غير كافٍ أو بلغ حد الفوترة. راجع Billing وUsage في منصة API.";
     } else if (response?.status === 429) {
-      message = "خدمة قراءة الصور ما زالت ترفض الطلب بسبب حدود الاستخدام المؤقتة بعد إعادة المحاولة. جرّب لاحقاً أو راجع Limits في منصة API.";
+      const waitSeconds = retryAfterMs > 0 ? Math.ceil(retryAfterMs / 1000) : 0;
+      message = waitSeconds > 30
+        ? "مزود القراءة طلب الانتظار " + waitSeconds + " ثانية قبل المحاولة التالية. لم نكرر الطلب قبل انتهاء المدة؛ انتظر ثم جرّب صورة واحدة."
+        : "خدمة قراءة الصور ما زالت ترفض الطلب بسبب حدود الاستخدام. راجع Limits في منصة API.";
+      if (upstreamCode) message += " (رمز الخطأ: " + upstreamCode + ")";
     } else if (response?.status === 401) {
       message = "مفتاح خدمة قراءة الصور غير صالح أو لم يعد مفعّلاً. لا ترسل المفتاح هنا؛ راجع إعداد OPENAI_API_KEY في Supabase.";
     }
-    return { error: message, provider_status: response?.status || null, provider_code: upstreamCode || null };
+    return { error: message, provider_status: response?.status || null, provider_code: upstreamCode || null, retry_after_ms: retryAfterMs || null };
   }
 
   const result = await response.json();
