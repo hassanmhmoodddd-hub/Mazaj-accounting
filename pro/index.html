@@ -158,14 +158,14 @@ function distributionOcrMsg(message){const e=$('distOcrMsg');if(e)e.textContent=
 function clearDistributionOcr(){distributionOcrDrafts=[];if($('distOcrFiles'))$('distOcrFiles').value='';if($('distOcrReview'))$('distOcrReview').innerHTML='';distributionOcrMsg('تم مسح الصور والنتائج.');}
 function distributionOcrNormalizeInvoice(x){
  const items=(Array.isArray(x.items)?x.items:[]).map(it=>{
-  const unit=['كغ','ظرف','علبة','كرتونة'].includes(it.unit)?it.unit:'كغ';
+  const unit=['كغ','ظرف','علبة','كرتونة'].includes(it.unit)?it.unit:'';
   const qty=Number(it.quantity||0),line=Number(it.line_total||0);
   let price=it.unit_price===null||it.unit_price===undefined||it.unit_price===''?null:Number(it.unit_price);
   if((price===null||!Number.isFinite(price))&&qty>0&&line>0)price=Number((line/qty).toFixed(4));
   const weight=unit==='ظرف'?it.package_weight_g:unit==='علبة'?it.box_weight_g:unit==='كرتونة'?it.carton_weight_kg:null;
   return {product_name:String(it.product_name||''),quantity:qty||'',unit,weight:weight??'',unit_price:price??'',line_total:line||''};
  });
- return {invoice_no:x.invoice_no??'',invoice_date:x.invoice_date||new Date().toLocaleDateString('en-CA'),customer_name:x.customer_name||'',currency:x.currency||'ليرة سورية',sale_type:x.sale_type||'جملة',exchange_rate:x.exchange_rate??'',total:x.total??'',paid:x.paid??0,notes:x.notes||'',warnings:Array.isArray(x.warnings)?x.warnings:[],items};
+ return {invoice_no:x.invoice_no??'',invoice_date:x.invoice_date||'',customer_name:x.customer_name||'',currency:['ليرة سورية','دولار أمريكي'].includes(x.currency)?x.currency:'',sale_type:['جملة','مفرق'].includes(x.sale_type)?x.sale_type:'',exchange_rate:x.exchange_rate??'',total:x.total??'',paid:x.paid??0,notes:x.notes||'',warnings:Array.isArray(x.warnings)?x.warnings:[],items};
 }
 async function distributionOcrImageData(file){
  let bitmap;
@@ -195,7 +195,7 @@ async function analyzeDistributionInvoices(){
  }catch(e){distributionOcrMsg('تعذرت قراءة الصور: '+(e.message||'خطأ غير معروف'));}
  finally{if(btn)btn.disabled=false;}
 }
-function updateDistributionOcrInvoice(i,key,value){if(!distributionOcrDrafts[i])return;const numeric=['total','paid','exchange_rate'].includes(key);distributionOcrDrafts[i][key]=numeric?(value===''?'':Number(value)):value;}
+function updateDistributionOcrInvoice(i,key,value){if(!distributionOcrDrafts[i])return;const inv=distributionOcrDrafts[i],numeric=['total','paid','exchange_rate'].includes(key);inv[key]=numeric?(value===''?'':Number(value)):value;if(key==='invoice_date'){inv.exchange_rate='';if(value)supabaseClient.from('exchange_rates').select('rate').eq('from_currency','USD').eq('to_currency','SYP').eq('rate_date',value).order('created_at',{ascending:false}).limit(1).then(q=>{if(!q.error&&q.data?.length&&inv.invoice_date===value)inv.exchange_rate=q.data[0].rate;});}}
 function updateDistributionOcrItem(i,j,key,value){const x=distributionOcrDrafts[i]?.items?.[j];if(!x)return;x[key]=['quantity','weight','unit_price'].includes(key)?(value===''?'':Number(value)):value;if(key==='unit'){x.weight='';renderDistributionOcrReview();}}
 function addDistributionOcrItem(i){distributionOcrDrafts[i].items.push({product_name:'',quantity:'',unit:'كغ',weight:'',unit_price:'',line_total:''});renderDistributionOcrReview();}
 function removeDistributionOcrItem(i,j){distributionOcrDrafts[i].items.splice(j,1);renderDistributionOcrReview();}
@@ -206,11 +206,11 @@ function renderDistributionOcrReview(){
  let html='<datalist id="distOcrProductsList">'+products+'</datalist>';
  html+=distributionOcrDrafts.map((inv,i)=>{
   const sum=distributionOcrInvoiceSum(inv),warnings=[...inv.warnings];
-  if(!inv.customer_name)warnings.push('اسم الزبون غير مقروء.');
+  if(!inv.customer_name)warnings.push('اسم الزبون غير مقروء.');if(!inv.currency)warnings.push('حدد عملة الفاتورة.');if(!inv.sale_type)warnings.push('حدد نوع البيع (جملة أو مفرق).');
   if(!inv.invoice_date)warnings.push('تاريخ الفاتورة مطلوب.');
   if(!inv.exchange_rate||Number(inv.exchange_rate)<=0)warnings.push('سعر الصرف غير متوفر لهذا التاريخ.');
   if(Math.abs(sum-Number(inv.total||0))>0.03)warnings.push('مجموع الأصناف ('+sum.toFixed(2)+') لا يطابق إجمالي الفاتورة ('+Number(inv.total||0).toFixed(2)+').');
-  inv.items.forEach(it=>{if(!cloudItems.some(p=>p.name.trim().toLowerCase()===String(it.product_name||'').trim().toLowerCase()))warnings.push('الصنف "'+(it.product_name||'بلا اسم')+'" يحتاج مطابقة مع أصناف مزاج.');if(!it.product_name||Number(it.quantity)<=0||it.unit_price===''||Number(it.unit_price)<0)warnings.push('يوجد سطر صنف ناقص البيانات.');if(it.unit!=='كغ'&&Number(it.weight)<=0)warnings.push('أدخل وزن الوحدة للصنف '+(it.product_name||'غير المحدد')+'.');});
+  inv.items.forEach(it=>{if(!cloudItems.some(p=>p.name.trim().toLowerCase()===String(it.product_name||'').trim().toLowerCase()))warnings.push('الصنف "'+(it.product_name||'بلا اسم')+'" يحتاج مطابقة مع أصناف مزاج.');if(!it.product_name||Number(it.quantity)<=0||it.unit_price===''||Number(it.unit_price)<0)warnings.push('يوجد سطر صنف ناقص البيانات.');if(!it.unit)warnings.push('اختر وحدة الصنف '+(it.product_name||'غير المحدد')+'.');if(it.unit!=='كغ'&&Number(it.weight)<=0)warnings.push('أدخل وزن الوحدة للصنف '+(it.product_name||'غير المحدد')+'.');});
   const field=(label,key,type='text')=>'<div><label>'+label+'</label><input type="'+type+'" value="'+esc(inv[key]??'')+'" '+(type==='number'?'step="any"':'')+' oninput="updateDistributionOcrInvoice('+i+',\''+key+'\',this.value)"></div>';
   return '<div class="box" style="margin:12px 0;border:1px solid #c9dcd6"><h3>فاتورة '+(i+1)+' — '+esc(inv.invoice_no||'بدون رقم')+'</h3><div class="grid">'+field('رقم الفاتورة','invoice_no')+field('التاريخ','invoice_date','date')+field('اسم الزبون','customer_name')+'<div><label>العملة</label><select onchange="updateDistributionOcrInvoice('+i+',\'currency\',this.value)"><option '+(inv.currency==='ليرة سورية'?'selected':'')+'>ليرة سورية</option><option '+(inv.currency==='دولار أمريكي'?'selected':'')+'>دولار أمريكي</option></select></div><div><label>نوع البيع</label><select onchange="updateDistributionOcrInvoice('+i+',\'sale_type\',this.value)"><option '+(inv.sale_type==='جملة'?'selected':'')+'>جملة</option><option '+(inv.sale_type==='مفرق'?'selected':'')+'>مفرق</option></select></div>'+field('سعر الصرف بتاريخ الفاتورة','exchange_rate','number')+field('الإجمالي','total','number')+field('المقبوض','paid','number')+field('ملاحظات','notes')+'</div><h4>أصناف الفاتورة</h4>'+inv.items.map((it,j)=>'<div class="grid" style="border-top:1px solid var(--line);padding:10px 0"><div><label>الصنف</label><input list="distOcrProductsList" value="'+esc(it.product_name)+'" oninput="updateDistributionOcrItem('+i+','+j+',\'product_name\',this.value)"></div><div><label>الكمية</label><input type="number" min="0.001" step="any" value="'+esc(it.quantity)+'" oninput="updateDistributionOcrItem('+i+','+j+',\'quantity\',this.value)"></div><div><label>الوحدة</label><select onchange="updateDistributionOcrItem('+i+','+j+',\'unit\',this.value)">'+['كغ','ظرف','علبة','كرتونة'].map(u=>'<option '+(it.unit===u?'selected':'')+'>'+u+'</option>').join('')+'</select></div>'+(it.unit!=='كغ'?'<div><label>'+(it.unit==='كرتونة'?'وزن الكرتونة بالكيلو':'وزن الوحدة بالغرام')+'</label><input type="number" min="0.001" step="any" value="'+esc(it.weight)+'" oninput="updateDistributionOcrItem('+i+','+j+',\'weight\',this.value)"></div>':'')+'<div><label>سعر الوحدة</label><input type="number" min="0" step="any" value="'+esc(it.unit_price)+'" oninput="updateDistributionOcrItem('+i+','+j+',\'unit_price\',this.value)"></div><div><label>إجمالي السطر</label><strong style="display:block;padding:10px 0">'+(Number(it.quantity||0)*Number(it.unit_price||0)).toFixed(2)+'</strong></div><div><button class="light" type="button" onclick="removeDistributionOcrItem('+i+','+j+')">حذف السطر</button></div></div>').join('')+'<button class="light" type="button" onclick="addDistributionOcrItem('+i+')">إضافة صنف</button><p><b>مجموع الأصناف المحسوب: '+sum.toFixed(2)+'</b></p>'+(warnings.length?'<div class="notice" style="color:#9b4b16">مراجعة مطلوبة:<ul>'+[...new Set(warnings)].map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul></div>':'<p class="muted">البيانات الأساسية متطابقة مبدئياً.</p>')+'</div>';
  }).join('');
@@ -224,12 +224,13 @@ async function commitDistributionOcrInvoices(){
  const payload=[];
  for(let i=0;i<distributionOcrDrafts.length;i++){
   const inv=distributionOcrDrafts[i],items=[];
-  if(!inv.customer_name.trim()||!inv.invoice_date||!inv.exchange_rate||Number(inv.exchange_rate)<=0){distributionOcrMsg('الفاتورة '+(i+1)+': أكمل اسم الزبون والتاريخ وسعر الصرف.');return;}
+  if(!inv.customer_name.trim()||!inv.invoice_date||!inv.exchange_rate||Number(inv.exchange_rate)<=0||!['ليرة سورية','دولار أمريكي'].includes(inv.currency)||!['جملة','مفرق'].includes(inv.sale_type)){distributionOcrMsg('الفاتورة '+(i+1)+': أكمل اسم الزبون والتاريخ وسعر الصرف.');return;}
   if(!inv.items.length){distributionOcrMsg('الفاتورة '+(i+1)+': أضف صنفاً واحداً على الأقل.');return;}
   for(const it of inv.items){
    const product=cloudItems.find(p=>p.name.trim().toLowerCase()===String(it.product_name||'').trim().toLowerCase());
    if(!product){distributionOcrMsg('الصنف "'+it.product_name+'" غير مطابق لصنف مسجل. صحح الاسم قبل الاعتماد.');return;}
    const qty=Number(it.quantity),price=Number(it.unit_price),weight=Number(it.weight||0),unit=it.unit;
+   if(!['كغ','ظرف','علبة','كرتونة'].includes(unit)){distributionOcrMsg('اختر وحدة الصنف '+it.product_name+'.');return;}
    if(!Number.isFinite(qty)||qty<=0||!Number.isFinite(price)||price<0){distributionOcrMsg('راجع الكمية والسعر للصنف '+it.product_name+'.');return;}
    if(unit!=='كغ'&&(!Number.isFinite(weight)||weight<=0)){distributionOcrMsg('أدخل وزن الوحدة للصنف '+it.product_name+'.');return;}
    items.push({product_name:product.name,quantity:qty,unit,package_weight_g:unit==='ظرف'?weight:null,box_weight_g:unit==='علبة'?weight:null,carton_weight_kg:unit==='كرتونة'?weight:null,unit_price:price,line_total:Number((qty*price).toFixed(2))});
