@@ -19,7 +19,10 @@ Deno.serve(async (req: Request) => {
 
   const apiKey = Deno.env.get("OPENAI_API_KEY");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const publishableKeys = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+  let fallbackPublishable = "";
+  try { fallbackPublishable = publishableKeys ? (JSON.parse(publishableKeys).default || "") : ""; } catch { fallbackPublishable = ""; }
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || fallbackPublishable;
   if (!apiKey) return json({ error: "لم يتم إعداد مفتاح خدمة قراءة الصور OPENAI_API_KEY في إعدادات مزاج السحابية." }, 503);
   if (!supabaseUrl || !anonKey) return json({ error: "إعدادات الاتصال السحابي غير مكتملة." }, 503);
 
