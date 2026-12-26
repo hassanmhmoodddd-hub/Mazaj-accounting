@@ -115,9 +115,9 @@ async function closeDistributionTrip(id){
 async function editDistributionMovement(id){
  const m=distributionMovements.find(x=>String(x.id)===String(id));if(!m)return;
  if(m.movement_type==='sale'){alert('تعديل البيع يتم من فاتورة البيع نفسها حتى تبقى حسابات الزبون والمخزون والأرباح متطابقة.');return;}
- const raw=prompt('الكمية الجديدة بالكيلو:',String(m.quantity));if(raw===null)return;const qty=Number(raw);if(!Number.isFinite(qty)||qty<=0){alert('أدخل كمية صحيحة.');return;}
- const notes=prompt('ملاحظات الحركة:',m.notes||'');if(notes===null)return;if(!confirm('تأكيد تعديل الحركة وإعادة احتساب المخزون؟'))return;
- try{const {error}=await supabaseClient.from('distribution_stock_movements').update({quantity:qty,notes:notes.trim()||null}).eq('id',id);if(error)throw error;await loadDistribution();await loadCloudData();renderAll();distributionMsg('تم تعديل الحركة.');}catch(e){alert('تعذر التعديل: '+e.message+' قد تكون الكمية ستجعل رصيد السيارة سالباً أو الجولة مغلقة.');}
+ const unit=m.movement_unit||'kg',oldCount=Number(m.unit_quantity||m.quantity||0),raw=prompt('الكمية الجديدة بوحدة '+distributionUnitName(unit)+':',String(oldCount));if(raw===null)return;const count=Number(raw),qty=distributionUnitToKg(unit,count,Number(m.package_weight_g),Number(m.box_weight_g),Number(m.carton_weight_kg));if(!Number.isFinite(qty)||qty<=0){alert('أدخل كمية صحيحة وتأكد من أوزان الوحدة.');return;}
+ const notes=prompt('ملاحظات الحركة:',m.notes||'');if(notes===null)return;if(!confirm('تأكيد تعديل الحركة؟ سيتم تحديث العدد والوحدة والوزن معاً.'))return;
+ try{const {error}=await supabaseClient.from('distribution_stock_movements').update({quantity:qty,unit_quantity:count,notes:notes.trim()||null}).eq('id',id);if(error)throw error;await loadDistribution();await loadCloudData();renderAll();distributionMsg('تم تعديل الحركة مع الحفاظ على عدد الوحدات.');}catch(e){alert('تعذر التعديل: '+e.message+' قد تكون الكمية ستجعل رصيد السيارة سالباً أو الجولة مغلقة.');}
 }
 async function deleteDistributionMovement(id){
  const m=distributionMovements.find(x=>String(x.id)===String(id));if(!m)return;if(m.movement_type==='sale'){alert('احذف أو عدّل فاتورة البيع من قسم المبيعات، وليس من سجل السيارة.');return;}
