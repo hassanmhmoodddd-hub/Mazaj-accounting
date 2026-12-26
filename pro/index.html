@@ -191,6 +191,8 @@ body{line-height:1.55}
   <div class="card"><small>إجمالي فواتير المشتريات</small><strong id="purchaseCount">0</strong></div>
   <div class="card"><small>الأصناف المسجلة</small><strong id="itemCount">0</strong></div>
   <div class="card"><small>حركات الصندوق</small><strong id="cashCount">0</strong></div>
+  <div class="card"><small>رصيد الصندوق — ليرة سورية</small><strong id="dashCashSyp">0</strong><small>افتتاحي + قبض − صرف</small></div>
+  <div class="card"><small>رصيد الصندوق — دولار</small><strong id="dashCashUsd">0</strong><small>افتتاحي + قبض − صرف</small></div>
  </div>
  <div class="box dash-alert-box"><div class="dash-section-head"><div><h3>تنبيهات المخزون</h3><p class="muted">الأصناف التي وصلت إلى حد التنبيه أو نفدت</p></div><span class="dash-alert-count" id="dashStockAlertCount">0</span></div><div id="dashStockAlerts" class="dash-alert-list">لا توجد تنبيهات.</div></div>
  <div class="box"><div class="dash-section-head"><div><h3>آخر الحركات</h3><p class="muted">أحدث الفواتير والدفعات وحركات الصندوق</p></div></div><div id="recent" class="muted">لا توجد حركات مسجلة بعد.</div></div>
@@ -2168,6 +2170,12 @@ function renderDashboard(){
  const suppliers=cloudPeople.filter(x=>x.type==='مورد'||x.type==='زبون ومورد');
  set('dashCustomerSyp',formatMoney(balance(customers,cloudSalesInvoices,cloudCustomerPayments,'customer_id','SYP')));set('dashCustomerUsd',formatMoney(balance(customers,cloudSalesInvoices,cloudCustomerPayments,'customer_id','USD')));
  set('dashSupplierSyp',formatMoney(balance(suppliers,cloudPurchaseInvoices,cloudSupplierPayments,'supplier_id','SYP')));set('dashSupplierUsd',formatMoney(balance(suppliers,cloudPurchaseInvoices,cloudSupplierPayments,'supplier_id','USD')));
+ const cashBalance=currency=>{
+  const opening=cashOpeningBalances.filter(x=>accountCurrencyKey(x.currency)===currency).reduce((n,x)=>n+Number(x.amount||0),0);
+  const movement=cloudCashTransactions.filter(x=>accountCurrencyKey(x.currency)===currency).reduce((n,x)=>n+(x.transaction_type==='income'?1:x.transaction_type==='expense'?-1:0)*Number(x.amount||0),0);
+  return opening+movement;
+ };
+ set('dashCashSyp',formatMoney(cashBalance('SYP')));set('dashCashUsd',formatMoney(cashBalance('USD')));
  const alerts=cloudItems.map(p=>{const opening=openingInventory.filter(x=>String(x.product_id)===String(p.id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null;return {p,qty:getCurrentItemStock(p,opening),min:Number(p.min_stock||0)};}).filter(x=>x.min>0&&x.qty<=x.min).sort((a,b)=>a.qty-b.qty);
  set('dashStockAlertCount',alerts.length);
  if($('dashStockAlerts'))$('dashStockAlerts').innerHTML=alerts.length?alerts.map(x=>'<div class="dash-alert-item"><span>'+esc(x.p.name)+'</span><strong>'+(x.qty<=0?'نفد المخزون': 'متبقي '+formatMoney(x.qty)+' '+esc(x.p.unit||''))+'</strong></div>').join(''):'<div class="dash-alert-ok">المخزون ضمن حدود التنبيه المحددة حالياً.</div>';
