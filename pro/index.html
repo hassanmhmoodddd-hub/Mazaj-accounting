@@ -666,12 +666,12 @@ async function refreshDistributionSaleTrips(){
  try{
   const {data,error}=await supabaseClient.from('distribution_trips').select('id,trip_date,vehicle_id,status').eq('status','open').order('trip_date',{ascending:false}).limit(50);
   if(error)throw error;
-  const ids=[...new Set((data||[]).map(x=>x.vehicle_id))];
+  const openTrips=data||[];
+  const ids=[...new Set(openTrips.map(x=>x.vehicle_id))];
   let vehicles=[];
   if(ids.length){const q=await supabaseClient.from('distribution_vehicles').select('id,name').in('id',ids);if(q.error)throw q.error;vehicles=q.data||[];}
-  distributionTrips=data||[];
-  select.innerHTML='<option value="">من مستودع المحمصة</option>'+distributionTrips.map(t=>{const vehicle=vehicles.find(x=>String(x.id)===String(t.vehicle_id));return '<option value="'+esc(t.id)+'">'+esc(vehicle?.name||'سيارة التوزيع')+' — جولة '+esc(t.trip_date)+'</option>';}).join('');
-  if(distributionTrips.some(t=>String(t.id)===String(keep)))select.value=keep;
+  select.innerHTML='<option value="">من مستودع المحمصة</option>'+openTrips.map(t=>{const vehicle=vehicles.find(x=>String(x.id)===String(t.vehicle_id));return '<option value="'+esc(t.id)+'">'+esc(vehicle?.name||'سيارة التوزيع')+' — جولة '+esc(t.trip_date)+'</option>';}).join('');
+  if(openTrips.some(t=>String(t.id)===String(keep)))select.value=keep;
  }catch(e){console.warn('تعذر تحميل جولات التوزيع لقائمة المبيعات:',e);}
 }
 async function addSale(){
