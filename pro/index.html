@@ -807,8 +807,21 @@ async function resolveOrCreateSaleCustomer(rawName){
 async function addSale(){
  const invoiceDate=v('sDate')||new Date().toISOString().slice(0,10);
  if(!num('sExchangeRate')){const {data:dailyRate,error:rateError}=await supabaseClient.from('exchange_rates').select('rate').eq('from_currency','USD').eq('to_currency','SYP').eq('rate_date',invoiceDate).limit(1);if(rateError){msg('sMsg','تعذر جلب سعر الصرف المحفوظ لهذا التاريخ: '+rateError.message);return;}if(dailyRate?.length){$('sExchangeRate').value=dailyRate[0].rate;}}
- await refreshDistributionSaleTrips();if($('sDistributionTrip')?.dataset.loadError==='true'){msg('sMsg','تعذر تحميل جولات سيارة التوزيع؛ لم تُحفظ الفاتورة. حدّث الاتصال وحاول مجدداً.');return;}const selectedTripId=v('sDistributionTrip');const customerName=v('sPerson'),lines=readSaleLines(),paid=num('sPaid'),total=Number(lines.reduce((n,x)=>n+Number((x.qty*x.price).toFixed(2)),0).toFixed(2));
- if(!customerName||!Number.isFinite(num('sExchangeRate'))||num('sExchangeRate')<=0||!lines.length||lines.some(x=>!x.name||!Number.isFinite(x.qty)||x.qty<=0||!Number.isFinite(x.price)||x.price<0||(x.unit==='ظرف'&&(!Number.isFinite(x.weight)||x.weight<=0)))||!Number.isFinite(paid)||paid<0||paid>total){msg('sMsg','تحقق من الزبون والأصناف والكميات والأسعار ووزن الظرف والمقبوض.');return;}
+ await refreshDistributionSaleTrips();if($('sDistributionTrip')?.dataset.loadError==='true'){msg('sMsg','تعذر تحميل جولات سيارة التوزيع؛ لم تُحفظ الفاتورة. حدّث الاتصال وحاول مجدداً.');return;}const selectedTripId=v('sDistributionTrip');const customerName=v('sPerson').trim(),lines=readSaleLines(),paid=num('sPaid'),total=Number(lines.reduce((n,x)=>n+Number((x.qty*x.price).toFixed(2)),0).toFixed(2)),exchangeRate=num('sExchangeRate');
+ const problems=[];
+ if(!customerName)problems.push('اسم الزبون');
+ if(!Number.isFinite(exchangeRate)||exchangeRate<=0)problems.push('سعر الدولار بتاريخ الفاتورة');
+ if(!lines.length)problems.push('أضف صنفاً واحداً على الأقل');
+ lines.forEach((x,i)=>{
+  const row=i+1;
+  if(!x.name)problems.push('الصنف في السطر '+row);
+  if(!Number.isFinite(x.qty)||x.qty<=0)problems.push('الكمية في السطر '+row);
+  if(!Number.isFinite(x.price)||x.price<0)problems.push('السعر في السطر '+row);
+  if(x.unit==='ظرف'&&(!Number.isFinite(x.weight)||x.weight<=0))problems.push('وزن الظرف بالغرام في السطر '+row);
+ });
+ if(!Number.isFinite(paid)||paid<0)problems.push('المقبوض: أدخل صفراً أو مبلغاً موجباً');
+ else if(paid>total)problems.push('المقبوض أكبر من إجمالي الفاتورة');
+ if(problems.length){msg('sMsg','لم تُحفظ الفاتورة. راجع: '+problems.join('، ')+'.');return;}
  const saveButton=document.querySelector('#sales .box .action');if(saveButton)saveButton.disabled=true;
  msg('sMsg','جارٍ حفظ الفاتورة...');
  let invoiceId=null,paymentId=null,itemsSaved=false;
