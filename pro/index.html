@@ -38,11 +38,11 @@ async function writeDistributionMovement(type,pid,qty,notes){
  }catch(e){distributionMsg('لم تُسجل الحركة: '+e.message);return false;}
 }
 function toggleDistributionLoadUnit(){
- const unit=$('distLoadUnit').value,piece=['sachet','box'].includes(unit);
- $('distPieceWeightWrap').style.display=piece?'block':'none';
+ const unit=$('distLoadUnit').value;
+ $('distSachetWeightWrap').style.display=['sachet','box'].includes(unit)?'block':'none';
+ $('distBoxWeightWrap').style.display=unit==='box'?'block':'none';
  $('distCartonWeightWrap').style.display=unit==='carton'?'block':'none';
  $('distLoadQtyLabel').textContent=unit==='kg'?'الكمية بالكيلو':unit==='carton'?'عدد الكراتين':'عدد '+(unit==='sachet'?'الظروف':'العلب');
- $('distPieceWeightLabel').textContent=unit==='box'?'وزن العلبة بالغرام':'وزن الظرف بالغرام';
  updateDistributionLoadPreview();
 }
 function distributionLoadKg(){
@@ -50,7 +50,9 @@ function distributionLoadKg(){
  if(!Number.isFinite(count)||count<=0)return NaN;
  if(unit==='kg')return count;
  if(unit==='carton'){const w=Number($('distCartonWeight').value);return Number.isFinite(w)&&w>0?count*w:NaN;}
- const sachet=Number($('distSachetWeight').value),box=Number($('distBoxWeight').value);\n if(unit==='box'){if(!Number.isFinite(sachet)||sachet<=0||!Number.isFinite(box)||box<=0||box>=sachet)return NaN;return count*box/1000;}\n return Number.isFinite(sachet)&&sachet>0?count*sachet/1000:NaN;
+ const sachet=Number($('distSachetWeight').value),box=Number($('distBoxWeight').value);
+ if(unit==='box'){if(!Number.isFinite(sachet)||sachet<=0||!Number.isFinite(box)||box<=0||box>=sachet)return NaN;return count*box/1000;}
+ return Number.isFinite(sachet)&&sachet>0?count*sachet/1000:NaN;
 }
 function updateDistributionLoadPreview(){
  const kg=distributionLoadKg(),e=$('distLoadPreview');
