@@ -2409,26 +2409,6 @@ function printSaleInvoice(id){
  const lines=rows.map(x=>{const q=Number(x.qty||0),w=Number(x.packageWeight||0),unit=x.unit||'كغ',detail=unit==='ظرف'?'وزن الظرف '+w+'غ، الوزن الإجمالي '+(q*w/1000).toFixed(3)+' كغ':unit==='علبة'?'وزن العلبة '+Number(x.boxWeight||0)+'غ، الوزن الإجمالي '+(q*Number(x.boxWeight||0)/1000).toFixed(3)+' كغ':unit==='كرتونة'?'وزن الكرتونة '+Number(x.cartonWeight||0)+' كغ، الوزن الإجمالي '+(q*Number(x.cartonWeight||0)).toFixed(3)+' كغ':'—';return '<tr><td>'+e(x.item)+'</td><td>'+e(q+' '+unit)+'</td><td>'+e(detail)+'</td><td>'+m(x.unitPrice)+'</td><td>'+m(x.lineTotal??q*x.unitPrice)+'</td></tr>';}).join('');
  const win=window.open('','_blank','width=850,height=700');if(!win){alert('اسمح بالنوافذ المنبثقة للطباعة.');return;}
  win.document.write('<html lang="ar" dir="rtl"><meta charset="utf-8"><title>فاتورة '+e(sale.no)+'</title><style>body{font-family:Tahoma;margin:25px;color:#183b37}.head{text-align:center;border-bottom:3px solid #176f69}table{width:100%;border-collapse:collapse;margin:20px 0}td,th{border:1px solid #ccd9d5;padding:10px;text-align:right}th{background:#eaf4f1}.meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}.meta div{padding:9px;background:#f1f7f5}
-/* Purchases list: readable stacked cards on narrow phones */
-.purchase-mobile-list{display:none}
-@media(max-width:600px){
- #purchases .purchase-desktop-table{display:none!important}
- #purchases .purchase-mobile-list{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;min-width:0}
- #purchases .purchase-mobile-card{display:block;width:100%;min-width:0;max-width:100%;padding:13px;border:1px solid var(--line);border-radius:13px;background:#fff;box-shadow:0 3px 12px #163c3508;overflow:hidden}
- #purchases .purchase-mobile-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:9px;margin-bottom:8px;border-bottom:1px solid var(--line);color:var(--dark)}
- #purchases .purchase-mobile-head strong{font-size:14px}
- #purchases .purchase-mobile-head span{font-size:12px;color:#60736e;direction:ltr}
- #purchases .purchase-mobile-field{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px;padding:5px 0;min-width:0}
- #purchases .purchase-mobile-field small{color:#71827e;font-size:12px}
- #purchases .purchase-mobile-field b,#purchases .purchase-mobile-field div{min-width:0;overflow-wrap:anywhere;word-break:normal;font-size:13px;line-height:1.8}
- #purchases .purchase-mobile-items{display:block}
- #purchases .purchase-mobile-items div{padding-top:4px;white-space:normal;overflow-wrap:anywhere;line-height:1.9}
- #purchases .purchase-mobile-total{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:10px;margin-top:8px;border-top:1px solid var(--line);font-size:13px}
- #purchases .purchase-mobile-total strong{font-size:15px;color:var(--dark);overflow-wrap:anywhere}
- #purchases .purchase-mobile-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
- #purchases .purchase-mobile-actions button{margin:0;flex:1 1 90px}
-}
-
 </style><body><div class="head"><h1>محمصة مزاج</h1>فاتورة مبيعات</div><div class="meta"><div>رقم الفاتورة: '+e(sale.no||'—')+'</div><div>التاريخ: <span dir="ltr">'+e(d(sale.date))+'</span></div><div>الزبون: '+e(sale.person)+'</div><div>الهاتف: '+e(customer?.phone||'—')+'</div><div>نوع البيع: '+e(sale.type)+'</div><div>العملة: '+e(sale.currency)+'</div></div><table><thead><tr><th>الصنف</th><th>الكمية</th><th>تفاصيل الوزن</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead><tbody>'+lines+'</tbody></table><h3>الإجمالي: '+m(total)+' '+e(sale.currency)+'</h3><p>المدفوع المطبق على الفاتورة: '+m(applied)+' — المتبقي: '+m(remaining)+'</p><button onclick="window.print()">طباعة / PDF</button></body></html>');win.document.close();win.focus();
 }
 function formatSalesDateInput(input,targetId){
