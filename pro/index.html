@@ -14,9 +14,9 @@ async function ensureDistributionVehicle(){
  const q=await supabaseClient.from('distribution_vehicles').select('*').eq('user_id',user.id).eq('is_active',true).order('created_at').limit(1);if(q.error)throw q.error;if(q.data?.length)return q.data[0];
  const z=await supabaseClient.from('distribution_vehicles').insert({user_id:user.id,name:'سيارة التوزيع',is_active:true}).select('*').single();if(z.error)throw z.error;return z.data;
 }
-async function loadDistribution(){
+async function loadDistribution(skipCloudLoad=false){
  try{distributionMsg('جارٍ تحميل البيانات...');
-  await loadCloudData();
+  if(!skipCloudLoad)await loadCloudData();
   distributionVehicle=await ensureDistributionVehicle();
  let allTrips=[],tripOffset=0;
   while(true){const a=await supabaseClient.from('distribution_trips').select('*').eq('vehicle_id',distributionVehicle.id).order('trip_date',{ascending:false}).range(tripOffset,tripOffset+499);if(a.error)throw a.error;const page=a.data||[];allTrips.push(...page);if(page.length<500)break;tripOffset+=500;}
@@ -759,8 +759,8 @@ async function loadCloudDataNow(){
 if(supabaseClient){
  supabaseClient.auth.onAuthStateChange((_event,session)=>{
   showApp(!!session);
-  if(session)loadCloudData();
-  else{cloudPeople=[];cloudItems=[];renderAll();}
+  if(session)loadCloudData().then(()=>loadDistribution(true));
+  else{cloudPeople=[];cloudItems=[];distributionTrips=[];distributionMovements=[];distributionMovementsCache=[];renderAll();}
  });
 }
 
