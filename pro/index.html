@@ -435,6 +435,10 @@ img,canvas,svg,iframe{max-width:100%}
 <main>
 <section id="home" class="view active">
  <div class="topline"><h1>لوحة التحكم</h1><span class="muted">ملخص السجلات المتاحة في النظام</span></div>
+ <div class="card" id="dashboardExchangeRate" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:14px 18px;border:1px solid #dce9e4;background:#fff">
+  <div><small class="muted">سعر الدولار الموازي</small><div style="font-size:12px;color:#71827c;margin-top:4px">آخر سعر مسجّل في مزاج مقابل الليرة السورية القديمة</div></div>
+  <div style="text-align:left;white-space:nowrap"><strong id="dashboardUsdRate" style="font-size:22px;color:#176f69">—</strong><div id="dashboardUsdRateDate" class="muted" style="font-size:11px">جارٍ تحميل السعر…</div></div>
+ </div>
  <div class="pro-welcome"><div><span class="pro-kicker">MAZAJ PROFESSIONAL</span><h2>إدارة محمصة مزاج بوضوح وثقة</h2><p>متابعة المبيعات والمخزون والحسابات والإنتاج من مكان واحد.</p></div><div class="pro-live"><span></span> النظام السحابي</div></div>
  <div class="pro-shortcuts" aria-label="اختصارات سريعة">
  <button type="button" onclick="showView('sales')"><b>＋</b><span>فاتورة مبيعات</span></button>
@@ -2551,6 +2555,16 @@ function exportProfitReport(){
 }
 function printProfitReport(){const d=getProfitReportData();if(d.error){alert(d.error);return;}const w=window.open('','_blank');if(!w){alert('اسمح بفتح نافذة الطباعة.');return;}w.document.write('<html dir="rtl"><meta charset="utf-8"><title>تقرير أرباح مزاج</title><body style="font-family:Tahoma,Arial;padding:24px"><h1>تقرير أرباح محمصة مزاج</h1><p>الفترة: '+esc($('profitFrom').value||'البداية')+' — '+esc($('profitTo').value||'حتى اليوم')+'</p>'+d.totals.map(x=>'<h3>'+esc(x.currency)+'</h3><p>المبيعات: '+profitMoney(x.sales)+' | تكلفة المبيع: '+profitMoney(x.cost)+' | الربح الإجمالي: '+profitMoney(x.gross)+' ('+x.margin.toFixed(2)+'%) | المصروفات: '+profitMoney(x.expenses)+' | تالف السيارة: '+profitMoney(x.distributionDamage)+' | صافي الربح: '+profitMoney(x.net)+'</p>').join('')+$('profitInvoices').innerHTML+'</body></html>');w.document.close();w.print();}
 
+async function refreshDashboardExchangeRate(){
+ const value=$('dashboardUsdRate'),date=$('dashboardUsdRateDate');if(!value||!date||!supabaseClient)return;
+ try{
+  const {data,error}=await supabaseClient.from('exchange_rates').select('rate,rate_date').eq('from_currency','USD').eq('to_currency','SYP').order('rate_date',{ascending:false}).limit(1).maybeSingle();
+  if(error)throw error;
+  if(!data){value.textContent='غير متوفر';date.textContent='لا يوجد سعر مسجّل';return;}
+  value.textContent=Number(data.rate).toLocaleString('en-US',{maximumFractionDigits:2})+' ل.س';
+  date.textContent='بتاريخ '+String(data.rate_date||'').split('-').reverse().join('/');
+ }catch(e){value.textContent='—';date.textContent='تعذر تحميل السعر';console.warn('Mazaj dashboard exchange rate:',e);}
+}
 function renderDashboard(){
  const now=new Date(),dateKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
  const dateLabel=now.toLocaleDateString('ar-SY',{weekday:'long',year:'numeric',month:'long',day:'numeric'});if($('dashboardDate'))$('dashboardDate').textContent=dateLabel;
@@ -2583,6 +2597,7 @@ function renderDashboard(){
  if($('dashStockAlerts'))$('dashStockAlerts').innerHTML=alerts.length?alerts.map(x=>'<div class="dash-alert-item"><span>'+esc(x.p.name)+'</span><strong>'+(x.qty<=0?'نفد المخزون': 'متبقي '+formatMoney(x.qty)+' '+esc(x.p.unit||''))+'</strong></div>').join(''):'<div class="dash-alert-ok">المخزون ضمن حدود التنبيه المحددة حالياً.</div>';
 }
 function renderAll(){
+ refreshDashboardExchangeRate();
  if($('profitStats'))renderProfitReport();
  $('salesCount').textContent=cloudSalesInvoices.length;$('purchaseCount').textContent=cloudPurchaseInvoices.length;$('itemCount').textContent=cloudItems.length;$('cashCount').textContent=cloudCashTransactions.length;
  renderDashboard();
