@@ -3028,7 +3028,7 @@ async function deleteCloudPurchase(id){
 /* Keep the original Mazaj visual language; correct only phone geometry. */
 @media (max-width: 850px) {
   #appLayout {
-    display:grid!important;
+    /* JS controls visibility: keep login hidden until a valid session exists. */
     grid-template-columns:minmax(0,1fr)!important;
     grid-template-rows:max-content 1fr!important;
     align-content:start!important;
