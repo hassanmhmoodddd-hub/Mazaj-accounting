@@ -3023,5 +3023,91 @@ async function deleteCloudPurchase(id){
  observer.observe(document.body,{childList:true,subtree:true});
 })();
 </script>
+
+<style id="mazaj-classic-phone-layout-final">
+/* Keep the original Mazaj visual language; correct only phone geometry. */
+@media (max-width: 850px) {
+  #appLayout {
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:max-content 1fr!important;
+    align-content:start!important;
+    align-items:start!important;
+    min-height:0!important;
+    height:auto!important;
+  }
+  #appLayout > nav {
+    display:flex!important;
+    flex:0 0 auto!important;
+    flex-direction:row!important;
+    flex-wrap:nowrap!important;
+    align-items:center!important;
+    align-self:start!important;
+    justify-content:flex-start!important;
+    position:relative!important;
+    inset:auto!important;
+    width:100%!important;
+    height:auto!important;
+    min-height:0!important;
+    max-height:none!important;
+    overflow-x:auto!important;
+    overflow-y:hidden!important;
+    white-space:nowrap!important;
+    padding:7px 9px!important;
+    margin:0!important;
+    gap:6px!important;
+    border:0!important;
+    border-bottom:1px solid var(--line)!important;
+    box-shadow:none!important;
+    background:#fff!important;
+    scrollbar-width:thin;
+  }
+  #appLayout > nav button {
+    display:inline-flex!important;
+    flex:0 0 auto!important;
+    align-items:center!important;
+    justify-content:center!important;
+    width:auto!important;
+    min-width:max-content!important;
+    min-height:38px!important;
+    height:auto!important;
+    padding:8px 11px!important;
+    margin:0!important;
+    white-space:nowrap!important;
+    overflow:visible!important;
+    text-align:center!important;
+    font-size:12px!important;
+    line-height:1.35!important;
+    border-radius:8px!important;
+  }
+  #appLayout > main {
+    display:block!important;
+    align-self:start!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    height:auto!important;
+    min-height:0!important;
+    margin:0!important;
+    padding:12px!important;
+  }
+  #loginPanel { width:auto!important; max-width:420px!important; margin:18px 12px!important; padding:18px!important; }
+  .cards { grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:8px!important; }
+  .card,.box { min-width:0!important; padding:11px!important; }
+  .card strong { font-size:16px!important; overflow-wrap:anywhere; }
+  .grid { grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:8px!important; }
+  .grid>* { min-width:0!important; max-width:100%!important; }
+  .tablewrap { max-width:100%!important; overflow-x:auto!important; }
+  .view { min-width:0!important; max-width:100%!important; }
+}
+@media (max-width: 390px) {
+  #appLayout > main { padding:9px!important; }
+  #appLayout > nav { gap:5px!important; padding:6px 7px!important; }
+  #appLayout > nav button { padding:8px 9px!important; font-size:11px!important; }
+  .cards,.grid { gap:7px!important; }
+  .card,.box { padding:9px!important; }
+}
+</style>
+
 </body>
 </html>
