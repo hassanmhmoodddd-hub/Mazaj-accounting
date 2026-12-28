@@ -374,6 +374,40 @@ body{line-height:1.55}
 
 /* Professional dashboard overview */
 .dash-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:2px 0 12px}.dash-section-head h3{margin:0;color:var(--dark);font-size:16px}.dash-section-head p{margin:4px 0 0}.dash-date{padding:7px 11px;border-radius:20px;background:#e7f3ef;color:#176f69;font-size:12px;font-weight:700}.dash-cards{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px}.dash-card{min-width:0;background:linear-gradient(145deg,#fff,#f8fbfa)}.dash-card strong{font-size:clamp(16px,1.8vw,22px);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.dash-card small:last-child{display:block;margin-top:5px}.dash-mini-cards{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px}.dash-alert-box{margin-bottom:14px}.dash-alert-count{display:grid;place-items:center;min-width:30px;height:30px;border-radius:50%;background:#fff0d9;color:#9a5a08;font-weight:800}.dash-alert-list{display:grid;gap:7px}.dash-alert-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:9px;background:#fff8ed;color:#79501b;font-size:13px}.dash-alert-item strong{white-space:nowrap}.dash-alert-ok{padding:10px;border-radius:9px;background:#eaf5f0;color:#23634e;font-size:13px}@media(max-width:850px){.dash-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:420px){.dash-mini-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-card{padding:10px}.dash-card strong{font-size:16px}}
+
+/* Global responsive repair — applies to every application section */
+html,body{width:100%;max-width:100%;min-width:0}
+body{overflow-x:hidden}
+#appLayout{display:grid;width:100%;max-width:100%;min-width:0;grid-template-columns:244px minmax(0,1fr)}
+#appLayout>*{min-width:0;max-width:100%}
+main{width:100%;max-width:100%;min-width:0;overflow-x:hidden}
+.view,.view.active,.view>*,.box,.card,.grid,.cards,.topline{min-width:0;max-width:100%}
+.view{overflow-wrap:anywhere}
+.grid,.cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.tablewrap{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.tablewrap table{width:max-content;min-width:650px;max-width:none;table-layout:auto}
+.tablewrap th,.tablewrap td{white-space:normal;overflow-wrap:anywhere;word-break:normal}
+input,select,textarea,button{max-width:100%;min-width:0}
+img,canvas,svg,iframe{max-width:100%}
+@media(max-width:720px){
+ #appLayout{display:grid;grid-template-columns:minmax(0,1fr)!important}
+ #appLayout>nav{position:relative;top:auto;width:100%;height:auto;max-height:none;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;padding:8px;gap:6px}
+ #appLayout>nav button{width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:center;padding:9px 6px;font-size:12px;line-height:1.45}
+ #appLayout>main{width:100%;min-width:0;padding:10px!important}
+ .view{width:100%;min-width:0}
+ .grid{grid-template-columns:minmax(0,1fr)!important}
+ .cards{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .view .topline{align-items:flex-start;flex-wrap:wrap}
+ .tablewrap{margin-inline:0;border-radius:10px}
+ .tablewrap table{min-width:620px}
+ .tablewrap th,.tablewrap td{padding:8px;font-size:12px}
+ .card,.box{padding:11px}
+ .card strong{overflow-wrap:anywhere;word-break:break-word}
+}
+@media(max-width:380px){
+ .cards{grid-template-columns:minmax(0,1fr)!important}
+ #appLayout>nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>
