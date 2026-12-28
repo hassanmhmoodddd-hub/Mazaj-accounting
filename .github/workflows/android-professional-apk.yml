@@ -1,4 +1,4 @@
-name: Build Mazaj Professional Android APK
+name: Build Mazaj Accounting Professional Android APK
 
 permissions:
   contents: write
@@ -8,6 +8,7 @@ on:
   push:
     paths:
       - 'pro/**'
+      - 'android/app/src/main/AndroidManifest.xml'
       - 'android/app/src/main/java/com/mazaj/accounting/MainActivity.java'
       - '.github/workflows/android-professional-apk.yml'
 
@@ -26,26 +27,29 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Prepare professional app identity
+      - name: Prepare app identity
         working-directory: android
         run: |
-          sed -i "s/applicationId .*/applicationId 'com.mazaj.accounting.professional116'/" app/build.gradle
-          sed -i "s/versionCode .*/versionCode 7/" app/build.gradle
-          sed -i "s/versionName .*/versionName '1.1.6'/" app/build.gradle
-          sed -i 's/مزاج – المحاسبة/مزاج الاحترافي/' app/src/main/AndroidManifest.xml
+          sed -i "s/applicationId .*/applicationId 'com.mazaj.accounting.professional'/" app/build.gradle
+          sed -i "s/versionCode .*/versionCode 8/" app/build.gradle
+          sed -i "s/versionName .*/versionName '1.1.7'/" app/build.gradle
       - name: Build APK
         working-directory: android
         run: gradle --no-daemon clean assembleDebug
       - name: Verify APK
         run: |
-          test -s android/app/build/outputs/apk/debug/app-debug.apk
-          $ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
-      - name: Publish one-click install APK release
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$TOOLS/apksigner" verify --verbose "$APK"
+          "$TOOLS/aapt" dump badging "$APK" | grep -F "package: name='com.mazaj.accounting.professional' versionCode='8' versionName='1.1.7'"
+          "$TOOLS/aapt" dump badging "$APK" | grep -F "application-label:'مزاج للمحاسبة الاحترافي'"
+      - name: Publish install APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: mazaj-professional-v1.1.6
-          name: مزاج الاحترافي 1.1.6
-          body: إصدار نهائي محسن لملاءمة شاشات أندرويد مع إصلاح عرض WebView.
+          tag_name: mazaj-accounting-professional-v1.1.7
+          name: مزاج للمحاسبة الاحترافي 1.1.7
+          body: تطبيق أندرويد يفتح نسخة الموقع الاحترافية نفسها مع مزامنة البيانات السحابية.
           files: android/app/build/outputs/apk/debug/app-debug.apk
           make_latest: true
         env:
@@ -53,7 +57,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: mazaj-professional-1.1.6-apk
+          name: mazaj-accounting-professional-1.1.7-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
