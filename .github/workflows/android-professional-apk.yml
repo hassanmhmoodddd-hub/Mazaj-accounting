@@ -31,8 +31,8 @@ jobs:
         working-directory: android
         run: |
           sed -i "s/applicationId .*/applicationId 'com.mazaj.accounting.professional'/" app/build.gradle
-          sed -i "s/versionCode .*/versionCode 8/" app/build.gradle
-          sed -i "s/versionName .*/versionName '1.1.7'/" app/build.gradle
+          sed -i "s/versionCode .*/versionCode 9/" app/build.gradle
+          sed -i "s/versionName .*/versionName '1.1.8'/" app/build.gradle
       - name: Build APK
         working-directory: android
         run: gradle --no-daemon clean assembleDebug
@@ -42,13 +42,13 @@ jobs:
           test -s "$APK"
           TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           "$TOOLS/apksigner" verify --verbose "$APK"
-          "$TOOLS/aapt" dump badging "$APK" | grep -F "package: name='com.mazaj.accounting.professional' versionCode='8' versionName='1.1.7'"
+          "$TOOLS/aapt" dump badging "$APK" | grep -F "package: name='com.mazaj.accounting.professional' versionCode='9' versionName='1.1.8'"
           "$TOOLS/aapt" dump badging "$APK" | grep -F "application-label:'مزاج للمحاسبة الاحترافي'"
       - name: Publish install APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: mazaj-accounting-professional-v1.1.7
-          name: مزاج للمحاسبة الاحترافي 1.1.7
+          tag_name: mazaj-accounting-professional-v1.1.8
+          name: مزاج للمحاسبة الاحترافي 1.1.8
           body: تطبيق أندرويد يفتح نسخة الموقع الاحترافية نفسها مع مزامنة البيانات السحابية.
           files: android/app/build/outputs/apk/debug/app-debug.apk
           make_latest: true
@@ -57,7 +57,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: mazaj-accounting-professional-1.1.7-apk
+          name: mazaj-accounting-professional-1.1.8-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
