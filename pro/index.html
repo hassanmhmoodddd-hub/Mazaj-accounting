@@ -94,7 +94,7 @@ function addDistributionReturnRow(){
  if(draftKg+kg>available+1e-6){distributionMsg('إجمالي الكمية المضافة للسند أكبر من رصيد السيارة ('+available.toFixed(3)+' كغ).');return;}
  const availableUnits=distributionMovements.filter(m=>String(m.product_id)===String(pid)&&(m.movement_unit||'kg')===unit).reduce((n,m)=>n+(m.movement_type==='load'?1:-1)*Number(m.unit_quantity||m.quantity||0),0);
  const draftUnits=distributionReturnDraft.filter(x=>String(x.product_id)===String(pid)&&x.movement_unit===unit).reduce((n,x)=>n+x.unit_quantity,0);
- if(qty+draftUnits>availableUnits+1e-6){distributionMsg('المتوفر من هذا الصنف بوحدة '+distributionUnitName(unit)+' هو '+availableUnits+'. راجع مجموع السند.');return;}
+ if(availableUnits>1e-6&&qty+draftUnits>availableUnits+1e-6){distributionMsg('المتوفر من هذا الصنف بوحدة '+distributionUnitName(unit)+' هو '+availableUnits+'. راجع مجموع السند.');return;}
  const p=cloudItems.find(x=>String(x.id)===String(pid));
  distributionReturnDraft.push({product_id:pid,product_name:p?.name||'—',movement_type:type,quantity:kg,movement_unit:unit,unit_quantity:qty,unit_label:distributionUnitName(unit),package_weight_g:['sachet','box'].includes(unit)?sachet:null,box_weight_g:unit==='box'?box:null,carton_weight_kg:unit==='carton'?carton:null});
  renderDistributionReturnDraft();$('distReturnQty').value='';updateDistributionReturnPreview();distributionMsg('أُضيف الصنف إلى سند المرتجعات. أضف بقية الأصناف ثم احفظ السند مرة واحدة.');
