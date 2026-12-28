@@ -36,7 +36,9 @@ async function openDistributionTrip(){
  const z=await supabaseClient.from('distribution_trips').insert({user_id:user.id,vehicle_id:distributionVehicle.id,trip_date:$('distTripDateInput').value||new Date().toISOString().slice(0,10),status:'open',notes:$('distTripNotes').value.trim()||null}).select('*').single();if(z.error)throw z.error;distributionTrips.unshift(z.data);renderDistribution();distributionMsg('تم فتح جولة التوزيع.');
  }catch(e){distributionMsg('تعذر فتح الجولة: '+e.message);}
 }
-function distributionStockForTrip(tid,pid){return distributionMovements.filter(m=>String(m.product_id)===String(pid)).reduce((n,m)=>n+(m.movement_type==='load'?1:-1)*Number(m.quantity||0),0);}
+function distributionVehicleMovementsForTrip(tid){const trip=distributionTrips.find(x=>String(x.id)===String(tid));if(!trip)return [];const ids=new Set(distributionTrips.filter(x=>String(x.vehicle_id)===String(trip.vehicle_id)).map(x=>String(x.id)));return distributionMovements.filter(m=>ids.has(String(m.trip_id)));}
+function distributionStockForTrip(tid,pid){return distributionVehicleMovementsForTrip(tid).filter(m=>String(m.product_id)===String(pid)).reduce((n,m)=>n+(m.movement_type==='load'?1:-1)*Number(m.quantity||0),0);}
+function distributionVehicleUnitStock(tid,pid,unit){return distributionVehicleMovementsForTrip(tid).filter(m=>String(m.product_id)===String(pid)&&(m.movement_unit||'kg')===unit).reduce((n,m)=>n+(m.movement_type==='load'?1:-1)*Number(m.unit_quantity||m.quantity||0),0);}
 function distributionUnitToKg(unit,count,sachetG,boxG,cartonKg){if(!Number.isFinite(count)||count<=0)return NaN;if(unit==='kg')return count;if(unit==='sachet')return sachetG>0?count*sachetG/1000:NaN;if(unit==='box')return sachetG>0&&boxG>0&&boxG<sachetG?count*boxG/1000:NaN;if(unit==='carton')return cartonKg>0?count*cartonKg:NaN;return NaN;}
 function distributionUnitName(unit){return {kg:'كيلو',sachet:'ظرف',box:'علبة',carton:'كرتونة'}[unit]||'كيلو';}
 function toggleDistributionReturnUnit(){const u=$('distReturnUnit').value;$('distReturnSachetWrap').style.display=['sachet','box'].includes(u)?'block':'none';$('distReturnBoxWrap').style.display=u==='box'?'block':'none';$('distReturnCartonWrap').style.display=u==='carton'?'block':'none';$('distReturnQtyLabel').textContent=u==='kg'?'الكمية بالكيلو':u==='carton'?'عدد الكراتين':'عدد '+(u==='sachet'?'الظروف':'العلب');updateDistributionReturnPreview();}
@@ -92,7 +94,7 @@ function addDistributionReturnRow(){
  if(!trip){distributionMsg('لا توجد جولة مفتوحة.');return;}if(!pid||!Number.isFinite(kg)||kg<=0){distributionMsg('اختر الصنف وأدخل الكمية والأوزان الصحيحة.');return;}
  const available=distributionStockForTrip(trip.id,pid),draftKg=distributionReturnDraft.filter(x=>String(x.product_id)===String(pid)).reduce((n,x)=>n+x.quantity,0);
  if(draftKg+kg>available+1e-6){distributionMsg('إجمالي الكمية المضافة للسند أكبر من رصيد السيارة ('+available.toFixed(3)+' كغ).');return;}
- const availableUnits=distributionMovements.filter(m=>String(m.product_id)===String(pid)&&(m.movement_unit||'kg')===unit).reduce((n,m)=>n+(m.movement_type==='load'?1:-1)*Number(m.unit_quantity||m.quantity||0),0);
+ const availableUnits=distributionVehicleUnitStock(trip.id,pid,unit);
  const draftUnits=distributionReturnDraft.filter(x=>String(x.product_id)===String(pid)&&x.movement_unit===unit).reduce((n,x)=>n+x.unit_quantity,0);
  if(availableUnits>1e-6&&qty+draftUnits>availableUnits+1e-6){distributionMsg('المتوفر من هذا الصنف بوحدة '+distributionUnitName(unit)+' هو '+availableUnits+'. راجع مجموع السند.');return;}
  const p=cloudItems.find(x=>String(x.id)===String(pid));
