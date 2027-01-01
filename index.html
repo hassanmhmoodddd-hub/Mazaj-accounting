@@ -448,6 +448,7 @@ function showView(id){
  document.querySelectorAll('main .view').forEach(x=>x.classList.toggle('active',x.id===id));
  target.scrollIntoView({block:'start',behavior:'instant'});
  if(id==='cash')loadCashReconciliations();
+ if(id==='distribution')loadDistribution();
 }
 document.getElementById('nav')?.addEventListener('click',function(e){
  const button=e.target.closest('button[data-view]');if(button)showView(button.dataset.view);
