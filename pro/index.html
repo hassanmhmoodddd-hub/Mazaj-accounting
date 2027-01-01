@@ -463,6 +463,31 @@ img,canvas,svg,iframe{max-width:100%}
   .tablewrap th,.tablewrap td{font-size:12px;padding:8px;overflow-wrap:anywhere}
 }
 
+
+/* Tablet tables: prevent oversized cells from pushing columns off-screen */
+@media (min-width:721px) and (max-width:1100px){
+  .tablewrap{
+    display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;
+    overflow-x:auto!important;overflow-y:hidden!important;
+    -webkit-overflow-scrolling:touch!important;overscroll-behavior-x:contain;
+    scrollbar-width:auto!important;direction:rtl
+  }
+  .tablewrap table{
+    width:max-content!important;min-width:100%!important;max-width:none!important;
+    table-layout:auto!important;border-collapse:separate;border-spacing:0
+  }
+  .tablewrap th,.tablewrap td{
+    box-sizing:border-box;max-width:190px;min-width:72px;
+    padding:8px 9px!important;font-size:12px!important;line-height:1.45;
+    white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;
+    vertical-align:middle
+  }
+  .tablewrap th{min-width:82px}
+  .tablewrap td button{white-space:nowrap;min-width:max-content}
+  .tablewrap::-webkit-scrollbar{height:10px}
+  .tablewrap::-webkit-scrollbar-thumb{background:#9bbab1;border-radius:8px}
+}
+
 </style>
 </head>
 <body>
