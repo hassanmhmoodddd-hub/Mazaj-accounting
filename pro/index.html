@@ -434,6 +434,35 @@ img,canvas,svg,iframe{max-width:100%}
  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .tablewrap{max-width:100%;overflow-x:auto}
 }
+
+/* Samsung tablet layout correction: use the full screen instead of a desktop sidebar */
+@media (min-width:721px) and (max-width:1100px){
+  html{font-size:14px!important}
+  body{font-size:14px}
+  #appLayout{grid-template-columns:minmax(0,1fr)!important;min-height:calc(100vh - 58px)}
+  #appLayout>nav{
+    position:relative;top:auto;width:100%;height:auto;max-height:none;overflow:visible;
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;
+    padding:9px;border-left:0;border-bottom:1px solid var(--line);box-shadow:none
+  }
+  #appLayout>nav button{
+    width:100%;min-width:0;min-height:40px;padding:8px 6px;
+    font-size:12px;line-height:1.4;white-space:normal;overflow-wrap:anywhere;text-align:center
+  }
+  #appLayout>main{width:100%;min-width:0;max-width:none;padding:14px!important}
+  .view{width:100%;min-width:0}
+  .view h1,.topline h1{font-size:20px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+  .card,.box{min-width:0;padding:12px}
+  .card strong{font-size:17px;overflow-wrap:anywhere}
+  input,select,textarea{min-width:0;max-width:100%;font-size:14px;min-height:40px;padding:9px}
+  label{font-size:12px}
+  .tablewrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  .tablewrap table{width:100%;min-width:720px;max-width:none}
+  .tablewrap th,.tablewrap td{font-size:12px;padding:8px;overflow-wrap:anywhere}
+}
+
 </style>
 </head>
 <body>
