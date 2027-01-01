@@ -75,6 +75,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
  <div class="card"><small>فواتير المشتريات</small><strong id="purchaseCount">0</strong></div>
  <div class="card"><small>الأصناف المسجلة</small><strong id="itemCount">0</strong></div>
  <div class="card"><small>حركات الصندوق</small><strong id="cashCount">0</strong></div>
+ <div class="card"><small>سعر الدولار اليوم — ليرة سورية قديمة</small><strong id="homeExchangeRate">—</strong><small id="homeExchangeRateDate">السعر المرجعي المعتمد</small><button class="light" type="button" onclick="showView('settings')">تحديث السعر</button></div>
  </div>
  <div class="box"><h3>نظرة عامة</h3><div id="recent" class="muted">لا توجد حركات مسجلة بعد.</div></div>
  <div class="notice">الزبائن والموردون والأصناف والمبيعات والمشتريات والدفعات والصندوق والإنتاج محفوظة سحابياً. سجل المصروفات الحالي محفوظ محلياً على هذا الجهاز.</div>
@@ -1840,6 +1841,11 @@ $('statementKind').addEventListener('change',()=>{refreshStatementPeople();rende
 ['paymentReportFrom','paymentReportTo','paymentReportKind','paymentReportCurrency'].forEach(id=>$(id).addEventListener('change',renderPaymentMovementReport));
 $('purchaseSearch').addEventListener('input',renderPurchasesTable);$('purchaseCurrencyFilter').addEventListener('change',renderPurchasesTable);$('peopleSearch').addEventListener('input',renderAll);$('peopleTypeFilter').addEventListener('change',renderAll);
 
+function renderHomeExchangeRate(rate,rateDate=''){
+ const el=$('homeExchangeRate'),dateEl=$('homeExchangeRateDate');
+ if(el)el.textContent=Number(rate)>0?Number(rate).toLocaleString('en-US')+' ل.س':'غير محدد';
+ if(dateEl)dateEl.textContent=rateDate?'تاريخ السعر: '+rateDate:'السعر المرجعي المعتمد';
+}
 async function loadSettings(){
  const localBusiness=localStorage.getItem('mazaj_business')||'محمصة مزاج';
  const localExchange=localStorage.getItem('mazaj_exchange')||'0';
@@ -1861,6 +1867,7 @@ async function loadSettings(){
   }
   $('businessName').value=settings.business_name;
   $('exchange').value=String(settings.exchange_rate);
+  renderHomeExchangeRate(settings.exchange_rate);
   $('settingsBusinessSummary').textContent=settings.business_name;
   localStorage.setItem('mazaj_business',settings.business_name);
   localStorage.setItem('mazaj_exchange',String(settings.exchange_rate));
@@ -1951,6 +1958,7 @@ async function saveDollarRate(){
   const {data:settings,error:settingsError}=await supabaseClient.from('mazaj_settings').upsert({user_id:user.id,business_name:v('businessName')||'محمصة مزاج',exchange_rate:rate,updated_at:now.toISOString()},{onConflict:'user_id'}).select('exchange_rate').single();
   if(settingsError)throw settingsError;
   $('exchange').value=String(settings.exchange_rate);
+  renderHomeExchangeRate(settings.exchange_rate,rateDate);
   $('exchangeRateReadAt').value=readAt;
   localStorage.setItem('mazaj_exchange',String(settings.exchange_rate));
   say('تم جلب السعر تلقائياً وحفظ '+Number(saved.rate).toLocaleString('en-US')+' ليرة قديمة للدولار بتاريخ '+saved.rate_date+' (متوسط المصدرين). لم تتغير أسعار الأيام السابقة أو الفواتير القديمة.',true);
