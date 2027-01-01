@@ -2601,7 +2601,7 @@ async function saveDashboardExchangeRate(){
  if(msg)msg.textContent='';
  try{
   const {data:{user},error:userError}=await supabaseClient.auth.getUser();if(userError)throw userError;if(!user)throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.');
-  const rateDate=new Date().toLocaleDateString('en-CA');
+  const today=new Date(),rateDate=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
   const {error}=await supabaseClient.from('exchange_rates').upsert({user_id:user.id,from_currency:'USD',to_currency:'SYP',rate,rate_date:rateDate,source:'manual'}, {onConflict:'user_id,from_currency,to_currency,rate_date'});
   if(error)throw error;
   if(msg)msg.textContent='تم تحديث سعر الدولار وحفظه سحابياً.';
