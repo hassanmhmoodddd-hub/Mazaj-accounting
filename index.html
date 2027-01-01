@@ -2099,6 +2099,31 @@ function downloadBackup(){
  const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mazaj-device-backup-'+stamp+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+// Bluetooth keyboard support for the daily expense voucher.
+const dailyExpenseVoucher=$('dailyExpenseVoucher');
+if(dailyExpenseVoucher&&!dailyExpenseVoucher.dataset.keyboardReady){
+ dailyExpenseVoucher.dataset.keyboardReady='1';
+ dailyExpenseVoucher.addEventListener('keydown',function(event){
+  if(event.ctrlKey&&event.key==='Enter'){
+   event.preventDefault();
+   saveDailyExpenseVoucher();
+   return;
+  }
+  const field=event.target;
+  if(event.key!=='Enter'||event.isComposing||!field.matches('[data-daily-field]'))return;
+  event.preventDefault();
+  const row=field.closest('tr');
+  const name=field.getAttribute('data-daily-field');
+  const order={title:'amount',amount:'currency',currency:'notes',notes:null};
+  if(name==='notes'){
+   const next=row?.nextElementSibling;
+   if(next)next.querySelector('[data-daily-field="title"]')?.focus();
+   else addDailyExpenseRow();
+   return;
+  }
+  row?.querySelector('[data-daily-field="'+order[name]+'"]')?.focus();
+ });
+}
 renderAll();
 loadSettings();
 renderBackupHistory();
