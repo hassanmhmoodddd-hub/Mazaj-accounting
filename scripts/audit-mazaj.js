@@ -23,4 +23,13 @@ const missing=[...new Set(handlers.filter(h=>!declared.has(h)))];
 console.log('Inline click handlers:',handlers.length,'unresolved names:',missing.length?missing:'none');
 for(const id of ['loginEmail','loginPassword','loginButton','loginMsg','loginPanel','appLayout'])if(!ids.includes(id)){failed=true;console.error('Missing login element:',id)}
 if(missing.some(x=>x!=='$')||missingViews.length||orphanViews.length||dup.length)failed=true;
+
+const requiredViews=['home','sales','purchases','payments','balances','people','items','inventory','distribution','production','mixing','expenses','cash','settings','profits'];
+for(const id of requiredViews)if(!views.has(id)){failed=true;console.error('Missing required app section:',id)}
+for(const id of ['dashboardUsdRateInput','saveDashboardUsdRateBtn','dashboardUsdRate','sDistributionTrip'])if(!ids.includes(id)){failed=true;console.error('Missing required control:',id)}
+for(const fn of ['saveDashboardExchangeRate','refreshDashboardExchangeRate','refreshDistributionSaleTrips','loadDistribution','addSale'])if(!declared.has(fn)){failed=true;console.error('Missing required function:',fn)}
+const activity=fs.readFileSync('android/app/src/main/java/com/mazaj/accounting/MainActivity.java','utf8');
+if(!activity.includes('https://hassanmhmoodddd-hub.github.io/Mazaj-accounting/pro/')){failed=true;console.error('Android app URL does not point to the full professional site')}
+console.log('Required sections, vehicle sale selector, exchange-rate controls, and Android site URL: checked');
+
 if(failed)process.exit(1);
