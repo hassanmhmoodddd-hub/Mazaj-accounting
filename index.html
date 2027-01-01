@@ -2124,6 +2124,32 @@ if(dailyExpenseVoucher&&!dailyExpenseVoucher.dataset.keyboardReady){
   row?.querySelector('[data-daily-field="'+order[name]+'"]')?.focus();
  });
 }
+// General Bluetooth keyboard support across all Mazaj sections.
+if(!document.documentElement.dataset.mazajGlobalKeyboard){
+ document.documentElement.dataset.mazajGlobalKeyboard='1';
+ document.addEventListener('keydown',function(event){
+  const field=event.target;
+  if(!(field instanceof HTMLElement)||!field.matches('input:not([type="hidden"]):not([type="button"]):not([type="submit"]),select,textarea,[contenteditable="true"]'))return;
+  if(field.closest('#dailyExpenseVoucher'))return; // This area has its own row-aware navigation.
+  if(event.key!=='Enter'||event.isComposing)return;
+  if(event.ctrlKey||event.metaKey){
+   event.preventDefault();
+   const scope=field.closest('.box')||field.closest('.view')||field.closest('[role="dialog"]');
+   if(!scope)return;
+   const primary=[...scope.querySelectorAll('button.action:not(:disabled),button[type="submit"]:not(:disabled)')]
+    .filter(button=>button.closest('.box')===scope||!scope.querySelector('.box'));
+   if(primary.length===1)primary[0].click();
+   return;
+  }
+  if(field.tagName==='TEXTAREA'||field.isContentEditable)return;
+  event.preventDefault();
+  const scope=field.closest('.box')||field.closest('.view')||document;
+  const fields=[...scope.querySelectorAll('input:not([type="hidden"]):not([type="button"]):not([type="submit"]):not([disabled]),select:not([disabled]),textarea:not([disabled]),[contenteditable="true"]')]
+   .filter(el=>el.offsetParent!==null&&!el.readOnly&&el.tabIndex!==-1);
+  const index=fields.indexOf(field);
+  if(index>=0&&index<fields.length-1)fields[index+1].focus();
+ },true);
+}
 renderAll();
 loadSettings();
 renderBackupHistory();
