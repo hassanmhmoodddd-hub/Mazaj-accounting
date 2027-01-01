@@ -43,6 +43,29 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 @media(max-width:380px){nav{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:8px}.cards,.grid{gap:7px}.card,.box{padding:9px}}
 
 @media(max-width:720px){#appLayout{grid-template-columns:1fr}nav{border-left:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(2,1fr)}main{padding:14px}header{padding:16px}}
+
+/* مزاج — ضبط شامل لشاشة Samsung Galaxy Tab A7 والتابلت المتوسط */
+@media (min-width:721px) and (max-width:900px){
+ html{font-size:13px!important}body{font-size:13px;overflow-x:hidden}
+ header{padding:10px 14px;gap:8px}.brand{font-size:20px}.sub{font-size:11px}
+ #appLayout{grid-template-columns:minmax(0,1fr)!important;min-height:calc(100vh - 58px)}
+ #appLayout>nav{position:relative;top:auto;width:100%;height:auto;max-height:none;overflow:visible;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:8px;border-left:0;border-bottom:1px solid var(--line)}
+ #appLayout>nav button{min-width:0;width:100%;min-height:36px;padding:7px 4px;font-size:11px;line-height:1.35;white-space:normal;overflow-wrap:anywhere;text-align:center}
+ #appLayout>main{width:100%;min-width:0;max-width:none;padding:10px!important}
+ .view,.view>*{min-width:0;max-width:100%}.view h1,.topline h1{font-size:18px;margin-bottom:10px}
+ .cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:10px}
+ .card,.box{min-width:0;padding:10px;border-radius:10px}.card strong{font-size:15px;margin-top:5px;overflow-wrap:anywhere}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ label{font-size:11px;margin:5px 0 4px}input,select,textarea{min-width:0;max-width:100%;font-size:13px;min-height:36px;padding:7px}
+ button.action,button.light{min-height:34px;padding:7px 9px;font-size:11px;white-space:normal}
+ .tablewrap{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+ .tablewrap table{width:max-content;min-width:620px;max-width:none;table-layout:auto}
+ .tablewrap th,.tablewrap td{font-size:11px;padding:6px;white-space:normal;overflow-wrap:anywhere}
+ #homeExchangeCard{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+ #homeExchangeCard button{width:100%;margin-top:5px}
+ .topline{align-items:flex-start;flex-wrap:wrap;gap:6px}
+}
+@media (min-width:901px) and (max-width:1100px){html{font-size:14px}#appLayout{grid-template-columns:205px minmax(0,1fr)}#appLayout>main{padding:14px!important}#appLayout>nav button{font-size:12px;padding:8px 7px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tablewrap{max-width:100%;overflow-x:auto}}
 </style>
 </head>
 <body>
@@ -75,7 +98,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
  <div class="card"><small>فواتير المشتريات</small><strong id="purchaseCount">0</strong></div>
  <div class="card"><small>الأصناف المسجلة</small><strong id="itemCount">0</strong></div>
  <div class="card"><small>حركات الصندوق</small><strong id="cashCount">0</strong></div>
- <div class="card"><small>سعر الدولار اليوم — ليرة سورية قديمة</small><strong id="homeExchangeRate">—</strong><small id="homeExchangeRateDate">السعر المرجعي المعتمد</small><button class="light" type="button" onclick="showView('settings')">تحديث السعر</button></div>
+ <div class="card" id="homeExchangeCard"><small>سعر الدولار اليوم — ليرة سورية قديمة</small><strong id="homeExchangeRate">—</strong><small id="homeExchangeRateDate">السعر المرجعي المعتمد</small><button class="action" id="homeUpdateDollarRateBtn" type="button" onclick="saveDollarRate('homeUpdateDollarRateBtn','homeExchangeRateMsg')">تحديث الدولار الآن</button><p id="homeExchangeRateMsg" class="muted" role="status" style="margin:8px 0 0"></p></div>
  </div>
  <div class="box"><h3>نظرة عامة</h3><div id="recent" class="muted">لا توجد حركات مسجلة بعد.</div></div>
  <div class="notice">الزبائن والموردون والأصناف والمبيعات والمشتريات والدفعات والصندوق والإنتاج محفوظة سحابياً. سجل المصروفات الحالي محفوظ محلياً على هذا الجهاز.</div>
@@ -1907,9 +1930,9 @@ async function saveSettings(){
   showStatus('لم يتم حفظ الإعدادات سحابياً: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
  }finally{if(button)button.disabled=false;}
 }
-async function saveDollarRate(){
- const button=$('updateDollarRateBtn'),status=$('exchangeRateMsg');
- const say=(text,ok=false)=>{status.textContent=text;status.style.padding='10px';status.style.borderRadius='8px';status.style.background=ok?'#e8f7ef':'#fff0f0';status.style.color=ok?'#17633a':'#9b2525';};
+async function saveDollarRate(buttonId='updateDollarRateBtn',statusId='exchangeRateMsg'){
+ const button=$(buttonId),status=$(statusId);
+ const say=(text,ok=false)=>{if(!status)return;status.textContent=text;status.style.padding='10px';status.style.borderRadius='8px';status.style.background=ok?'#e8f7ef':'#fff0f0';status.style.color=ok?'#17633a':'#9b2525';};
  if(!supabaseClient){say('الاتصال السحابي غير متاح؛ لم يتم حفظ السعر.');return;}
  if(button)button.disabled=true;
  say('جارٍ جلب سعر المبيع من المصدرين ومقارنتهما…');
