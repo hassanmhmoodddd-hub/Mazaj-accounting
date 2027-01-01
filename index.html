@@ -84,7 +84,7 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div id="appLayout">
 <nav id="nav">
 <button type="button" class="active" data-view="home" onclick="showView('home')">لوحة التحكم</button>
-<button type="button" data-view="sales" onclick="showView('sales')">المبيعات</button><button type="button" data-view="purchases" onclick="showView('purchases')">المشتريات</button><button type="button" data-view="payments" onclick="showView('payments')">الدفعات</button>
+<button type="button" data-view="distribution" onclick="showView(&quot;distribution&quot;)">سيارة التوزيع</button><button type="button" data-view="sales" onclick="showView('sales')">المبيعات</button><button type="button" data-view="purchases" onclick="showView('purchases')">المشتريات</button><button type="button" data-view="payments" onclick="showView('payments')">الدفعات</button>
 <button type="button" data-view="people" onclick="showView('people')">الزبائن والموردون</button><button type="button" data-view="balances" onclick="showView('balances')">الأرصدة والديون</button><button type="button" data-view="items" onclick="showView('items')">الأصناف والمخزون</button>
 <button type="button" data-view="inventory" onclick="showView('inventory')">جرد المخزون</button>
 <button type="button" data-view="production" onclick="showView('production')">التحميص والإنتاج</button><button type="button" data-view="mixing" onclick="showView('mixing')">تصنيع الخلطات</button><button type="button" data-view="expenses" onclick="showView('expenses')">المصروفات</button>
@@ -105,10 +105,10 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 </section>
 <section id="sales" class="view"><h1>المبيعات</h1><div class="box"><h3>ملخص المبيعات حسب الفترة</h3><div class="grid"><div><label>من تاريخ (يوم/شهر/سنة)</label><input id="salesFromDateDisplay" type="text" inputmode="numeric" dir="ltr" placeholder="DD/MM/YYYY" maxlength="10" oninput="formatSalesDateInput(this,'salesFromDate')" onchange="renderSalesTable()"><input id="salesFromDate" type="hidden"></div><div><label>إلى تاريخ (يوم/شهر/سنة)</label><input id="salesToDateDisplay" type="text" inputmode="numeric" dir="ltr" placeholder="DD/MM/YYYY" maxlength="10" oninput="formatSalesDateInput(this,'salesToDate')" onchange="renderSalesTable()"><input id="salesToDate" type="hidden"></div></div><div class="cards" style="margin-top:12px"><div class="card"><small>عدد الفواتير</small><strong id="salesInvoiceCount">0</strong></div><div class="card"><small>إجمالي المبيعات — ليرة سورية</small><strong id="salesTotalSyp">0</strong></div><div class="card"><small>إجمالي المبيعات — دولار</small><strong id="salesTotalUsd">0</strong></div><div class="card"><small>الكمية المباعة — كغ</small><strong id="salesTotalKg">0</strong></div></div><p class="muted">الملخص يتغير حسب الفترة المحددة، ويشمل جميع أنواع البيع.</p></div><div class="box"><h3>تسجيل فاتورة مبيعات</h3><div class="grid">
 <div><label>التاريخ</label><input id="sDate" type="date" lang="en-GB" dir="ltr"></div><div><label>رقم الفاتورة</label><input id="sNo"></div>
-<div><label>الزبون</label><input id="sPerson"></div><div><label>نوع البيع</label><select id="sType"><option>مفرق</option><option>جملة</option></select></div>
-<style>@media(max-width:600px){#saleLines .sale-line{grid-template-columns:1fr 1fr!important}#saleLines .sale-line>div:first-child{grid-column:1/-1}}</style><div id="saleLines" style="grid-column:1/-1"><div class="sale-line" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr auto;gap:7px;align-items:end"><div><label>الصنف</label><input class="sl-item"></div><div><label>الكمية</label><input class="sl-qty" type="number" min="0.001" step="any" oninput="calcSaleFormTotal()"></div><div><label>الوحدة</label><select class="sl-unit" onchange="toggleSalePackageWeight(this)"><option>كغ</option><option>ظرف</option></select></div><div class="sl-weight-wrap" style="display:none"><label>وزن الظرف غ</label><input class="sl-weight" type="number" min="0.001" step="any"></div><div><label>سعر الوحدة</label><input class="sl-price" type="number" min="0" step="any" oninput="calcSaleFormTotal()"></div><button type="button" class="light sl-remove" onclick="removeSaleLine(this)" style="display:none">حذف</button></div></div><div style="grid-column:1/-1"><button type="button" class="light" onclick="addSaleLine()">+ إضافة صنف آخر</button><strong id="saleFormTotal">الإجمالي: 0</strong></div>
+<div><label>الزبون</label><input id="sPerson" list="saleCustomersList"><datalist id="saleCustomersList"></datalist></div><div><label>مصدر البيع</label><select id="sDistributionTrip"><option value="">من مستودع المحمصة</option></select></div><div><label>نوع البيع</label><select id="sType"><option>مفرق</option><option>جملة</option></select></div>
+<style>@media(max-width:600px){#saleLines .sale-line{grid-template-columns:1fr 1fr!important}#saleLines .sale-line>div:first-child{grid-column:1/-1}}</style><datalist id="saleProductsList"></datalist><div id="saleLines" style="grid-column:1/-1"><div class="sale-line" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr auto;gap:7px;align-items:end"><div><label>الصنف</label><input class="sl-item" list="saleProductsList"></div><div><label>الكمية</label><input class="sl-qty" type="number" min="0.001" step="any" oninput="calcSaleFormTotal()"></div><div><label>الوحدة</label><select class="sl-unit" onchange="toggleSalePackageWeight(this)"><option>كغ</option><option>ظرف</option><option>علبة</option><option>كرتونة</option></select></div><div class="sl-weight-wrap" style="display:none"><label>وزن الظرف غ</label><input class="sl-weight" type="number" min="0.001" step="any"></div><div><label>سعر الوحدة</label><input class="sl-price" type="number" min="0" step="any" oninput="calcSaleFormTotal()"></div><button type="button" class="light sl-remove" onclick="removeSaleLine(this)" style="display:none">حذف</button></div></div><div style="grid-column:1/-1"><button type="button" class="light" onclick="addSaleLine()">+ إضافة صنف آخر</button><strong id="saleFormTotal">الإجمالي: 0</strong></div>
 <div><label>العملة</label><select id="sCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div>
-<div><label>المقبوض</label><input id="sPaid" type="number" min="0" value="0"></div>
+<div><label>سعر الدولار بتاريخ الفاتورة (ليرة قديمة)</label><input id="sExchangeRate" type="number" min="1" step="1" placeholder="مثال: 15500"></div><div><label>المقبوض</label><input id="sPaid" type="number" min="0" value="0"></div>
 <div><label>ملاحظات</label><input id="sNote"></div></div>
 <button class="action" onclick="addSale()">حفظ فاتورة البيع</button><div id="sMsg" class="notice"></div></div><div class="box"><h3>سجل فواتير المبيعات</h3><div class="grid" style="margin-bottom:12px"><div><label>بحث</label><input id="salesSearch" type="search" placeholder="رقم الفاتورة أو الزبون أو الصنف" oninput="renderSalesTable()"></div><div><label>العملة</label><select id="salesCurrencyFilter" onchange="renderSalesTable()"><option value="">كل العملات</option><option>ليرة سورية</option><option>دولار أمريكي</option></select></div><div><label>نوع البيع</label><select id="salesTypeFilter" onchange="renderSalesTable()"><option value="">الكل</option><option>مفرق</option><option>جملة</option></select></div></div><button class="light" type="button" onclick="exportSalesReport()">تصدير سجل المبيعات Excel (CSV)</button><div id="salesTable"></div></div>
 <div class="box"><h3>تحليل المبيعات التفصيلي</h3><p class="muted">اعرض ترتيب الأصناف الأكثر مبيعاً أو الزبائن حسب قيمة مشترياتهم، مع فصل كل عملة.</p>
@@ -164,6 +164,14 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 </div><button class="action" onclick="saveOpeningInventory()">حفظ الجرد</button>
 <button class="light" onclick="loadOpeningInventory()">تحديث القائمة</button><div id="invMsg" class="muted"></div></div>
 <div id="inventoryTable"></div></section>
+<section id="distribution" class="view">
+<h1>سيارة التوزيع</h1>
+<div class="notice">السيارة مستودع متنقل بعهدة مستمرة: عند إنهاء الجولة تبقى البضاعة المتبقية في السيارة، وتظهر تلقائياً في الجولة التالية. حمّل النواقص فقط من المحمصة؛ البيع ينقص رصيد السيارة، والمرتجع السليم يعيده للمحمصة، والتالف يُسجل كخسارة مخزون.</div>
+<div class="cards"><div class="card"><small>السيارة</small><strong id="distVehicleName">سيارة التوزيع</strong></div><div class="card"><small>حالة الجولة</small><strong id="distTripStatus">لا توجد جولة مفتوحة</strong></div><div class="card"><small>تاريخ الجولة</small><strong id="distTripDate">—</strong></div></div>
+<div class="box"><h3>إدارة الجولة</h3><div class="grid"><div><label>الجولة التي تعمل عليها</label><select id="distActiveTripSelect" onchange="renderDistribution()"><option value="">لا توجد جولة مفتوحة</option></select></div><div><label>تاريخ الجولة</label><input id="distTripDateInput" type="date" lang="en-GB" dir="ltr"></div><div><label>ملاحظات</label><input id="distTripNotes" placeholder="اختياري"></div></div><button class="action" id="distOpenTripBtn" type="button" onclick="openDistributionTrip()">فتح جولة جديدة</button> <button class="light" type="button" onclick="loadDistribution()">تحديث البيانات</button><div id="distMsg" class="muted" role="status"></div></div>
+<div class="box"><h3>سند تحميل السيارة من المحمصة</h3><p class="muted">أضف جميع الأصناف في سند واحد ثم احفظ مرة واحدة. تتحول الكميات إلى كيلو ويُخصم الإجمالي من مخزون المحمصة.</p><div class="grid"><div><label>الصنف</label><select id="distProduct"></select></div><div><label>وحدة التحميل</label><select id="distLoadUnit" onchange="toggleDistributionLoadUnit()"><option value="kg">كيلو</option><option value="sachet">ظرف</option><option value="box">علبة</option><option value="carton">كرتونة</option></select></div><div><label id="distLoadQtyLabel">الكمية بالكيلو</label><input id="distLoadQty" type="number" min="0.001" step="any" placeholder="أدخل الكمية" oninput="updateDistributionLoadPreview()"></div><div id="distSachetWeightWrap" style="display:none"><label>وزن الظرف بالغرام</label><input id="distSachetWeight" type="number" min="0.001" step="any" placeholder="مثال: 80" oninput="updateDistributionLoadPreview()"></div><div id="distBoxWeightWrap" style="display:none"><label>وزن العلبة بالغرام (يجب أن يكون أقل من الظرف)</label><input id="distBoxWeight" type="number" min="0.001" step="any" placeholder="مثال: 50" oninput="updateDistributionLoadPreview()"></div><div id="distCartonWeightWrap" style="display:none"><label>وزن الكرتونة الصافي بالكيلو</label><input id="distCartonWeight" type="number" min="0.001" step="any" placeholder="مثال: 8" oninput="updateDistributionLoadPreview()"></div><div><label>ملاحظات</label><input id="distLoadNotes" placeholder="اختياري"></div></div><div id="distLoadPreview" class="muted">الكمية المحوّلة إلى كيلو: —</div><button class="light" type="button" onclick="addDistributionLoadRow()">إضافة الصنف إلى السند</button><div id="distLoadDraftTable" style="margin-top:12px">لم تضف أصنافاً إلى سند التحميل بعد.</div><button class="action" type="button" onclick="saveDistributionLoadBatch()">حفظ سند التحميل بالكامل</button></div><div class="box"><h3>سند مرتجعات المحمصة / التالف</h3><p class="muted">أضف كل الأصناف الراجعة أو التالفة في سند واحد، ثم احفظ مرة واحدة. كل صنف يُسجل بحركته وكميته ووحدته بشكل مستقل داخل السند.</p><div class="grid"><div><label>الصنف</label><select id="distReturnProduct"></select></div><div><label>وحدة المرتجع / التالف</label><select id="distReturnUnit" onchange="toggleDistributionReturnUnit()"><option value="kg">كيلو</option><option value="sachet">ظرف</option><option value="box">علبة</option><option value="carton">كرتونة</option></select></div><div><label id="distReturnQtyLabel">الكمية بالكيلو</label><input id="distReturnQty" type="number" min="0.001" step="any" oninput="updateDistributionReturnPreview()"></div><div id="distReturnSachetWrap" style="display:none"><label>وزن الظرف بالغرام</label><input id="distReturnSachetWeight" type="number" min="0.001" step="any" placeholder="مثال: 80" oninput="updateDistributionReturnPreview()"></div><div id="distReturnBoxWrap" style="display:none"><label>وزن العلبة بالغرام (أقل من الظرف)</label><input id="distReturnBoxWeight" type="number" min="0.001" step="any" placeholder="مثال: 50" oninput="updateDistributionReturnPreview()"></div><div id="distReturnCartonWrap" style="display:none"><label>وزن الكرتونة الصافي بالكيلو</label><input id="distReturnCartonWeight" type="number" min="0.001" step="any" placeholder="مثال: 8" oninput="updateDistributionReturnPreview()"></div><div><label>نوع الحركة</label><select id="distReturnType"><option value="return">إرجاع سليم للمحمصة</option><option value="damage">تالف من عهدة السيارة</option></select></div></div><div id="distReturnPreview" class="muted">ما يعادل: —</div><button class="light" type="button" onclick="addDistributionReturnRow()">إضافة الصنف إلى السند</button><div id="distReturnDraftTable" style="margin-top:12px">لم تضف أصنافاً إلى سند المرتجعات بعد.</div><button class="action" type="button" onclick="saveDistributionReturnBatch()">حفظ سند المرتجعات بالكامل</button></div>
+<div class="box"><h3>ملخص الجولة المالي والكمي</h3><div id="distTripSummary" class="muted">افتح جولة لعرض ملخصها.</div></div><div class="box"><h3>تقرير أرباح السيارة الإجمالي</h3><div id="distVehicleProfit"></div></div><div class="box"><h3>مخزون السيارة الحالي</h3><div id="distStockTable"></div></div><div class="box"><h3>سجل الجولة</h3><div id="distMovementTable"></div></div><div class="box"><h3>الجولات السابقة</h3><div id="distTripsTable"></div><h3>تقارير الجولات المغلقة</h3><div id="distClosedTripReports"></div></div>
+</section>
 <section id="production" class="view"><h1>التحميص والإنتاج والتعبئة</h1><div class="box production-hero"><h2>إدارة تشغيلات التحميص</h2><p>سجّل وزن الخام والناتج وتكاليف التشغيل. يحسب النظام تكلفة الكيلو المحمّص تلقائياً، ويحدّث رصيد الصنف نفسه بعد اعتماد التشغيلة.</p></div><div id="productionStats" class="production-stats"></div><div class="box production-form"><h3 class="production-section-title">بيانات التشغيلة</h3><div class="grid">
 <div><label>تاريخ الإنتاج</label><input id="rDate" type="date" lang="en-GB" dir="ltr"></div><div><label>رقم التشغيلة</label><input id="rNo" value="يُنشأ تلقائياً عند الحفظ" readonly><small class="muted">يُمنح رقم متسلسل تلقائياً بعد اعتماد التشغيلة.</small></div>
 <div><label>الصنف الخام</label><select id="rRaw" onchange="updateProductionPreview()"><option value="">اختر الصنف الخام</option></select></div>
@@ -2157,6 +2165,341 @@ document.getElementById('saveSettingsBtn')?.addEventListener('click',function(){
  saveSettings();
 });
 checkMazajSession();
+let distributionVehicle=null,distributionTrips=[],distributionMovements=[];
+function distributionMsg(t){const e=$('distMsg');if(e)e.textContent=t||'';}
+async function ensureDistributionVehicle(){
+ const {data:{user},error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!user)throw new Error('انتهت جلسة الدخول.');
+ const q=await supabaseClient.from('distribution_vehicles').select('*').eq('user_id',user.id).eq('is_active',true).order('created_at').limit(1);if(q.error)throw q.error;if(q.data?.length)return q.data[0];
+ const z=await supabaseClient.from('distribution_vehicles').insert({user_id:user.id,name:'سيارة التوزيع',is_active:true}).select('*').single();if(z.error)throw z.error;return z.data;
+}
+async function loadDistribution(skipCloudLoad=false){
+ try{distributionMsg('جارٍ تحميل البيانات...');
+  if(!skipCloudLoad)await loadCloudData();
+  distributionVehicle=await ensureDistributionVehicle();
+ let allTrips=[],tripOffset=0;
+  while(true){const a=await supabaseClient.from('distribution_trips').select('*').eq('vehicle_id',distributionVehicle.id).order('trip_date',{ascending:false}).range(tripOffset,tripOffset+499);if(a.error)throw a.error;const page=a.data||[];allTrips.push(...page);if(page.length<500)break;tripOffset+=500;}
+  const ids=new Set(allTrips.map(x=>String(x.id)));let allMoves=[],offset=0;
+  while(true){const b=await supabaseClient.from('distribution_stock_movements').select('*').order('created_at',{ascending:false}).range(offset,offset+999);if(b.error)throw b.error;const page=b.data||[];allMoves.push(...page);if(page.length<1000)break;offset+=1000;}
+  distributionTrips=allTrips;distributionMovements=allMoves.filter(x=>ids.has(String(x.trip_id)));distributionMovementsCache=allMoves;renderDistribution();distributionMsg('تم تحديث بيانات السيارة.');
+ }catch(e){distributionMsg('تعذر تحميل بيانات السيارة: '+e.message);}
+}
+function activeDistributionTrip(){const open=distributionTrips.filter(x=>x.status==='open'),selected=$('distActiveTripSelect')?.value;return open.find(x=>String(x.id)===String(selected))||open[0]||null;}
+async function openDistributionTrip(){
+ if(activeDistributionTrip()){distributionMsg('هناك جولة مفتوحة بالفعل.');return;}
+ try{
+  if(!distributionVehicle)distributionVehicle=await ensureDistributionVehicle();
+  if(!cloudItems.length)await loadCloudData();
+  if(!cloudItems.length)throw new Error('لم تصل قائمة الأصناف من السحابة بعد. اضغط تحديث البيانات ثم حاول مجدداً.');
+  const {data:{user},error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!user)throw new Error('انتهت جلسة الدخول.');
+ const z=await supabaseClient.from('distribution_trips').insert({user_id:user.id,vehicle_id:distributionVehicle.id,trip_date:$('distTripDateInput').value||new Date().toISOString().slice(0,10),status:'open',notes:$('distTripNotes').value.trim()||null}).select('*').single();if(z.error)throw z.error;distributionTrips.unshift(z.data);renderDistribution();distributionMsg('تم فتح جولة التوزيع.');
+ }catch(e){distributionMsg('تعذر فتح الجولة: '+e.message);}
+}
+function distributionVehicleMovementsForTrip(tid){const trip=distributionTrips.find(x=>String(x.id)===String(tid));if(!trip)return [];const ids=new Set(distributionTrips.filter(x=>String(x.vehicle_id)===String(trip.vehicle_id)).map(x=>String(x.id)));return distributionMovements.filter(m=>ids.has(String(m.trip_id)));}
+function distributionStockForTrip(tid,pid){return distributionVehicleMovementsForTrip(tid).filter(m=>String(m.product_id)===String(pid)).reduce((n,m)=>n+(m.movement_type==='load'?1:-1)*Number(m.quantity||0),0);}
+function distributionVehicleUnitStock(tid,pid,unit){return distributionVehicleMovementsForTrip(tid).filter(m=>String(m.product_id)===String(pid)&&(m.movement_unit||'kg')===unit).reduce((n,m)=>n+(m.movement_type==='load'?1:-1)*Number(m.unit_quantity||m.quantity||0),0);}
+function distributionUnitToKg(unit,count,sachetG,boxG,cartonKg){if(!Number.isFinite(count)||count<=0)return NaN;if(unit==='kg')return count;if(unit==='sachet')return sachetG>0?count*sachetG/1000:NaN;if(unit==='box')return sachetG>0&&boxG>0&&boxG<sachetG?count*boxG/1000:NaN;if(unit==='carton')return cartonKg>0?count*cartonKg:NaN;return NaN;}
+function distributionUnitName(unit){return {kg:'كيلو',sachet:'ظرف',box:'علبة',carton:'كرتونة'}[unit]||'كيلو';}
+function toggleDistributionReturnUnit(){const u=$('distReturnUnit').value;$('distReturnSachetWrap').style.display=['sachet','box'].includes(u)?'block':'none';$('distReturnBoxWrap').style.display=u==='box'?'block':'none';$('distReturnCartonWrap').style.display=u==='carton'?'block':'none';$('distReturnQtyLabel').textContent=u==='kg'?'الكمية بالكيلو':u==='carton'?'عدد الكراتين':'عدد '+(u==='sachet'?'الظروف':'العلب');updateDistributionReturnPreview();}
+function updateDistributionReturnPreview(){const u=$('distReturnUnit').value,n=Number($('distReturnQty').value),kg=distributionUnitToKg(u,n,Number($('distReturnSachetWeight').value),Number($('distReturnBoxWeight').value),Number($('distReturnCartonWeight').value));$('distReturnPreview').textContent='ما يعادل: '+(Number.isFinite(kg)?kg.toFixed(3)+' كغ':'أدخل الأوزان الصحيحة للوحدة.');}
+async function writeDistributionMovement(type,pid,qty,notes,unitMeta={}){
+ const trip=activeDistributionTrip();if(!trip){distributionMsg('افتح جولة قبل تسجيل الحركة.');return;}
+ try{const {data:{user},error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!user)throw new Error('انتهت جلسة الدخول.');
+ const z=await supabaseClient.from('distribution_stock_movements').insert({user_id:user.id,trip_id:trip.id,product_id:pid,movement_type:type,quantity:qty,notes:notes||null,movement_unit:unitMeta.movement_unit||'kg',unit_quantity:unitMeta.unit_quantity||qty,package_weight_g:unitMeta.package_weight_g||null,box_weight_g:unitMeta.box_weight_g||null,carton_weight_kg:unitMeta.carton_weight_kg||null});if(z.error)throw z.error;
+ await loadDistribution();await loadCloudData();renderAll();distributionMsg(type==='load'?'تم تحميل البضاعة إلى السيارة.':type==='return'?'تم إرجاع الكمية السليمة إلى المحمصة.':'تم تسجيل التالف.');return true;
+ }catch(e){distributionMsg('لم تُسجل الحركة: '+e.message);return false;}
+}
+function toggleDistributionLoadUnit(){
+ const unit=$('distLoadUnit').value;
+ $('distSachetWeightWrap').style.display=['sachet','box'].includes(unit)?'block':'none';
+ $('distBoxWeightWrap').style.display=unit==='box'?'block':'none';
+ $('distCartonWeightWrap').style.display=unit==='carton'?'block':'none';
+ $('distLoadQtyLabel').textContent=unit==='kg'?'الكمية بالكيلو':unit==='carton'?'عدد الكراتين':'عدد '+(unit==='sachet'?'الظروف':'العلب');
+ updateDistributionLoadPreview();
+}
+function distributionLoadKg(){
+ const unit=$('distLoadUnit').value,count=Number($('distLoadQty').value);
+ if(!Number.isFinite(count)||count<=0)return NaN;
+ if(unit==='kg')return count;
+ if(unit==='carton'){const w=Number($('distCartonWeight').value);return w>0?count*w:NaN;}
+ const sachet=Number($('distSachetWeight').value);if(!(sachet>0))return NaN;
+ if(unit==='sachet')return count*sachet/1000;
+ const box=Number($('distBoxWeight').value);if(!(box>0)||box>=sachet)return NaN;
+ return count*box/1000;
+}
+function updateDistributionLoadPreview(){const kg=distributionLoadKg(),e=$('distLoadPreview');if(e)e.textContent='الكمية المحوّلة إلى كيلو: '+(Number.isFinite(kg)?kg.toFixed(3)+' كغ':'أدخل الوزن الصحيح للوحدة.');}
+let distributionLoadDraft=[],distributionReturnDraft=[];
+function addDistributionLoadRow(){
+ const pid=$('distProduct').value,qty=Number($('distLoadQty').value),kg=distributionLoadKg(),unit=$('distLoadUnit').value,p=cloudItems.find(x=>String(x.id)===String(pid));
+ if(!pid||!p||!Number.isFinite(qty)||qty<=0||!Number.isFinite(kg)||kg<=0){distributionMsg('اختر الصنف وأدخل الكمية والوزن الصحيح.');return;}
+ const op=openingInventory.filter(x=>String(x.product_id)===String(pid)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null,available=getCurrentItemStock(p,op),already=distributionLoadDraft.filter(x=>x.product_id===pid).reduce((n,x)=>n+x.quantity,0);
+ if(already+kg>available+1e-6){distributionMsg('المخزون غير كافٍ للصنف '+p.name+'. المتوفر '+Math.max(0,available-already).toFixed(3)+' كغ.');return;}
+ const wn=unit==='kg'?'':unit==='carton'?'، '+$('distCartonWeight').value+' كغ للكرتونة':unit==='box'?'، وزن الظرف '+$('distSachetWeight').value+' غ والعلبة '+$('distBoxWeight').value+' غ':'، '+$('distSachetWeight').value+' غ للظرف',label={kg:'كغ',sachet:'ظرف',box:'علبة',carton:'كرتونة'}[unit];
+ distributionLoadDraft.push({product_id:pid,quantity:kg,movement_unit:unit,unit_quantity:qty,package_weight_g:unit==='sachet'||unit==='box'?Number($('distSachetWeight').value)||null:null,box_weight_g:unit==='box'?Number($('distBoxWeight').value)||null:null,carton_weight_kg:unit==='carton'?Number($('distCartonWeight').value)||null:null,unit_label:label,notes:'تحميل '+qty+' '+label+wn+' = '+kg.toFixed(3)+' كغ'+($('distLoadNotes').value.trim()?' | '+$('distLoadNotes').value.trim():'')});
+ renderDistributionLoadDraft();$('distLoadQty').value='';$('distLoadNotes').value='';updateDistributionLoadPreview();
+}
+function removeDistributionLoadRow(i){distributionLoadDraft.splice(i,1);renderDistributionLoadDraft();}
+function renderDistributionLoadDraft(){const e=$('distLoadDraftTable');if(!e)return;e.innerHTML=distributionLoadDraft.length?'<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>الكمية حسب الوحدة والوزن</th><th>إجراء</th></tr></thead><tbody>'+distributionLoadDraft.map((x,i)=>'<tr><td>'+esc(cloudItems.find(p=>String(p.id)===String(x.product_id))?.name||'—')+'</td><td>'+x.unit_quantity+' '+x.unit_label+' ('+x.quantity.toFixed(3)+' كغ)</td><td><button class="light" type="button" onclick="removeDistributionLoadRow('+i+')">حذف</button></td></tr>').join('')+'</tbody></table></div><p><b>إجمالي السند: '+distributionLoadDraft.reduce((n,x)=>n+x.quantity,0).toFixed(3)+' كغ</b></p>':'لم تضف أصنافاً إلى سند التحميل بعد.';}
+async function saveDistributionLoadBatch(){
+ const trip=activeDistributionTrip();if(!trip){distributionMsg('افتح جولة قبل التحميل.');return;}if(!distributionLoadDraft.length){distributionMsg('أضف صنفاً واحداً على الأقل إلى سند التحميل.');return;}
+ try{const {data:{user},error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!user)throw new Error('انتهت جلسة الدخول.');
+ const batchId=crypto.randomUUID(),rows=distributionLoadDraft.map(x=>({user_id:user.id,trip_id:trip.id,product_id:x.product_id,movement_type:'load',quantity:x.quantity,notes:x.notes,load_batch_id:batchId,movement_unit:x.movement_unit,unit_quantity:x.unit_quantity,package_weight_g:x.package_weight_g,box_weight_g:x.box_weight_g,carton_weight_kg:x.carton_weight_kg}));
+ const z=await supabaseClient.from('distribution_stock_movements').insert(rows);if(z.error)throw z.error;
+ distributionLoadDraft=[];renderDistributionLoadDraft();await loadDistribution();await loadCloudData();renderAll();distributionMsg('تم حفظ سند تحميل واحد يضم '+rows.length+' أصناف.');
+ }catch(e){distributionMsg('لم يُحفظ سند التحميل: '+e.message);}
+}
+function addDistributionReturnRow(){
+ const pid=$('distReturnProduct').value,qty=Number($('distReturnQty').value),unit=$('distReturnUnit').value,type=$('distReturnType').value,trip=activeDistributionTrip(),sachet=Number($('distReturnSachetWeight').value),box=Number($('distReturnBoxWeight').value),carton=Number($('distReturnCartonWeight').value),kg=distributionUnitToKg(unit,qty,sachet,box,carton);
+ if(!trip){distributionMsg('لا توجد جولة مفتوحة.');return;}if(!pid||!Number.isFinite(kg)||kg<=0){distributionMsg('اختر الصنف وأدخل الكمية والأوزان الصحيحة.');return;}
+ const available=distributionStockForTrip(trip.id,pid),draftKg=distributionReturnDraft.filter(x=>String(x.product_id)===String(pid)).reduce((n,x)=>n+x.quantity,0);
+ if(draftKg+kg>available+1e-6){distributionMsg('إجمالي الكمية المضافة للسند أكبر من رصيد السيارة ('+available.toFixed(3)+' كغ).');return;}
+ const availableUnits=distributionVehicleUnitStock(trip.id,pid,unit);
+ const draftUnits=distributionReturnDraft.filter(x=>String(x.product_id)===String(pid)&&x.movement_unit===unit).reduce((n,x)=>n+x.unit_quantity,0);
+ if(availableUnits>1e-6&&qty+draftUnits>availableUnits+1e-6){distributionMsg('المتوفر من هذا الصنف بوحدة '+distributionUnitName(unit)+' هو '+availableUnits+'. راجع مجموع السند.');return;}
+ const p=cloudItems.find(x=>String(x.id)===String(pid));
+ distributionReturnDraft.push({product_id:pid,product_name:p?.name||'—',movement_type:type,quantity:kg,movement_unit:unit,unit_quantity:qty,unit_label:distributionUnitName(unit),package_weight_g:['sachet','box'].includes(unit)?sachet:null,box_weight_g:unit==='box'?box:null,carton_weight_kg:unit==='carton'?carton:null});
+ renderDistributionReturnDraft();$('distReturnQty').value='';updateDistributionReturnPreview();distributionMsg('أُضيف الصنف إلى سند المرتجعات. أضف بقية الأصناف ثم احفظ السند مرة واحدة.');
+}
+function removeDistributionReturnRow(i){distributionReturnDraft.splice(i,1);renderDistributionReturnDraft();}
+function renderDistributionReturnDraft(){
+ const e=$('distReturnDraftTable');if(!e)return;
+ e.innerHTML=distributionReturnDraft.length?'<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>النوع</th><th>الكمية</th><th>إجراء</th></tr></thead><tbody>'+distributionReturnDraft.map((x,i)=>'<tr><td>'+esc(x.product_name)+'</td><td>'+(x.movement_type==='return'?'سليم للمحمصة':'تالف')+'</td><td>'+x.unit_quantity+' '+x.unit_label+' ('+x.quantity.toFixed(3)+' كغ)</td><td><button class="light" type="button" onclick="removeDistributionReturnRow('+i+')">حذف</button></td></tr>').join('')+'</tbody></table></div><p><b>إجمالي السند: '+distributionReturnDraft.reduce((n,x)=>n+x.quantity,0).toFixed(3)+' كغ — '+distributionReturnDraft.length+' أصناف</b></p>':'لم تضف أصنافاً إلى سند المرتجعات بعد.';
+}
+async function saveDistributionReturnBatch(){
+ const trip=activeDistributionTrip();if(!trip){distributionMsg('افتح جولة قبل تسجيل المرتجعات.');return;}if(!distributionReturnDraft.length){distributionMsg('أضف صنفاً واحداً على الأقل إلى سند المرتجعات.');return;}
+ try{
+  const {data:{user},error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!user)throw new Error('انتهت جلسة الدخول.');
+  const batchId=crypto.randomUUID(),rows=distributionReturnDraft.map(x=>({user_id:user.id,trip_id:trip.id,product_id:x.product_id,movement_type:x.movement_type,quantity:x.quantity,notes:x.movement_type==='return'?'سند مرتجعات موحّد — إرجاع سليم للمحمصة':'سند مرتجعات موحّد — تالف من عهدة السيارة',return_batch_id:batchId,movement_unit:x.movement_unit,unit_quantity:x.unit_quantity,package_weight_g:x.package_weight_g,box_weight_g:x.box_weight_g,carton_weight_kg:x.carton_weight_kg}));
+  const z=await supabaseClient.from('distribution_stock_movements').insert(rows);if(z.error)throw z.error;
+  const count=distributionReturnDraft.length;distributionReturnDraft=[];renderDistributionReturnDraft();await loadDistribution();await loadCloudData();renderAll();distributionMsg('تم حفظ سند مرتجعات واحد يضم '+count+' أصناف.');
+ }catch(e){distributionMsg('لم يُحفظ سند المرتجعات: '+e.message);}
+}
+async function reopenDistributionTrip(id){
+ if(activeDistributionTrip()){distributionMsg('أغلق الجولة المفتوحة أولاً قبل إعادة فتح جولة سابقة.');return;}
+ const trip=distributionTrips.find(x=>String(x.id)===String(id));
+ if(!trip||trip.status!=='closed'){distributionMsg('الجولة غير موجودة أو ليست مغلقة.');return;}
+ if(!confirm('إعادة فتح الجولة؟ ستتمكن بعدها من تعديل أو حذف فواتير السيارة، ويجب إغلاقها مجدداً بعد المطابقة.'))return;
+ const z=await supabaseClient.from('distribution_trips').update({status:'open',closed_at:null}).eq('id',id).eq('status','closed').select('id');
+ if(z.error||!z.data?.length){distributionMsg('تعذر إعادة فتح الجولة: '+(z.error?.message||'لم يتم تحديث السجل.'));return;}
+ await loadDistribution();distributionMsg('تمت إعادة فتح الجولة؛ راجع الكميات ثم أغلقها بعد المطابقة.');
+}
+async function closeDistributionTrip(id){
+ try{
+  if(!confirm('تأكيد إنهاء الجولة؟ ستُحفظ مبيعاتها وتقريرها، وتبقى كل البضاعة المتبقية ضمن عهدة السيارة للجولة القادمة.'))return;
+  const {error}=await supabaseClient.rpc('close_distribution_trip',{p_trip_id:id});
+  if(error)throw error;
+  await loadDistribution();
+  distributionMsg('تم إنهاء الجولة وإغلاقها بنجاح.');
+ }catch(e){distributionMsg('تعذر إنهاء الجولة: '+(e.message||'حدّث بيانات السيارة وراجع أرصدتها ثم حاول مجدداً.'));}
+}
+async function editDistributionMovement(id){
+ const m=distributionMovements.find(x=>String(x.id)===String(id));if(!m)return;
+ if(m.movement_type==='sale'){alert('تعديل البيع يتم من فاتورة البيع نفسها حتى تبقى حسابات الزبون والمخزون والأرباح متطابقة.');return;}
+ const unit=m.movement_unit||'kg',oldCount=Number(m.unit_quantity||m.quantity||0),raw=prompt('الكمية الجديدة بوحدة '+distributionUnitName(unit)+':',String(oldCount));if(raw===null)return;const count=Number(raw),qty=distributionUnitToKg(unit,count,Number(m.package_weight_g),Number(m.box_weight_g),Number(m.carton_weight_kg));if(!Number.isFinite(qty)||qty<=0){alert('أدخل كمية صحيحة وتأكد من أوزان الوحدة.');return;}
+ const notes=prompt('ملاحظات الحركة:',m.notes||'');if(notes===null)return;if(!confirm('تأكيد تعديل الحركة؟ سيتم تحديث العدد والوحدة والوزن معاً.'))return;
+ try{const {error}=await supabaseClient.from('distribution_stock_movements').update({quantity:qty,unit_quantity:count,notes:notes.trim()||null}).eq('id',id);if(error)throw error;await loadDistribution();await loadCloudData();renderAll();distributionMsg('تم تعديل الحركة مع الحفاظ على عدد الوحدات.');}catch(e){alert('تعذر التعديل: '+e.message+' قد تكون الكمية ستجعل رصيد السيارة سالباً أو الجولة مغلقة.');}
+}
+async function deleteDistributionMovement(id){
+ const m=distributionMovements.find(x=>String(x.id)===String(id));if(!m)return;if(m.movement_type==='sale'){alert('احذف أو عدّل فاتورة البيع من قسم المبيعات، وليس من سجل السيارة.');return;}
+ if(!confirm('تأكيد حذف الحركة؟ سيعاد احتساب رصيد السيارة والتكلفة.'))return;
+ try{const {error}=await supabaseClient.from('distribution_stock_movements').delete().eq('id',id);if(error)throw error;await loadDistribution();await loadCloudData();renderAll();distributionMsg('تم حذف الحركة.');}catch(e){alert('تعذر الحذف: '+e.message+' قد تكون الحركة استُهلكت ببيع أو أن الجولة مغلقة.');}
+}
+async function editDistributionTrip(id){
+ const t=distributionTrips.find(x=>String(x.id)===String(id));if(!t)return;const date=prompt('تاريخ الجولة YYYY-MM-DD:',t.trip_date);if(date===null)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){alert('صيغة التاريخ غير صحيحة.');return;}
+ const notes=prompt('ملاحظات الجولة:',t.notes||'');if(notes===null)return;try{const {error}=await supabaseClient.from('distribution_trips').update({trip_date:date,notes:notes.trim()||null}).eq('id',id);if(error)throw error;await loadDistribution();distributionMsg('تم تعديل بيانات الجولة.');}catch(e){alert('تعذر تعديل الجولة: '+e.message);}
+}
+async function deleteDistributionTrip(id){
+ const hasMoves=distributionMovements.some(m=>String(m.trip_id)===String(id)),hasSales=cloudSalesInvoices.some(s=>String(s.distribution_trip_id)===String(id));
+ if(hasMoves||hasSales){alert('لا يمكن حذف جولة فيها حركات أو فواتير؛ حفاظاً على سجل المخزون والمبيعات.');return;}
+ if(!confirm('حذف الجولة الفارغة نهائياً؟'))return;try{const {error}=await supabaseClient.from('distribution_trips').delete().eq('id',id);if(error)throw error;await loadDistribution();distributionMsg('تم حذف الجولة الفارغة.');}catch(e){alert('تعذر حذف الجولة: '+e.message);}
+}
+function renderDistributionMovementRows(logs,trip){
+ const groups=[],batchMap=new Map();
+ logs.forEach(m=>{
+  const key=m.movement_type==='load'&&m.load_batch_id?'load:'+m.load_batch_id:(m.return_batch_id?'return:'+m.return_batch_id:'row:'+m.id);
+  let g=batchMap.get(key);
+  if(!g){g={batch:key.startsWith('load:')||key.startsWith('return:'),batchType:key.startsWith('load:')?'load':key.startsWith('return:')?'return':null,movement_type:m.movement_type,created_at:m.created_at,items:[],quantity:0};groups.push(g);batchMap.set(key,g);}
+  g.items.push(m);g.quantity+=Number(m.quantity||0);
+ });
+ const labels={load:'تحميل',return:'إرجاع للمحمصة',damage:'تالف',sale:'بيع'};
+ return groups.map(g=>{
+  const detail=g.items.map(m=>{
+   const name=esc(cloudItems.find(p=>String(p.id)===String(m.product_id))?.name||'—');
+   const controls=m.movement_type==='sale'?'من فاتورة البيع':trip.status==='open'?'<button class="light" type="button" onclick="editDistributionMovement(\''+m.id+'\')">تعديل</button> <button class="light" type="button" onclick="deleteDistributionMovement(\''+m.id+'\')">حذف</button>':'—';
+   return '<div>'+name+' — '+Number(m.unit_quantity||m.quantity).toLocaleString('ar-SY')+' '+distributionUnitName(m.movement_unit||'kg')+' ('+Number(m.quantity).toFixed(3)+' كغ) — '+(m.movement_type==='return'?'سليم للمحمصة':m.movement_type==='damage'?'تالف':'')+' <span class="muted">'+controls+'</span></div>';
+  }).join('');
+  return '<tr><td>'+new Date(g.created_at).toLocaleString('ar-SY')+'</td><td>'+detail+'</td><td>'+(g.batchType==='load'?'سند تحميل موحّد':g.batchType==='return'?'سند مرتجعات موحّد':labels[g.movement_type])+'</td><td>'+g.quantity.toFixed(3)+' كغ</td></tr>';
+ }).join('');
+}
+
+
+function renderDistributionTripProfit(trip,vehicleWide=false){
+ const tripIds=new Set(vehicleWide?distributionTrips.map(x=>String(x.id)):[String(trip.id)]);
+ const invoices=cloudSalesInvoices.filter(inv=>tripIds.has(String(inv.distribution_trip_id)));
+ const costCache=new Map(),warnings=new Set(),currencies=['ليرة سورية','دولار أمريكي'];
+ const rows=currencies.map(currency=>({currency,sales:0,collected:0,cost:0,unpriced:0,foreign:0,count:0}));
+ for(const inv of invoices){
+  const cur=normalizeInventoryCurrency(inv.currency),row=rows.find(x=>x.currency===cur);
+  if(!row){warnings.add('عملة فاتورة غير معروفة: '+String(inv.currency||'—'));continue;}
+  row.sales+=Number(inv.total??inv.total_amount??0);row.collected+=cloudCustomerPaymentAllocations.filter(a=>String(a.invoice_id)===String(inv.id)).reduce((n,a)=>n+Number(a.amount||0),0);row.count++;
+  const lines=cloudSales.filter(x=>String(x.id)===String(inv.id)&&x.productId);
+  if(!lines.length){warnings.add('الفاتورة '+String(inv.invoice_no||inv.id)+' بلا تفاصيل أصناف.');row.unpriced++;continue;}
+  for(const line of lines){
+   const key=String(line.productId);
+   if(!costCache.has(key)){const p=cloudItems.find(x=>String(x.id)===key);costCache.set(key,p?getInventoryValuation(p).salesCostsByItem||{}:{});}
+   const cost=costCache.get(key)[String(line.itemId)];
+   if(!cost){row.unpriced++;continue;}
+   row.unpriced+=Number(cost.unpricedQty||0);
+   const rate=Number(inv.exchange_rate||0);
+   row.cost+=Number(cost.components?.[cur]||0);
+   for(const [source,value] of Object.entries(cost.components||{})){
+    if(source===cur)continue;
+    if(rate>0&&source==='دولار أمريكي'&&cur==='ليرة سورية')row.cost+=Number(value||0)*rate;
+    else if(rate>0&&source==='ليرة سورية'&&cur==='دولار أمريكي')row.cost+=Number(value||0)/rate;
+    else row.foreign+=Number(value||0);
+   }
+  }
+ }
+ const damage={'ليرة سورية':0,'دولار أمريكي':0};let unpricedDamage=false;
+ for(const p of cloudItems){const val=getInventoryValuation(p);for(const tripId of tripIds){const byTrip=val.distributionDamageByTrip?.[tripId];if(byTrip)currencies.forEach(cur=>damage[cur]+=Number(byTrip[cur]||0));if(Number(val.uncostedDistributionDamageByTrip?.[tripId]||0)>0)unpricedDamage=true;}}
+ const cards=rows.filter(x=>x.count||x.sales).map(x=>{
+  const complete=x.unpriced<=0.000001&&x.foreign<=0.000001,gross=x.sales-x.cost;
+  if(!complete)warnings.add('تكلفة بعض فواتير '+x.currency+' غير مكتملة؛ الربح المعروض غير نهائي.');
+  return '<div class="card"><small>الربح الإجمالي — '+x.currency+'</small><strong>'+profitMoney(gross)+'</strong><small>المبيعات: '+profitMoney(x.sales)+' · تكلفة البضاعة: '+profitMoney(x.cost)+'</small><small>المقبوض المخصص: '+profitMoney(x.collected)+' · المتبقي: '+profitMoney(Math.max(0,x.sales-x.collected))+'</small><small>الهامش: '+(x.sales>0?(gross/x.sales*100).toFixed(2):'0.00')+'% · الفواتير: '+x.count+'</small></div>';
+ }).join('');
+ const damageHtml=currencies.some(cur=>damage[cur]>0)?'<p class="muted">تكلفة التالف المنسوبة لهذه الجولة: '+currencies.filter(cur=>damage[cur]>0).map(cur=>cur+': '+profitMoney(damage[cur])).join(' — ')+'</p>':'<p class="muted">لا توجد تكلفة تالف مسجلة لهذه الجولة.</p>';
+ if(unpricedDamage)warnings.add('يوجد تالف غير مسعّر في سجلات المخزون؛ لم يُخصم من نتيجة الجولة.');
+ return '<div class="box" style="margin-top:14px"><h3 style="margin-top:0">'+(vehicleWide?'ربح السيارة الإجمالي حسب العملة':'ربح الجولة حسب العملة')+'</h3>'+(cards?'<div class="cards">'+cards+'</div>':'<p class="muted">لا توجد فواتير مبيعات مرتبطة بهذه الجولة بعد.</p>')+damageHtml+'<p class="muted">الربح الإجمالي = المبيعات − تكلفة البضاعة FIFO. تكلفة التالف معروضة منفصلة بعملة طبقة المخزون، ولا تُطرح من الربح بعملة أخرى دون سعر صرف موثّق. لا تُنسب الدفعات غير المخصصة ولا المصروفات العامة للجولة.</p>'+(warnings.size?'<div class="notice">'+[...warnings].map(esc).join('؛ ')+'</div>':'')+'</div>';
+}
+function renderDistribution(){
+ if(!distributionVehicle)return;$('distVehicleName').textContent=distributionVehicle.name;
+ const tripSelect=$('distActiveTripSelect'),openTrips=distributionTrips.filter(x=>x.status==='open'),keepTrip=tripSelect?.value;
+ if(tripSelect){tripSelect.innerHTML=openTrips.map(x=>'<option value="'+esc(x.id)+'">جولة '+esc(x.trip_date)+' — '+esc(x.id.slice(0,8))+'</option>').join('');if(openTrips.some(x=>String(x.id)===String(keepTrip)))tripSelect.value=keepTrip;else if(openTrips.length)tripSelect.value=openTrips[0].id;}
+ const t=activeDistributionTrip();$('distTripStatus').textContent=t?'مفتوحة':'لا توجد جولة مفتوحة';$('distTripDate').textContent=t?.trip_date||'—';$('distOpenTripBtn').disabled=!!t;
+ const opts='<option value="">اختر الصنف</option>'+cloudItems.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' ('+esc(p.unit||'كغ')+')</option>').join('');$('distProduct').innerHTML=opts;$('distReturnProduct').innerHTML=opts;
+ if(t){const byProduct={};distributionMovements.forEach(m=>{const k=String(m.product_id),u=m.movement_unit||'kg',uq=Number(m.unit_quantity||m.quantity||0),sign=m.movement_type==='load'?1:-1;if(!byProduct[k])byProduct[k]={kg:0,units:{kg:0,sachet:0,box:0,carton:0}};byProduct[k].kg+=sign*Number(m.quantity||0);byProduct[k].units[u]=(byProduct[k].units[u]||0)+sign*uq;});
+ const fmt=n=>Math.max(0,n).toLocaleString('ar-SY',{maximumFractionDigits:3});
+ const rows=Object.entries(byProduct).filter(([id,v])=>v.kg>0.000001).map(([id,v])=>{const p=cloudItems.find(x=>String(x.id)===id),kg=v.units.kg||0,sachets=Math.max(0,v.units.sachet||0),fullParcels=Math.floor((sachets+1e-8)/12),looseSachets=Math.max(0,sachets-fullParcels*12),boxes=v.units.box||0,cartons=v.units.carton||0;return '<tr><td>'+esc(p?.name||'—')+'</td><td><b>'+fmt(kg)+'</b> كغ</td><td><b>'+fmt(sachets)+'</b> ظرف</td><td><b>'+fmt(fullParcels)+'</b> طرد</td><td><b>'+fmt(looseSachets)+'</b> ظرف متبقٍ</td><td>'+fmt(boxes)+' علبة</td><td>'+fmt(cartons)+' كرتونة</td><td>'+v.kg.toFixed(3)+' كغ</td></tr>';});
+ $('distStockTable').innerHTML=rows.length?'<div class="tablewrap"><table><thead><tr><th>الصنف</th><th>رصيد الكيلو</th><th>عدد الظروف</th><th>الطرود (12 ظرف)</th><th>ظروف خارج الطرد</th><th>العلب</th><th>الكرتونات</th><th>إجمالي الوزن المكافئ</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div><p class="muted">كل 12 ظرفاً تُحسب طرداً واحداً، ويظهر المتبقي من الظروف بشكل مستقل. رصيد الكيلو يبقى منفصلاً عن رصيد الظروف.</p>':'السيارة فارغة حالياً.';
+ const tripMoves=distributionMovements.filter(m=>String(m.trip_id)===String(t.id));
+ const movementTotal=type=>tripMoves.filter(m=>m.movement_type===type).reduce((n,m)=>n+Number(m.quantity||0),0);
+ const tripInvoices=cloudSalesInvoices.filter(x=>String(x.distribution_trip_id)===String(t.id));
+ const currencies=['SYP','USD'],moneyRows=currencies.map(cur=>{const invs=tripInvoices.filter(x=>x.currency===cur),sales=invs.reduce((n,x)=>n+Number(x.total||0),0),received=invs.reduce((n,x)=>n+cloudCustomerPaymentAllocations.filter(a=>String(a.invoice_id)===String(x.id)).reduce((z,a)=>z+Number(a.amount||0),0),0);return {cur,sales,received,due:Math.max(0,sales-received)};}).filter(x=>x.sales||x.received);
+ $('distTripSummary').innerHTML='<div class="cards"><div class="card"><small>إجمالي المحمّل</small><strong>'+movementTotal('load').toFixed(3)+' كغ</strong></div><div class="card"><small>إجمالي المباع</small><strong>'+movementTotal('sale').toFixed(3)+' كغ</strong></div><div class="card"><small>المرتجع السليم</small><strong>'+movementTotal('return').toFixed(3)+' كغ</strong></div><div class="card"><small>التالف</small><strong>'+movementTotal('damage').toFixed(3)+' كغ</strong></div></div>'+(moneyRows.length?'<div class="tablewrap"><table><thead><tr><th>العملة</th><th>قيمة الفواتير</th><th>المقبوض المخصص</th><th>المتبقي على المحلات</th></tr></thead><tbody>'+moneyRows.map(x=>'<tr><td>'+x.cur+'</td><td>'+formatMoney(x.sales)+'</td><td>'+formatMoney(x.received)+'</td><td>'+formatMoney(x.due)+'</td></tr>').join('')+'</tbody></table></div>':'لا توجد فواتير مبيعات مرتبطة بهذه الجولة.')+'<p class="muted">المقبوض المعروض هو المربوط مباشرة بفواتير هذه الجولة. أي دفعة زبون غير مخصصة لفاتورة لا تُنسب تلقائياً للسيارة حتى لا يُحسب قبضها مرتين أو على جولة خاطئة.</p>';
+ $('distTripSummary').insertAdjacentHTML('beforeend',renderDistributionTripProfit(t));
+ const labels={load:'تحميل',return:'إرجاع',damage:'تالف',sale:'بيع'},logs=distributionMovements.filter(m=>String(m.trip_id)===String(t.id));
+ $('distMovementTable').innerHTML=logs.length?'<div class="tablewrap"><table><thead><tr><th>الوقت</th><th>الأصناف والتفاصيل</th><th>نوع الحركة</th><th>الإجمالي</th></tr></thead><tbody>'+renderDistributionMovementRows(logs,t)+'</tbody></table></div>':'لا توجد حركات بعد.';
+ $('distStockTable').insertAdjacentHTML('beforeend','<p><button class="light" type="button" onclick="closeDistributionTrip(this.dataset.id)" data-id="'+t.id+'">إنهاء الجولة</button></p>');
+ }else{$('distStockTable').textContent='افتح جولة لعرض رصيد السيارة.';$('distMovementTable').textContent='لا توجد جولة مفتوحة.';if($('distTripSummary'))$('distTripSummary').textContent='افتح جولة لعرض ملخصها.';}
+ $('distTripsTable').innerHTML=distributionTrips.length?'<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الحالة</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+distributionTrips.map(x=>'<tr><td>'+esc(x.trip_date)+'</td><td>'+(x.status==='open'?'مفتوحة':'مغلقة')+'</td><td>'+esc(x.notes||'—')+'</td><td><button class="light" type="button" onclick="editDistributionTrip(\''+x.id+'\')">تعديل</button> '+(x.status==='closed'?'<button class="light" type="button" onclick="reopenDistributionTrip(\''+x.id+'\')">إعادة فتح</button>':'جولة مفتوحة')+' <button class="light" type="button" onclick="deleteDistributionTrip(\''+x.id+'\')">حذف</button></td></tr>').join('')+'</tbody></table></div>':'لا توجد جولات سابقة.';
+ $('distVehicleProfit').innerHTML=renderDistributionTripProfit(null,true);
+ const closedTrips=distributionTrips.filter(x=>x.status==='closed');
+ $('distClosedTripReports').innerHTML=closedTrips.length?closedTrips.map(x=>'<div class="box" style="margin-top:12px"><h3>تقرير الجولة — '+esc(x.trip_date)+' — '+esc(String(x.id).slice(0,8))+'</h3>'+renderDistributionTripProfit(x)+'</div>').join(''):'<p class="muted">لا توجد جولات مغلقة بعد.</p>';
+}
+
+function normalizePersonName(value){return String(value||'').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase();}
+
+function refreshSaleCustomerSuggestions(){
+ const list=$('saleCustomersList');if(!list)return;
+ const names=[...new Map(cloudPeople.filter(p=>p.type==='زبون').map(p=>[normalizePersonName(p.name),p.name])).values()].sort((a,b)=>a.localeCompare(b,'ar'));
+ list.innerHTML=names.map(name=>'<option value="'+esc(name)+'"></option>').join('');
+}
+
+async function resolveOrCreateSaleCustomer(rawName){
+ const name=String(rawName||'').replace(/\s+/g,' ').trim();
+ if(!name)throw new Error('أدخل اسم الزبون.');
+ const wanted=normalizePersonName(name);
+ const {data:rows,error}=await supabaseClient.from('customers').select('id,name');
+ if(error)throw error;
+ const matches=(rows||[]).filter(x=>normalizePersonName(x.name)===wanted);
+ if(matches.length>1)throw new Error('يوجد أكثر من زبون بالاسم نفسه بعد توحيد الكتابة؛ راجع قسم الزبائن قبل إصدار الفاتورة.');
+ if(matches.length===1)return matches[0];
+ const {data:created,error:createError}=await supabaseClient.from('customers').insert({name}).select('id,name').single();
+ if(createError)throw createError;
+ cloudPeople.push({...created,type:'زبون',cloud:true});
+ refreshSaleCustomerSuggestions();
+ return created;
+}
+
+async function refreshDistributionSaleTrips(){
+ const select=$('sDistributionTrip');if(!select)return;
+ const keep=select.value;
+ try{
+  // Use the already-loaded vehicle trips first to avoid a race with the
+  // asynchronous distribution bootstrap after sign-in.
+  let openTrips=(distributionTrips||[]).filter(t=>t.status==='open');
+  if(!openTrips.length){
+   const {data,error}=await supabaseClient.from('distribution_trips').select('id,trip_date,vehicle_id,status').eq('status','open').order('trip_date',{ascending:false}).limit(50);
+   if(error)throw error;
+   openTrips=data||[];
+  }
+  const ids=[...new Set(openTrips.map(x=>x.vehicle_id).filter(Boolean))];
+  let vehicles=[];
+  if(ids.length){
+   const q=await supabaseClient.from('distribution_vehicles').select('id,name').in('id',ids);
+   if(!q.error)vehicles=q.data||[];
+  }
+  const defaultVehicleName=distributionVehicle?.name||'سيارة التوزيع';
+  select.innerHTML='<option value="">من مستودع المحمصة</option>'+openTrips.map(t=>{
+   const vehicle=vehicles.find(x=>String(x.id)===String(t.vehicle_id));
+   return '<option value="'+esc(t.id)+'">'+esc(vehicle?.name||defaultVehicleName)+' — جولة '+esc(t.trip_date||'')+'</option>';
+  }).join('');
+  if(openTrips.some(t=>String(t.id)===String(keep)))select.value=keep;
+  delete select.dataset.loadError;
+  if(!openTrips.length)select.dataset.emptyOpenTrips='true';else delete select.dataset.emptyOpenTrips;
+ }catch(e){
+  select.dataset.loadError='true';
+  console.warn('تعذر تحميل جولات التوزيع لقائمة المبيعات:',e);
+ }
+}
+
+function saleLineKg(x){const q=Number(x.qty||0),u=x.unit||'كغ',w=Number(x.weight||0);if(u==='ظرف'||u==='علبة')return q*w/1000;if(u==='كرتونة')return q*w;return q;}
+
+function saleUnitMeta(x){return {unit:x.unit,package_weight_g:x.unit==='ظرف'?x.weight:null,box_weight_g:x.unit==='علبة'?x.weight:null,carton_weight_kg:x.unit==='كرتونة'?x.weight:null};}
+
+async function addSale(){
+ const invoiceDate=v('sDate')||new Date().toISOString().slice(0,10);
+ if(!num('sExchangeRate')){const {data:dailyRate,error:rateError}=await supabaseClient.from('exchange_rates').select('rate').eq('from_currency','USD').eq('to_currency','SYP').eq('rate_date',invoiceDate).limit(1);if(rateError){msg('sMsg','تعذر جلب سعر الصرف المحفوظ لهذا التاريخ: '+rateError.message);return;}if(dailyRate?.length){$('sExchangeRate').value=dailyRate[0].rate;}}
+ await refreshDistributionSaleTrips();if($('sDistributionTrip')?.dataset.loadError==='true'){msg('sMsg','تعذر تحميل جولات سيارة التوزيع؛ لم تُحفظ الفاتورة. حدّث الاتصال وحاول مجدداً.');return;}const selectedTripId=v('sDistributionTrip');const customerName=v('sPerson').trim(),lines=readSaleLines(),paid=num('sPaid'),total=Number(lines.reduce((n,x)=>n+Number((x.qty*x.price).toFixed(2)),0).toFixed(2)),exchangeRate=num('sExchangeRate');
+ const problems=[];
+ if(!customerName)problems.push('اسم الزبون');
+ if(!Number.isFinite(exchangeRate)||exchangeRate<=0)problems.push('سعر الدولار بتاريخ الفاتورة');
+ if(!lines.length)problems.push('أضف صنفاً واحداً على الأقل');
+ lines.forEach((x,i)=>{
+  const row=i+1;
+  if(!x.name)problems.push('الصنف في السطر '+row);
+  if(!Number.isFinite(x.qty)||x.qty<=0)problems.push('الكمية في السطر '+row);
+  if(!Number.isFinite(x.price)||x.price<0)problems.push('السعر في السطر '+row);
+  if(x.unit!=='كغ'&&(!Number.isFinite(x.weight)||x.weight<=0))problems.push((x.unit==='كرتونة'?'وزن الكرتونة بالكيلو':x.unit==='علبة'?'وزن العلبة الصافي بالغرام':'وزن الظرف بالغرام')+' في السطر '+row);
+ });
+ if(!Number.isFinite(paid)||paid<0)problems.push('المقبوض: أدخل صفراً أو مبلغاً موجباً');
+ else if(paid>total)problems.push('المقبوض أكبر من إجمالي الفاتورة');
+ if(problems.length){msg('sMsg','لم تُحفظ الفاتورة. راجع: '+problems.join('، ')+'.');return;}
+ const saveButton=document.querySelector('#sales .box .action');if(saveButton)saveButton.disabled=true;
+ msg('sMsg','جارٍ حفظ الفاتورة...');
+ let invoiceId=null,paymentId=null,itemsSaved=false;
+ try{
+  const no=v('sNo').trim();if(no){const {data:d,error}=await supabaseClient.from('sales').select('id').eq('invoice_no',no);if(error)throw error;if(d?.length)throw Error('رقم الفاتورة مستخدم مسبقاً.');}
+  const resolved=[];
+  for(const x of lines){const {data:p,error}=await supabaseClient.from('products').select('id,name').eq('name',x.name);if(error)throw error;if(!p||p.length!==1)throw Error('الصنف غير موجود أو الاسم مكرر: '+x.name);resolved.push({...x,product:p[0]});}
+  const req={};resolved.forEach(x=>{const kg=saleLineKg(x);req[x.product.id]=(req[x.product.id]||0)+kg;});
+  let tripRow=null,tripMovements=[];
+  if(selectedTripId){const tr=await supabaseClient.from('distribution_trips').select('id,vehicle_id,status,trip_date').eq('id',selectedTripId).single();if(tr.error)throw tr.error;tripRow=tr.data;if(tripRow.status!=='open')throw Error('جولة التوزيع مغلقة؛ افتح جولة جديدة.');const mv=await supabaseClient.from('distribution_stock_movements').select('product_id,movement_type,quantity').eq('trip_id',selectedTripId);if(mv.error)throw mv.error;tripMovements=mv.data||[];}
+  for(const pid of Object.keys(req)){const p=resolved.find(x=>String(x.product.id)===String(pid)).product;if(tripRow){const available=distributionMovements.filter(m=>String(m.product_id)===pid).reduce((n,m)=>n+(m.movement_type==='load'?1:-1)*Number(m.quantity||0),0);if(req[pid]>available+1e-6)throw Error('رصيد السيارة غير كافٍ للصنف '+p.name+'. المتوفر '+available.toFixed(3)+' كغ والمطلوب '+req[pid].toFixed(3)+' كغ.');}else{const opening=openingInventory.filter(x=>String(x.product_id)===String(pid)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null,available=getCurrentItemStock(p,opening);if(req[pid]>available+1e-6)throw Error('الكمية غير كافية للصنف '+p.name+'. المتوفر '+available.toFixed(3)+' كغ والمطلوب '+req[pid].toFixed(3)+' كغ.');}}
+  const date=v('sDate')||new Date().toISOString().slice(0,10),currency=v('sCurrency');
+  const customer=await resolveOrCreateSaleCustomer(customerName);
+  const {data:sd,error:se}=await supabaseClient.from('sales').insert({customer_id:customer.id,invoice_date:date,total,notes:v('sNote'),currency,exchange_rate:num('sExchangeRate'),exchange_rate_source:'manual_or_daily_market',invoice_no:no||null,sale_type:v('sType'),distribution_trip_id:tripRow?.id||null,distribution_vehicle_id:tripRow?.vehicle_id||null}).select('id').single();if(se)throw se;invoiceId=sd.id;
+  const {error:ie}=await supabaseClient.from('sale_items').insert(resolved.map(x=>({sale_id:invoiceId,product_id:x.product.id,quantity:x.qty,...saleUnitMeta(x),unit_price:x.price,total:Number((x.qty*x.price).toFixed(2))})));if(ie)throw Error('تعذر حفظ تفاصيل الأصناف: '+ie.message);itemsSaved=true;
+  if(paid>0){const {data:u,error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!u?.user?.id)throw Error('انتهت جلسة الدخول.');const {data:pd,error:pe}=await supabaseClient.from('customer_payments').insert({customer_id:customer.id,user_id:u.user.id,amount:paid,payment_date:date,notes:'دفعة على فاتورة '+no,currency}).select('id').single();if(pe)throw Error('تعذر تسجيل الدفعة: '+pe.message);paymentId=pd.id;const {error:ae}=await supabaseClient.from('customer_payment_allocations').insert({payment_id:pd.id,invoice_id:invoiceId,amount:paid,user_id:u.user.id});if(ae)throw Error('تعذر ربط الدفعة بالفاتورة: '+ae.message);}
+  await loadCloudData();$('sPerson').value='';$('sNo').value='';$('sNote').value='';$('sPaid').value='0';$('saleLines').innerHTML=saleLineHtml();refreshSaleLines();calcSaleFormTotal();msg('sMsg',tripRow?'تم حفظ فاتورة السيارة وخصم الكميات تلقائياً من عهدتها وربط الدفعة بالزبون.':'تم حفظ الفاتورة بجميع أصنافها ودفعتها بنجاح.');
+ }catch(e){
+  const cleanup=[];
+  if(paymentId){const r=await supabaseClient.from('customer_payments').delete().eq('id',paymentId);if(r.error)cleanup.push('تعذر التراجع عن الدفعة: '+r.error.message);}
+  if(invoiceId&&itemsSaved){const r=await supabaseClient.from('sale_items').delete().eq('sale_id',invoiceId);if(r.error)cleanup.push('تعذر التراجع عن أصناف الفاتورة: '+r.error.message);}
+  if(invoiceId){const r=await supabaseClient.from('sales').delete().eq('id',invoiceId);if(r.error)cleanup.push('تعذر التراجع عن رأس الفاتورة: '+r.error.message);}
+  if(cleanup.length){msg('sMsg','فشل اكتمال الفاتورة: '+e.message+' — '+cleanup.join('؛ ')+' لا تعِد الحفظ قبل مراجعة سجل المبيعات.');}
+  else msg('sMsg','لم تكتمل عملية الحفظ وتم التراجع عن السجلات التي أُنشئت: '+(e.message||'تحقق من الاتصال.'));
+ }finally{if(saveButton)saveButton.disabled=false;}
+}
 </script>
 </body>
 </html>
