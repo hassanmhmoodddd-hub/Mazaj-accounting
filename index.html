@@ -203,8 +203,20 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>اسم النشاط التجاري</label><input id="businessName" value="محمصة مزاج" maxlength="100"></div>
 <div><label>العملة الأساسية</label><input value="الليرة السورية (SYP)" disabled></div>
 <div><label>العملة الثانية</label><input value="الدولار الأمريكي (USD)" disabled></div>
-<div><label>سعر الدولار المرجعي بالليرة</label><input id="exchange" type="number" min="0" step="0.01" value="0"><small class="muted">قيمة مرجعية للتوثيق؛ لا تغيّر أرصدة أو فواتير سابقة.</small></div>
+<div><label>سعر الدولار المرجعي بالليرة القديمة</label><input id="exchange" type="number" min="0" step="1" value="0"><small class="muted">أدخل سعر المبيع بالليرة القديمة، مثال 15500 وليس 155.</small></div>
 </div><button class="action" id="saveSettingsBtn" type="button">حفظ بيانات المنشأة سحابياً</button></div>
+<div class="box"><h3>تحديث سعر الدولار — السوق الموازية بدمشق</h3>
+<p class="muted">افتح مصدر السوق، أدخل سعر المبيع بالليرة السورية القديمة، ثم احفظه. يُضاف سجل بتاريخ اليوم فقط، ولا تتغير أسعار الأيام السابقة أو الفواتير القديمة.</p>
+<div class="grid">
+<div><label>مصدر القراءة</label><input id="exchangeRateSource" value="سوريا كاش — دمشق (سعر المبيع)" maxlength="250"></div>
+<div><label>وقت القراءة (بتوقيت دمشق)</label><input id="exchangeRateReadAt" type="text" readonly placeholder="يُسجّل تلقائياً عند الحفظ"></div>
+</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+<a class="light" href="https://syriacash.com/amlat/muhafazat/damascus" target="_blank" rel="noopener">فتح سعر السوق في دمشق</a>
+<button class="action" id="updateDollarRateBtn" type="button" onclick="saveDollarRate()">تحديث سعر الدولار وحفظه</button>
+</div>
+<p id="exchangeRateMsg" class="muted" aria-live="polite"></p>
+</div>
 <div class="box"><h3>الاتصال والمزامنة</h3><p class="muted">تحديث البيانات المعروضة من قاعدة البيانات السحابية دون حذف أو تعديل أي سجل.</p><button class="light" type="button" onclick="refreshSettingsCloud()">تحديث الاتصال والبيانات</button><p id="settingsSyncMsg" class="muted"></p></div>
 <div class="box"><h3>النسخ الاحتياطي</h3><p class="muted">هذه هي النسخة المعتمدة لحماية بيانات محمصة مزاج: تُقرأ السجلات مباشرة من قاعدة Supabase السحابية بعد التحقق من تسجيل الدخول.</p><button class="action" type="button" onclick="downloadCloudBackup()">تنزيل النسخة الاحتياطية الكاملة من السحابة (JSON)</button><p id="cloudBackupMsg" class="muted" aria-live="polite"></p><details style="margin-top:12px"><summary>خيارات إضافية — نسخة محلية محدودة</summary><p class="notice">هذه النسخة تشمل ذاكرة هذا الجهاز فقط، ولا تشمل فواتير أو سجلات قاعدة البيانات السحابية. لا تستخدمها كنسخة احتياطية رئيسية.</p><button class="light" type="button" onclick="downloadBackup()">تنزيل نسخة بيانات الجهاز فقط (JSON)</button></details><div class="box" style="margin-top:12px"><h3>سجل النسخ الاحتياطية</h3><p class="muted">يسجل هذا الجهاز آخر النسخ التي تم تجهيزها للتنزيل. السجل محلي على هذا الجهاز ولا يُعد بديلاً عن ملف النسخة.</p><div id="backupHistory" class="muted">لم تُسجل نسخة على هذا الجهاز بعد.</div></div>
 <div class="box" style="margin-top:12px"><h3>فحص ملف نسخة قبل الاستعادة</h3><p class="muted">افحص الملف وتأكد من بنيته وحساب المستخدم وعدد السجلات قبل أي استعادة. هذا الفحص لا يكتب إلى قاعدة البيانات ولا يستعيد البيانات.</p><input id="backupVerifyFile" type="file" accept=".json,application/json"><button class="light" type="button" id="verifyBackupBtn" onclick="verifyCloudBackupFile()">فحص ملف النسخة بأمان</button><p id="backupVerifyMsg" class="muted" aria-live="polite"></p><p class="notice">الاستعادة الفعلية ما زالت متوقفة لحماية بياناتك؛ يلزم إعداد مشروع Supabase تجريبي مستقل واختبار الاستعادة عليه أولاً.</p></div></div>
@@ -1883,6 +1895,46 @@ async function saveSettings(){
  }catch(error){
   console.error('Mazaj settings cloud save error:',error);
   showStatus('لم يتم حفظ الإعدادات سحابياً: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
+ }finally{if(button)button.disabled=false;}
+}
+async function saveDollarRate(){
+ const button=$('updateDollarRateBtn'),status=$('exchangeRateMsg');
+ const say=(text,ok=false)=>{status.textContent=text;status.style.padding='10px';status.style.borderRadius='8px';status.style.background=ok?'#e8f7ef':'#fff0f0';status.style.color=ok?'#17633a':'#9b2525';};
+ const rate=Number(v('exchange')),source=(v('exchangeRateSource')||'سوق دمشق الموازي').trim();
+ if(!Number.isFinite(rate)||rate<=0||!Number.isInteger(rate)){say('أدخل سعر المبيع بالليرة القديمة كرقم صحيح، مثال 15500.');return;}
+ if(!source){say('أدخل مصدر قراءة السعر.');return;}
+ if(!supabaseClient){say('الاتصال السحابي غير متاح؛ لم يتم حفظ السعر.');return;}
+ if(button)button.disabled=true;
+ say('جارٍ التحقق من الجلسة وحفظ سعر اليوم…');
+ try{
+  const {data:{user},error:userError}=await supabaseClient.auth.getUser();
+  if(userError)throw userError;
+  if(!user)throw new Error('سجّل الدخول أولاً.');
+  const now=new Date();
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Damascus',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+  const part=k=>parts.find(x=>x.type===k)?.value;
+  const rateDate=part('year')+'-'+part('month')+'-'+part('day');
+  const readAt=new Intl.DateTimeFormat('ar-SY',{timeZone:'Asia/Damascus',dateStyle:'short',timeStyle:'medium'}).format(now);
+  const sourceNote=source+' — وقت القراءة: '+readAt+' (توقيت دمشق)';
+  const {data:existing,error:readError}=await supabaseClient.from('exchange_rates').select('id').eq('user_id',user.id).eq('from_currency','USD').eq('to_currency','SYP').eq('rate_date',rateDate).limit(1).maybeSingle();
+  if(readError)throw readError;
+  let saved;
+  if(existing?.id){
+   const {data,error}=await supabaseClient.from('exchange_rates').update({rate,source:sourceNote}).eq('id',existing.id).eq('user_id',user.id).select('id,rate,rate_date,source').single();
+   if(error)throw error;saved=data;
+  }else{
+   const {data,error}=await supabaseClient.from('exchange_rates').insert({user_id:user.id,from_currency:'USD',to_currency:'SYP',rate,rate_date:rateDate,source:sourceNote}).select('id,rate,rate_date,source').single();
+   if(error)throw error;saved=data;
+  }
+  const {data:settings,error:settingsError}=await supabaseClient.from('mazaj_settings').upsert({user_id:user.id,business_name:v('businessName')||'محمصة مزاج',exchange_rate:rate,updated_at:now.toISOString()},{onConflict:'user_id'}).select('exchange_rate').single();
+  if(settingsError)throw settingsError;
+  $('exchange').value=String(settings.exchange_rate);
+  $('exchangeRateReadAt').value=readAt;
+  localStorage.setItem('mazaj_exchange',String(settings.exchange_rate));
+  say('تم حفظ سعر '+Number(saved.rate).toLocaleString('en-US')+' ليرة قديمة بتاريخ '+saved.rate_date+' في سجل أسعار الصرف. لم تتغير أسعار الأيام السابقة أو الفواتير القديمة.',true);
+ }catch(error){
+  console.error('Mazaj exchange rate save error:',error);
+  say('لم يتم حفظ سعر الدولار: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
  }finally{if(button)button.disabled=false;}
 }
 async function refreshSettingsCloud(){
