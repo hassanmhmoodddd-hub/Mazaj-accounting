@@ -205,17 +205,20 @@ th{background:#eff6f4;color:#31514c}.muted{color:#71827e;font-size:13px}
 <div><label>العملة الثانية</label><input value="الدولار الأمريكي (USD)" disabled></div>
 <div><label>سعر الدولار المرجعي بالليرة القديمة</label><input id="exchange" type="number" min="0" step="1" value="0"><small class="muted">أدخل سعر المبيع بالليرة القديمة، مثال 15500 وليس 155.</small></div>
 </div><button class="action" id="saveSettingsBtn" type="button">حفظ بيانات المنشأة سحابياً</button></div>
-<div class="box"><h3>تحديث سعر الدولار — السوق الموازية بدمشق</h3>
-<p class="muted">افتح مصدر السوق، أدخل سعر المبيع بالليرة السورية القديمة، ثم احفظه. يُضاف سجل بتاريخ اليوم فقط، ولا تتغير أسعار الأيام السابقة أو الفواتير القديمة.</p>
+<div class="box"><h3>تحديث سعر الدولار تلقائياً — السوق الموازية بدمشق</h3>
+<p class="muted">يجلب مزاج سعر المبيع آلياً من مصدرين مستقلين، ويقارنهما. إذا كان الفرق بينهما كبيراً يتوقف عن الحفظ لحماية حساباتك. الأسعار بالليرة القديمة.</p>
 <div class="grid">
-<div><label>مصدر القراءة</label><input id="exchangeRateSource" value="سوريا كاش — دمشق (سعر المبيع)" maxlength="250"></div>
-<div><label>وقت القراءة (بتوقيت دمشق)</label><input id="exchangeRateReadAt" type="text" readonly placeholder="يُسجّل تلقائياً عند الحفظ"></div>
+<div><label>المصدر الأول — ليرتي</label><input id="exchangeRateSource1" readonly value="بانتظار جلب السعر"></div>
+<div><label>المصدر الثاني — جهات سورية</label><input id="exchangeRateSource2" readonly value="بانتظار جلب السعر"></div>
+<div><label>وقت القراءة (بتوقيت دمشق)</label><input id="exchangeRateReadAt" type="text" readonly placeholder="يظهر بعد التحديث"></div>
 </div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-<a class="light" href="https://syriacash.com/amlat/muhafazat/damascus" target="_blank" rel="noopener">فتح سعر السوق في دمشق</a>
-<button class="action" id="updateDollarRateBtn" type="button" onclick="saveDollarRate()">تحديث سعر الدولار وحفظه</button>
+<button class="action" id="updateDollarRateBtn" type="button" onclick="saveDollarRate()">جلب السعر تلقائياً وحفظه</button>
+<a class="light" href="https://liraty.com/developers" target="_blank" rel="noopener">مصدر ليرتي</a>
+<a class="light" href="https://jihat.org/prices/usd" target="_blank" rel="noopener">مصدر جهات سورية</a>
 </div>
 <p id="exchangeRateMsg" class="muted" aria-live="polite"></p>
+<p class="muted">المصادر: <a href="https://liraty.com" target="_blank" rel="noopener">Liraty</a> و<a href="https://jihat.org" target="_blank" rel="noopener">جهات سورية</a>.</p>
 </div>
 <div class="box"><h3>الاتصال والمزامنة</h3><p class="muted">تحديث البيانات المعروضة من قاعدة البيانات السحابية دون حذف أو تعديل أي سجل.</p><button class="light" type="button" onclick="refreshSettingsCloud()">تحديث الاتصال والبيانات</button><p id="settingsSyncMsg" class="muted"></p></div>
 <div class="box"><h3>النسخ الاحتياطي</h3><p class="muted">هذه هي النسخة المعتمدة لحماية بيانات محمصة مزاج: تُقرأ السجلات مباشرة من قاعدة Supabase السحابية بعد التحقق من تسجيل الدخول.</p><button class="action" type="button" onclick="downloadCloudBackup()">تنزيل النسخة الاحتياطية الكاملة من السحابة (JSON)</button><p id="cloudBackupMsg" class="muted" aria-live="polite"></p><details style="margin-top:12px"><summary>خيارات إضافية — نسخة محلية محدودة</summary><p class="notice">هذه النسخة تشمل ذاكرة هذا الجهاز فقط، ولا تشمل فواتير أو سجلات قاعدة البيانات السحابية. لا تستخدمها كنسخة احتياطية رئيسية.</p><button class="light" type="button" onclick="downloadBackup()">تنزيل نسخة بيانات الجهاز فقط (JSON)</button></details><div class="box" style="margin-top:12px"><h3>سجل النسخ الاحتياطية</h3><p class="muted">يسجل هذا الجهاز آخر النسخ التي تم تجهيزها للتنزيل. السجل محلي على هذا الجهاز ولا يُعد بديلاً عن ملف النسخة.</p><div id="backupHistory" class="muted">لم تُسجل نسخة على هذا الجهاز بعد.</div></div>
@@ -1900,13 +1903,32 @@ async function saveSettings(){
 async function saveDollarRate(){
  const button=$('updateDollarRateBtn'),status=$('exchangeRateMsg');
  const say=(text,ok=false)=>{status.textContent=text;status.style.padding='10px';status.style.borderRadius='8px';status.style.background=ok?'#e8f7ef':'#fff0f0';status.style.color=ok?'#17633a':'#9b2525';};
- const rate=Number(v('exchange')),source=(v('exchangeRateSource')||'سوق دمشق الموازي').trim();
- if(!Number.isFinite(rate)||rate<=0||!Number.isInteger(rate)){say('أدخل سعر المبيع بالليرة القديمة كرقم صحيح، مثال 15500.');return;}
- if(!source){say('أدخل مصدر قراءة السعر.');return;}
  if(!supabaseClient){say('الاتصال السحابي غير متاح؛ لم يتم حفظ السعر.');return;}
  if(button)button.disabled=true;
- say('جارٍ التحقق من الجلسة وحفظ سعر اليوم…');
+ say('جارٍ جلب سعر المبيع من المصدرين ومقارنتهما…');
  try{
+  const urls=[
+   'https://liraty.com/api/v1/latest?city=damascus',
+   'https://jihat.org/api/v1/prices/usd'
+  ];
+  const responses=await Promise.all(urls.map(async url=>{
+   const response=await fetch(url,{method:'GET',headers:{'Accept':'application/json'},cache:'no-store'});
+   if(!response.ok)throw new Error('تعذر الاتصال بأحد مصادر سعر الصرف (HTTP '+response.status+').');
+   return response.json();
+  }));
+  const liraty=responses[0],jihat=responses[1];
+  const liraUsd=Array.isArray(liraty.rates)?liraty.rates.find(x=>String(x.code).toUpperCase()==='USD'):null;
+  const jihatUsd=jihat?.data?.black_market;
+  const liraSell=Number(liraUsd?.sell),jihatSell=Number(jihatUsd?.sell);
+  if(!Number.isFinite(liraSell)||liraSell<=0||!Number.isFinite(jihatSell)||jihatSell<=0)throw new Error('لم يرجع المصدران سعر مبيع صالحاً للدولار.');
+  const diffPct=Math.abs(liraSell-jihatSell)/((liraSell+jihatSell)/2)*100;
+  const liraTime=liraty.updated_at||'وقت غير متاح';
+  const jihatTime=jihatUsd.updated_at||jihat.data.updated_at||'وقت غير متاح';
+  $('exchangeRateSource1').value='ليرتي: '+liraSell+' ليرة جديدة (مبيع)';
+  $('exchangeRateSource2').value='جهات سورية: '+jihatSell+' ليرة جديدة (مبيع)';
+  if(diffPct>2)throw new Error('السعران مختلفان بنسبة '+diffPct.toFixed(2)+'٪؛ أوقفت الحفظ تلقائياً حتى لا نعتمد سعراً غير موثوق. راجع المصدرين.');
+  const rate=Math.round(((liraSell+jihatSell)/2)*100);
+  if(!Number.isSafeInteger(rate)||rate<=0)throw new Error('السعر المحسوب غير صالح.');
   const {data:{user},error:userError}=await supabaseClient.auth.getUser();
   if(userError)throw userError;
   if(!user)throw new Error('سجّل الدخول أولاً.');
@@ -1915,7 +1937,7 @@ async function saveDollarRate(){
   const part=k=>parts.find(x=>x.type===k)?.value;
   const rateDate=part('year')+'-'+part('month')+'-'+part('day');
   const readAt=new Intl.DateTimeFormat('ar-SY',{timeZone:'Asia/Damascus',dateStyle:'short',timeStyle:'medium'}).format(now);
-  const sourceNote=source+' — وقت القراءة: '+readAt+' (توقيت دمشق)';
+  const sourceNote='متوسط سعر المبيع من ليرتي ('+liraSell+' جديدة؛ تحديث '+liraTime+') وجهات سورية ('+jihatSell+' جديدة؛ تحديث '+jihatTime+') — المصدران بالليرة الجديدة، السعر المحفوظ بالقديمة ×100 — '+readAt+' توقيت دمشق';
   const {data:existing,error:readError}=await supabaseClient.from('exchange_rates').select('id').eq('user_id',user.id).eq('from_currency','USD').eq('to_currency','SYP').eq('rate_date',rateDate).limit(1).maybeSingle();
   if(readError)throw readError;
   let saved;
@@ -1931,10 +1953,10 @@ async function saveDollarRate(){
   $('exchange').value=String(settings.exchange_rate);
   $('exchangeRateReadAt').value=readAt;
   localStorage.setItem('mazaj_exchange',String(settings.exchange_rate));
-  say('تم حفظ سعر '+Number(saved.rate).toLocaleString('en-US')+' ليرة قديمة بتاريخ '+saved.rate_date+' في سجل أسعار الصرف. لم تتغير أسعار الأيام السابقة أو الفواتير القديمة.',true);
+  say('تم جلب السعر تلقائياً وحفظ '+Number(saved.rate).toLocaleString('en-US')+' ليرة قديمة للدولار بتاريخ '+saved.rate_date+' (متوسط المصدرين). لم تتغير أسعار الأيام السابقة أو الفواتير القديمة.',true);
  }catch(error){
-  console.error('Mazaj exchange rate save error:',error);
-  say('لم يتم حفظ سعر الدولار: '+(error.message||'تحقق من الاتصال والصلاحيات.'));
+  console.error('Mazaj automatic exchange rate error:',error);
+  say('لم يتم اعتماد السعر: '+(error.message||'تحقق من الاتصال بالمصدرين.'));
  }finally{if(button)button.disabled=false;}
 }
 async function refreshSettingsCloud(){
