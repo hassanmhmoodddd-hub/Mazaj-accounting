@@ -408,6 +408,32 @@ img,canvas,svg,iframe{max-width:100%}
  .cards{grid-template-columns:minmax(0,1fr)!important}
  #appLayout>nav{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* Mazaj tablet fit: Samsung Tab A7 and similar widths */
+@media (min-width:721px) and (max-width:900px){
+ html{font-size:14px!important}body{font-size:14px}
+ header{padding:10px 14px;gap:8px}.brand{font-size:20px}.sub{font-size:11px}
+ #appLayout{grid-template-columns:1fr!important;min-height:calc(100vh - 58px)}
+ #appLayout>nav{position:relative;top:auto;height:auto;max-height:none;overflow:visible;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:8px;border-left:0;border-bottom:1px solid var(--line)}
+ #appLayout>nav button{min-width:0;width:100%;min-height:38px;padding:7px 5px;font-size:12px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+ #appLayout>main{width:100%;min-width:0;max-width:none;padding:12px!important}
+ .view{min-width:0;width:100%}.view h1,.topline h1{font-size:19px}
+ .card,.box{padding:11px;border-radius:11px}.card strong{font-size:16px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ input,select,textarea{min-width:0;max-width:100%;font-size:14px;min-height:39px;padding:8px}
+ label{font-size:12px;margin:6px 0 4px}
+ button.action,button.light{min-height:38px;padding:8px 10px;font-size:12px}
+ .tablewrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+ .tablewrap table{min-width:640px}th,td{font-size:12px;padding:7px}
+ .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .pro-welcome{padding:16px}.pro-welcome h2{font-size:19px}
+}
+@media (min-width:901px) and (max-width:1100px){
+ html{font-size:14px}#appLayout{grid-template-columns:210px minmax(0,1fr)}
+ #appLayout>main{padding:14px!important}
+ #appLayout>nav button{font-size:12px;padding:8px 7px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tablewrap{max-width:100%;overflow-x:auto}
+}
 </style>
 </head>
 <body>
@@ -435,8 +461,8 @@ img,canvas,svg,iframe{max-width:100%}
 <main>
 <section id="home" class="view active">
  <div class="topline"><h1>لوحة التحكم</h1><span class="muted">ملخص السجلات المتاحة في النظام</span></div>
- <div class="card" id="dashboardExchangeRate" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:14px 18px;border:1px solid #dce9e4;background:#fff">
-  <div><small class="muted">سعر الدولار الموازي</small><div style="font-size:12px;color:#71827c;margin-top:4px">آخر سعر مسجّل في مزاج مقابل الليرة السورية القديمة</div></div>
+ <div class="card" id="dashboardExchangeRate" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:14px 18px;border:1px solid #dce9e4;background:#fff">
+  <div><small class="muted">سعر الدولار الموازي</small><div style="font-size:12px;color:#71827c;margin-top:4px">سعر اليوم بالليرة السورية القديمة</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><input id="dashboardUsdRateInput" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="أدخل سعر الدولار" aria-label="سعر الدولار اليوم" style="width:190px;max-width:100%;min-height:40px"><button type="button" class="action" id="saveDashboardUsdRateBtn" onclick="saveDashboardExchangeRate()">تحديث سعر الدولار</button></div><div id="dashboardUsdRateMsg" class="muted" role="status" style="margin-top:6px"></div></div>
   <div style="text-align:left;white-space:nowrap"><strong id="dashboardUsdRate" style="font-size:22px;color:#176f69">—</strong><div id="dashboardUsdRateDate" class="muted" style="font-size:11px">جارٍ تحميل السعر…</div></div>
  </div>
  <div class="pro-welcome"><div><span class="pro-kicker">MAZAJ PROFESSIONAL</span><h2>إدارة محمصة مزاج بوضوح وثقة</h2><p>متابعة المبيعات والمخزون والحسابات والإنتاج من مكان واحد.</p></div><div class="pro-live"><span></span> النظام السحابي</div></div>
@@ -2556,14 +2582,32 @@ function exportProfitReport(){
 function printProfitReport(){const d=getProfitReportData();if(d.error){alert(d.error);return;}const w=window.open('','_blank');if(!w){alert('اسمح بفتح نافذة الطباعة.');return;}w.document.write('<html dir="rtl"><meta charset="utf-8"><title>تقرير أرباح مزاج</title><body style="font-family:Tahoma,Arial;padding:24px"><h1>تقرير أرباح محمصة مزاج</h1><p>الفترة: '+esc($('profitFrom').value||'البداية')+' — '+esc($('profitTo').value||'حتى اليوم')+'</p>'+d.totals.map(x=>'<h3>'+esc(x.currency)+'</h3><p>المبيعات: '+profitMoney(x.sales)+' | تكلفة المبيع: '+profitMoney(x.cost)+' | الربح الإجمالي: '+profitMoney(x.gross)+' ('+x.margin.toFixed(2)+'%) | المصروفات: '+profitMoney(x.expenses)+' | تالف السيارة: '+profitMoney(x.distributionDamage)+' | صافي الربح: '+profitMoney(x.net)+'</p>').join('')+$('profitInvoices').innerHTML+'</body></html>');w.document.close();w.print();}
 
 async function refreshDashboardExchangeRate(){
- const value=$('dashboardUsdRate'),date=$('dashboardUsdRateDate');if(!value||!date||!supabaseClient)return;
+ const value=$('dashboardUsdRate'),date=$('dashboardUsdRateDate'),input=$('dashboardUsdRateInput');if(!value||!date||!supabaseClient)return;
  try{
-  const {data,error}=await supabaseClient.from('exchange_rates').select('rate,rate_date').eq('from_currency','USD').eq('to_currency','SYP').order('rate_date',{ascending:false}).limit(1).maybeSingle();
+  const {data:{user},error:userError}=await supabaseClient.auth.getUser();if(userError)throw userError;if(!user)throw new Error('سجّل الدخول أولاً.');
+  const {data,error}=await supabaseClient.from('exchange_rates').select('rate,rate_date').eq('user_id',user.id).eq('from_currency','USD').eq('to_currency','SYP').order('rate_date',{ascending:false}).limit(1).maybeSingle();
   if(error)throw error;
   if(!data){value.textContent='غير متوفر';date.textContent='لا يوجد سعر مسجّل';return;}
   value.textContent=Number(data.rate).toLocaleString('en-US',{maximumFractionDigits:2})+' ل.س';
   date.textContent='بتاريخ '+String(data.rate_date||'').split('-').reverse().join('/');
+  if(input&&!input.value)input.value=String(data.rate);
  }catch(e){value.textContent='—';date.textContent='تعذر تحميل السعر';console.warn('Mazaj dashboard exchange rate:',e);}
+}
+async function saveDashboardExchangeRate(){
+ const input=$('dashboardUsdRateInput'),button=$('saveDashboardUsdRateBtn'),msg=$('dashboardUsdRateMsg');
+ const rate=Number(input?.value);if(!Number.isFinite(rate)||rate<=0){if(msg)msg.textContent='أدخل سعر دولار صحيحاً أكبر من صفر.';input?.focus();return;}
+ if(!supabaseClient){if(msg)msg.textContent='الاتصال بالسحابة غير جاهز.';return;}
+ if(button){button.disabled=true;button.textContent='جارٍ الحفظ…';}
+ if(msg)msg.textContent='';
+ try{
+  const {data:{user},error:userError}=await supabaseClient.auth.getUser();if(userError)throw userError;if(!user)throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.');
+  const rateDate=new Date().toLocaleDateString('en-CA');
+  const {error}=await supabaseClient.from('exchange_rates').upsert({user_id:user.id,from_currency:'USD',to_currency:'SYP',rate,rate_date:rateDate,source:'manual'}, {onConflict:'user_id,from_currency,to_currency,rate_date'});
+  if(error)throw error;
+  if(msg)msg.textContent='تم تحديث سعر الدولار وحفظه سحابياً.';
+  await refreshDashboardExchangeRate();
+ }catch(e){if(msg)msg.textContent='فشل حفظ سعر الدولار: '+(e?.message||'خطأ غير معروف');}
+ finally{if(button){button.disabled=false;button.textContent='تحديث سعر الدولار';}}
 }
 function renderDashboard(){
  const now=new Date(),dateKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
