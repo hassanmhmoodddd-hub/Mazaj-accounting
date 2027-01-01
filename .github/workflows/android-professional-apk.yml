@@ -31,8 +31,8 @@ jobs:
         working-directory: android
         run: |
           sed -i "s/applicationId .*/applicationId 'com.mazaj.accounting.professional'/" app/build.gradle
-          sed -i "s/versionCode .*/versionCode 12/" app/build.gradle
-          sed -i "s/versionName .*/versionName '1.3.0'/" app/build.gradle
+          sed -i "s/versionCode .*/versionCode 13/" app/build.gradle
+          sed -i "s/versionName .*/versionName '1.3.1'/" app/build.gradle
       - name: Build APK
         working-directory: android
         run: gradle --no-daemon clean assembleDebug
@@ -47,8 +47,8 @@ jobs:
       - name: Publish install APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: mazaj-accounting-professional-v1.3.0
-          name: مزاج للمحاسبة الاحترافي 1.3.0
+          tag_name: mazaj-accounting-professional-v1.3.1
+          name: مزاج للمحاسبة الاحترافي 1.3.1
           body: تطبيق مزاج الاحترافي محسّن للتابلت Samsung Galaxy Tab A7 مع تكبير قراءة مناسب، ويدعم تدوير الشاشة والمزامنة السحابية.
           files: android/app/build/outputs/apk/debug/app-debug.apk
           make_latest: true
@@ -57,7 +57,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: mazaj-accounting-professional-1.3.0-apk
+          name: mazaj-accounting-professional-1.3.1-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
