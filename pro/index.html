@@ -960,32 +960,27 @@ async function refreshDistributionSaleTrips(){
  const select=$('sDistributionTrip');if(!select)return;
  const keep=select.value;
  try{
-  // Use the already-loaded vehicle trips first to avoid a race with the
-  // asynchronous distribution bootstrap after sign-in.
   let openTrips=(distributionTrips||[]).filter(t=>t.status==='open');
   if(!openTrips.length){
    const {data,error}=await supabaseClient.from('distribution_trips').select('id,trip_date,vehicle_id,status').eq('status','open').order('trip_date',{ascending:false}).limit(50);
    if(error)throw error;
    openTrips=data||[];
   }
+  if(!distributionVehicle)distributionVehicle=await ensureDistributionVehicle();
+  const vehicleTrips=(distributionTrips||[]).filter(t=>String(t.vehicle_id)===String(distributionVehicle.id));
   const ids=[...new Set(openTrips.map(x=>x.vehicle_id).filter(Boolean))];
   let vehicles=[];
-  if(ids.length){
-   const q=await supabaseClient.from('distribution_vehicles').select('id,name').in('id',ids);
-   if(!q.error)vehicles=q.data||[];
-  }
-  const defaultVehicleName=distributionVehicle?.name||'سيارة التوزيع';
-  select.innerHTML='<option value="">من مستودع المحمصة</option>'+openTrips.map(t=>{
-   const vehicle=vehicles.find(x=>String(x.id)===String(t.vehicle_id));
-   return '<option value="'+esc(t.id)+'">'+esc(vehicle?.name||defaultVehicleName)+' — جولة '+esc(t.trip_date||'')+'</option>';
-  }).join('');
-  if(openTrips.some(t=>String(t.id)===String(keep)))select.value=keep;
+  if(ids.length){const q=await supabaseClient.from('distribution_vehicles').select('id,name').in('id',ids);if(!q.error)vehicles=q.data||[];}
+  const vehicleName=distributionVehicle.name||'سيارة التوزيع';
+  const current=openTrips.find(t=>String(t.vehicle_id)===String(distributionVehicle.id));
+  const options=openTrips.filter(t=>String(t.vehicle_id)===String(distributionVehicle.id)).map(t=>'<option value="'+esc(t.id)+'">'+esc(vehicleName)+' — جولة مفتوحة '+esc(t.trip_date||'')+'</option>');
+  if(!options.length)options.push('<option value="__vehicle__">'+esc(vehicleName)+' — ابدأ جولة جديدة للبيع</option>');
+  select.innerHTML='<option value="">من مستودع المحمصة</option>'+options.join('');
+  if(openTrips.some(t=>String(t.id)===String(keep))||keep==='__vehicle__')select.value=keep;
+  else if(current)select.value=current.id;
   delete select.dataset.loadError;
   if(!openTrips.length)select.dataset.emptyOpenTrips='true';else delete select.dataset.emptyOpenTrips;
- }catch(e){
-  select.dataset.loadError='true';
-  console.warn('تعذر تحميل جولات التوزيع لقائمة المبيعات:',e);
- }
+ }catch(e){select.dataset.loadError='true';console.warn('تعذر تحميل جولات سيارة التوزيع لقائمة المبيعات:',e);}
 }
 function refreshSaleCustomerSuggestions(){
  const list=$('saleCustomersList');if(!list)return;
@@ -1010,7 +1005,7 @@ async function resolveOrCreateSaleCustomer(rawName){
 async function addSale(){
  const invoiceDate=v('sDate')||new Date().toISOString().slice(0,10);
  if(!num('sExchangeRate')){const {data:dailyRate,error:rateError}=await supabaseClient.from('exchange_rates').select('rate').eq('from_currency','USD').eq('to_currency','SYP').eq('rate_date',invoiceDate).limit(1);if(rateError){msg('sMsg','تعذر جلب سعر الصرف المحفوظ لهذا التاريخ: '+rateError.message);return;}if(dailyRate?.length){$('sExchangeRate').value=dailyRate[0].rate;}}
- await refreshDistributionSaleTrips();if($('sDistributionTrip')?.dataset.loadError==='true'){msg('sMsg','تعذر تحميل جولات سيارة التوزيع؛ لم تُحفظ الفاتورة. حدّث الاتصال وحاول مجدداً.');return;}const selectedTripId=v('sDistributionTrip');const customerName=v('sPerson').trim(),lines=readSaleLines(),paid=num('sPaid'),total=Number(lines.reduce((n,x)=>n+Number((x.qty*x.price).toFixed(2)),0).toFixed(2)),exchangeRate=num('sExchangeRate');
+ await refreshDistributionSaleTrips();if($('sDistributionTrip')?.dataset.loadError==='true'){msg('sMsg','تعذر تحميل جولات سيارة التوزيع؛ لم تُحفظ الفاتورة. حدّث الاتصال وحاول مجدداً.');return;}const selectedTripId=v('sDistributionTrip');if(selectedTripId==='__vehicle__'){msg('sMsg','السيارة ظاهرة كمصدر بيع، لكن لا توجد جولة مفتوحة. افتح جولة جديدة من قسم السيارة أولاً ثم احفظ فاتورة السيارة.');return;}const customerName=v('sPerson').trim(),lines=readSaleLines(),paid=num('sPaid'),total=Number(lines.reduce((n,x)=>n+Number((x.qty*x.price).toFixed(2)),0).toFixed(2)),exchangeRate=num('sExchangeRate');
  const problems=[];
  if(!customerName)problems.push('اسم الزبون');
  if(!Number.isFinite(exchangeRate)||exchangeRate<=0)problems.push('سعر الدولار بتاريخ الفاتورة');
