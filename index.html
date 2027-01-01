@@ -2236,7 +2236,7 @@ async function loadDistribution(skipCloudLoad=false){
   while(true){const a=await supabaseClient.from('distribution_trips').select('*').eq('vehicle_id',distributionVehicle.id).order('trip_date',{ascending:false}).range(tripOffset,tripOffset+499);if(a.error)throw a.error;const page=a.data||[];allTrips.push(...page);if(page.length<500)break;tripOffset+=500;}
   const ids=new Set(allTrips.map(x=>String(x.id)));let allMoves=[],offset=0;
   while(true){const b=await supabaseClient.from('distribution_stock_movements').select('*').order('created_at',{ascending:false}).range(offset,offset+999);if(b.error)throw b.error;const page=b.data||[];allMoves.push(...page);if(page.length<1000)break;offset+=1000;}
-  distributionTrips=allTrips;distributionMovements=allMoves.filter(x=>ids.has(String(x.trip_id)));distributionMovementsCache=allMoves;renderDistribution();distributionMsg('تم تحديث بيانات السيارة.');
+  distributionTrips=allTrips;distributionMovements=allMoves.filter(x=>ids.has(String(x.trip_id)));distributionMovementsCache=allMoves;renderDistribution();await refreshDistributionSaleTrips();distributionMsg('تم تحديث بيانات السيارة.');
  }catch(e){distributionMsg('تعذر تحميل بيانات السيارة: '+e.message);}
 }
 function activeDistributionTrip(){const open=distributionTrips.filter(x=>x.status==='open'),selected=$('distActiveTripSelect')?.value;return open.find(x=>String(x.id)===String(selected))||open[0]||null;}
