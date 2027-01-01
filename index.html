@@ -1148,9 +1148,9 @@ function previewHistoricalCostAdjustment(){
  if(inv&&date<String(inv.count_date||'')){host.textContent='تاريخ التكلفة أقدم من تاريخ الجرد الافتتاحي ('+inv.count_date+'). لا يمكن ربطها بطبقات المخزون الحالية بهذا التاريخ؛ يلزم مراجعة تاريخ الجرد أولاً.';return;}
  const test={id:'__historical_cost_preview__',product_id:id,effective_date:date,quantity:qty,total_cost:total,currency:$('hcCurrency')?.value||'ليرة سورية',created_at:new Date().toISOString()};
  historicalCostAdjustments.push(test);let result;try{result=getInventoryValuation(p);}finally{historicalCostAdjustments=historicalCostAdjustments.filter(x=>String(x.id)!==test.id);}
- const applied=result.historicalCostApplications[test.id]?.applied||0,shortfall=Math.max(0,qty-applied);
- host.textContent='سيتم ربط '+applied.toFixed(3)+' '+(p.unit||'كغ')+' من الكمية المطلوبة.'+(shortfall>0.0001?' — تنبيه: '+shortfall.toFixed(3)+' غير متاحة كطبقات غير مسعّرة بهذا التاريخ؛ عدّل التاريخ أو الكمية.':' — الكمية متاحة بالكامل.')+' تكلفة الوحدة: '+(total/qty).toFixed(4)+' '+test.currency+'. لا يتغير رصيد المخزون.';
- host.dataset.ready=shortfall<=0.0001?'1':'0';
+ const applied=result.historicalCostApplications[test.id]?.applied||0,shortfall=Math.max(0,qty-applied),conflicts=Object.entries(result.historicalCostApplications).filter(([key,value])=>key!==test.id&&Number(value.shortfall||0)>0.0001);
+ host.textContent='سيتم ربط '+applied.toFixed(3)+' '+(p.unit||'كغ')+' من الكمية المطلوبة.'+(shortfall>0.0001?' — تنبيه: '+shortfall.toFixed(3)+' غير متاحة كطبقات غير مسعّرة أو تقديرية بهذا التاريخ؛ عدّل التاريخ أو الكمية.':' — الكمية متاحة بالكامل.')+(conflicts.length?' — يوجد تعارض مع تسوية تكلفة محفوظة سابقة؛ لا تحفظ قبل مراجعة ترتيب التواريخ والكميات.':'')+' تكلفة الوحدة: '+(total/qty).toFixed(4)+' '+test.currency+'. لا يتغير رصيد المخزون.';
+ host.dataset.ready=shortfall<=0.0001&&conflicts.length===0?'1':'0';
 }
 function renderHistoricalCostAdjustmentHistory(){
  const host=$('hcHistory');if(!host)return;
