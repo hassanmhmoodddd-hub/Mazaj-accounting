@@ -1092,12 +1092,9 @@ async function addSale(){
     const productMoves=tripMovements.filter(m=>String(m.product_id)===pid);
     const available=productMoves.reduce((n,m)=>n+distributionMovementSign(m.movement_type)*Number(m.quantity||0),0);
     if(req[pid]>available+1e-6)throw Error('رصيد عهدة السيارة بالكامل غير كافٍ للصنف '+p.name+'. المتوفر من جميع جولات السيارة '+available.toFixed(3)+' كغ والمطلوب '+req[pid].toFixed(3)+' كغ. راجع سندات التحميل والبيع والمرتجعات.');
-    for(const line of resolved.filter(x=>String(x.product.id)===pid&&x.unit!=='كغ')){
-     const unitKey=line.unit==='علبة'?'box':line.unit==='ظرف'?'sachet':'carton';
-     const availableUnits=productMoves.filter(m=>(m.movement_unit||'kg')===unitKey).reduce((n,m)=>n+distributionMovementSign(m.movement_type)*Number(m.unit_quantity||0),0);
-     const requestedUnits=resolved.filter(x=>String(x.product.id)===pid&&x.unit===line.unit).reduce((n,x)=>n+Number(x.qty||0),0);
-     if(requestedUnits>availableUnits+1e-6)throw Error('رصيد عهدة السيارة من '+distributionUnitName(unitKey)+' للصنف '+p.name+' غير كافٍ. الموجود في جميع الجولات '+availableUnits+' والمطلوب '+requestedUnits+'.');
-    }
+    // عهدة السيارة رصيد وزني موحد عبر جميع الجولات والوحدات.
+    // لا نرفض بيع ظرف/علبة لمجرد أن التحميل الأصلي سُجل بالكيلو؛
+    // فحص الوزن المكافئ أعلاه هو المرجع الوحيد لتوفر البضاعة.
    }else{
     const opening=openingInventory.filter(x=>String(x.product_id)===String(pid)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null,available=getCurrentItemStock(p,opening);
     if(req[pid]>available+1e-6)throw Error('الكمية غير كافية للصنف '+p.name+'. المتوفر '+available.toFixed(3)+' كغ والمطلوب '+req[pid].toFixed(3)+' كغ.');
