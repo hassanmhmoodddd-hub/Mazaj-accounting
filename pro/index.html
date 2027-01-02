@@ -778,6 +778,23 @@ async function loginMazaj(){
 window.loginMazaj = loginMazaj;
 // Login click is wired by the isolated recovery handler after this script.
 
+let mazajDuplicateRepairStarted=false;
+async function repairMazajDuplicateVehicleSaleOnce(){
+ if(mazajDuplicateRepairStarted||!supabaseClient)return;
+ mazajDuplicateRepairStarted=true;
+ try{
+  const {data,error}=await supabaseClient.rpc('repair_mazaj_duplicate_vehicle_sale_once');
+  if(error)throw error;
+  if(data&&data.status==='repaired'){
+   distributionMsg('تم تصحيح الخصم المكرر: رصيد خلطة أكستر أصبح 16 ظرفاً، والجولة بقيت مغلقة.');
+   await loadDistribution(true);
+   alert('تم الإصلاح بنجاح: حذفنا خصم الظرفين المكرر فقط. رصيد خلطة أكستر أصبح 16 ظرفاً، والفاتورة وسند التحميل لم يتغيرا والجولة مغلقة.');
+  }
+ }catch(error){
+  console.error('Mazaj duplicate vehicle sale repair:',error);
+  distributionMsg('تعذر إكمال تصحيح الخصم المكرر: '+(error.message||'تحقق من الاتصال ثم حدّث الصفحة.'));
+ }
+}
 async function checkMazajSession(){
  if(!supabaseClient){showApp(false);$('loginMsg').textContent='خدمة الدخول لم تُحمّل. افحص الإنترنت وحدّث الصفحة.';return;}
  try{const {data,error}=await supabaseClient.auth.getSession();if(error)throw error;showApp(!!data.session);}
@@ -788,7 +805,7 @@ function showApp(isLoggedIn){
  $('loginPanel').style.display=isLoggedIn?'none':'block';
  $('appLayout').style.display=isLoggedIn?'grid':'none';
  $('logoutBtn').style.display=isLoggedIn?'inline-block':'none';
- if(isLoggedIn){loadSettings();loadCloudData();}
+ if(isLoggedIn){loadSettings();loadCloudData();repairMazajDuplicateVehicleSaleOnce();}
  else{cloudPeople=[];cloudItems=[];}
 }
 async function logoutMazaj(){
