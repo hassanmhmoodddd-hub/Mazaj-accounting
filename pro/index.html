@@ -3110,13 +3110,13 @@ async function saveCloudPurchaseEdit(id){
   if(paid!==null){
    const state=purchaseEditPaidState.state,link=state.links[0],payment=state.payment,oldPaid=Number(state.allocated||0);
    if(paid>Number(payment.amount||0)){
-    const {error:pe}=await supabaseClient.from('supplier_payments').update({amount:paid}).eq('id',payment.id);if(pe)throw pe;
-    const {error:ae}=await supabaseClient.from('supplier_payment_allocations').update({amount:paid}).eq('id',link.id).eq('invoice_id',id);
-    if(ae){await supabaseClient.from('supplier_payments').update({amount:payment.amount}).eq('id',payment.id);throw ae;}
+    const {data:pd,error:pe}=await supabaseClient.from('supplier_payments').update({amount:paid}).eq('id',payment.id).select('id,amount').maybeSingle();if(pe)throw pe;if(!pd||Math.abs(Number(pd.amount)-paid)>0.000001)throw new Error('لم يؤكد النظام تحديث مبلغ سند المورد؛ قد تكون صلاحية التعديل أو سياسة RLS تمنع التحديث.');
+    const {data:ad,error:ae}=await supabaseClient.from('supplier_payment_allocations').update({amount:paid}).eq('id',link.id).eq('invoice_id',id).select('id,amount').maybeSingle();
+    if(ae||!ad||Math.abs(Number(ad.amount)-paid)>0.000001){await supabaseClient.from('supplier_payments').update({amount:payment.amount}).eq('id',payment.id);throw ae||new Error('لم يؤكد النظام تحديث تخصيص الدفعة على الفاتورة؛ قد تمنع صلاحيات قاعدة البيانات التعديل.');}
    }else{
-    const {error:ae}=await supabaseClient.from('supplier_payment_allocations').update({amount:paid}).eq('id',link.id).eq('invoice_id',id);if(ae)throw ae;
-    const {error:pe}=await supabaseClient.from('supplier_payments').update({amount:paid}).eq('id',payment.id);
-    if(pe){await supabaseClient.from('supplier_payment_allocations').update({amount:oldPaid}).eq('id',link.id);throw pe;}
+    const {data:ad,error:ae}=await supabaseClient.from('supplier_payment_allocations').update({amount:paid}).eq('id',link.id).eq('invoice_id',id).select('id,amount').maybeSingle();if(ae||!ad||Math.abs(Number(ad.amount)-paid)>0.000001)throw ae||new Error('لم يؤكد النظام تحديث تخصيص الدفعة على الفاتورة؛ قد تمنع صلاحيات قاعدة البيانات التعديل.');
+    const {data:pd,error:pe}=await supabaseClient.from('supplier_payments').update({amount:paid}).eq('id',payment.id).select('id,amount').maybeSingle();
+    if(pe||!pd||Math.abs(Number(pd.amount)-paid)>0.000001){await supabaseClient.from('supplier_payment_allocations').update({amount:oldPaid}).eq('id',link.id);throw pe||new Error('لم يؤكد النظام تحديث مبلغ سند المورد؛ قد تمنع صلاحيات قاعدة البيانات التعديل.');}
    }
   }
   closePurchaseEditor();await loadCloudData();msg('pMsg',paid!==null?'تم تعديل الفاتورة والدفعة وتحديث رصيد المورد.':'تم تعديل الفاتورة وأصنافها كوحدة واحدة، وتم تحديث بيانات المخزون.');
