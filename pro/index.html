@@ -789,10 +789,16 @@ async function repairMazajDuplicateVehicleSaleOnce(){
    distributionMsg('تم تصحيح الخصم المكرر: رصيد خلطة أكستر أصبح 16 ظرفاً، والجولة بقيت مغلقة.');
    await loadDistribution(true);
    alert('تم الإصلاح بنجاح: حذفنا خصم الظرفين المكرر فقط. رصيد خلطة أكستر أصبح 16 ظرفاً، والفاتورة وسند التحميل لم يتغيرا والجولة مغلقة.');
+  }else{
+   const detail='لم ينفذ تصحيح المخزون. ردّ النظام: '+JSON.stringify(data);
+   distributionMsg(detail);
+   alert(detail);
   }
  }catch(error){
   console.error('Mazaj duplicate vehicle sale repair:',error);
-  distributionMsg('تعذر إكمال تصحيح الخصم المكرر: '+(error.message||'تحقق من الاتصال ثم حدّث الصفحة.'));
+  const detail='فشل تصحيح الخصم المكرر: '+(error.message||JSON.stringify(error));
+  distributionMsg(detail);
+  alert(detail);
  }
 }
 async function checkMazajSession(){
