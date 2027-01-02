@@ -205,7 +205,7 @@ function renderDistributionTripProfit(trip,vehicleWide=false){
  const tripExpenses=cloudExpenses.filter(e=>tripIds.has(String(e.distribution_trip_id)));const expenseTotals={'ليرة سورية':0,'دولار أمريكي':0};for(const e of tripExpenses){const cur=expenseCurrencyLabel(e.currency);if(Object.prototype.hasOwnProperty.call(expenseTotals,cur))expenseTotals[cur]+=Number(e.amount||0);}
  const damage={'ليرة سورية':0,'دولار أمريكي':0};let unpricedDamage=false;
  for(const p of cloudItems){const val=getInventoryValuation(p);for(const tripId of tripIds){const byTrip=val.distributionDamageByTrip?.[tripId];if(byTrip)currencies.forEach(cur=>damage[cur]+=Number(byTrip[cur]||0));if(Number(val.uncostedDistributionDamageByTrip?.[tripId]||0)>0)unpricedDamage=true;}}
- const cards=rows.filter(x=>x.count||x.sales).map(x=>{
+ const cards=rows.filter(x=>x.count||x.sales||(expenseTotals[x.currency]||0)>0).map(x=>{
   const complete=x.unpriced<=0.000001&&x.foreign<=0.000001,gross=x.sales-x.cost,tripExpense=expenseTotals[x.currency]||0,net=gross-tripExpense;
   if(!complete)warnings.add('تكلفة بعض فواتير '+x.currency+' غير مكتملة؛ الربح المعروض غير نهائي.');
   return '<div class="card"><small>صافي ربح '+(vehicleWide?'السيارة':'الجولة')+' — '+x.currency+'</small><strong>'+profitMoney(net)+'</strong><small>المبيعات: '+profitMoney(x.sales)+' · تكلفة البضاعة: '+profitMoney(x.cost)+'</small><small>المصروفات المرتبطة: '+profitMoney(tripExpense)+' · الربح قبل المصروفات: '+profitMoney(gross)+'</small><small>المقبوض المخصص: '+profitMoney(x.collected)+' · المتبقي: '+profitMoney(Math.max(0,x.sales-x.collected))+'</small><small>الهامش بعد المصروفات: '+(x.sales>0?(net/x.sales*100).toFixed(2):'0.00')+'% · الفواتير: '+x.count+'</small></div>';
@@ -914,7 +914,7 @@ function showView(id){
  document.querySelectorAll('#nav button[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===id));
  document.querySelectorAll('main .view').forEach(x=>x.classList.toggle('active',x.id===id));
  target.scrollIntoView({block:'start',behavior:'instant'});
- if(id==='cash')loadCashReconciliations();if(id==='distribution')loadDistribution();if(id==='sales')refreshDistributionSaleTrips();
+ if(id==='cash')loadCashReconciliations();if(id==='distribution')loadDistribution();if(id==='expenses'&&!distributionTrips.length)loadDistribution();if(id==='sales')refreshDistributionSaleTrips();
 }
 document.getElementById('nav')?.addEventListener('click',function(e){
  const button=e.target.closest('button[data-view]');if(button)showView(button.dataset.view);
