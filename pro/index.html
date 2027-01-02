@@ -1034,7 +1034,8 @@ async function addSale(){
   if(!Number.isFinite(x.price)||x.price<0)problems.push('السعر في السطر '+row);
   if(x.unit!=='كغ'&&(!Number.isFinite(x.weight)||x.weight<=0))problems.push((x.unit==='كرتونة'?'وزن الكرتونة بالكيلو':x.unit==='علبة'?'وزن العلبة الصافي بالغرام':'وزن الظرف بالغرام')+' في السطر '+row);
  });
- if(!Number.isFinite(discount)||discount<0)problems.push('حسم الفاتورة: أدخل صفراً أو مبلغاً موجباً');else if(discount>grossTotal)problems.push('حسم الفاتورة أكبر من إجمالي الأصناف');\n if(!Number.isFinite(paid)||paid<0)problems.push('المقبوض: أدخل صفراً أو مبلغاً موجباً');
+ if(!Number.isFinite(discount)||discount<0)problems.push('حسم الفاتورة: أدخل صفراً أو مبلغاً موجباً');else if(discount>grossTotal)problems.push('حسم الفاتورة أكبر من إجمالي الأصناف');
+ if(!Number.isFinite(paid)||paid<0)problems.push('المقبوض: أدخل صفراً أو مبلغاً موجباً');
  else if(paid>total-discount)problems.push('المقبوض أكبر من الإجمالي بعد الحسم');
  if(problems.length){msg('sMsg','لم تُحفظ الفاتورة. راجع: '+problems.join('، ')+'.');return;}
  const saveButton=document.querySelector('#sales .box .action');if(saveButton)saveButton.disabled=true;
