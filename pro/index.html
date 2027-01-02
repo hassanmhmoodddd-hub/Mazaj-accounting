@@ -1297,9 +1297,15 @@ async function saveCloudPurchaseEdit(id){
    const {error}=await supabaseClient.from('purchases').update({supplier_id,invoice_date:date,invoice_no:invoice_no||null,currency,total}).eq('id',id);if(error)throw error;
    if(paid!==null){
     const state=purchaseEditPaidState.state,link=state.links[0],payment=state.payment;
-    const {error:ae}=await supabaseClient.from('supplier_payment_allocations').update({amount:paid}).eq('id',link.id).eq('invoice_id',id);if(ae)throw ae;
-    const {error:pe}=await supabaseClient.from('supplier_payments').update({amount:paid}).eq('id',payment.id);
-    if(pe){await supabaseClient.from('supplier_payment_allocations').update({amount:state.allocated}).eq('id',link.id);throw new Error('تعذر تعديل سند المورد؛ أُعيد تخصيص الفاتورة لقيمته السابقة. '+pe.message);}
+    if(paid>Number(payment.amount||0)){
+     const {error:pe}=await supabaseClient.from('supplier_payments').update({amount:paid}).eq('id',payment.id);if(pe)throw pe;
+     const {error:ae}=await supabaseClient.from('supplier_payment_allocations').update({amount:paid}).eq('id',link.id).eq('invoice_id',id);
+     if(ae){await supabaseClient.from('supplier_payments').update({amount:payment.amount}).eq('id',payment.id);throw ae;}
+    }else{
+     const {error:ae}=await supabaseClient.from('supplier_payment_allocations').update({amount:paid}).eq('id',link.id).eq('invoice_id',id);if(ae)throw ae;
+     const {error:pe}=await supabaseClient.from('supplier_payments').update({amount:paid}).eq('id',payment.id);
+     if(pe){await supabaseClient.from('supplier_payment_allocations').update({amount:state.allocated}).eq('id',link.id);throw pe;}
+    }
    }
    closePurchaseEditor();await loadCloudData();msg('pMsg',paid!==null?'تم تعديل الفاتورة والدفعة وتحديث رصيد المورد.':'تم تعديل الفاتورة وأصنافها وحفظها في السحابة.');
   }catch(e){console.error(e);alert('تعذر إكمال التعديل: '+(e.message||'تحقق من الاتصال والصلاحيات. إذا ظهرت رسالة خطأ، لا تكرر الحفظ قبل فحص الفاتورة.'));}
