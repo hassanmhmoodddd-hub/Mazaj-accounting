@@ -1240,14 +1240,31 @@ function purchaseEditRowHtml(r){
  function calcPurchaseEdit(){let n=0;document.querySelectorAll('#pe-rows .pe-row').forEach(r=>n+=Number(r.querySelector('.pe-qty').value||0)*Number(r.querySelector('.pe-price').value||0));const e=document.getElementById('pe-total');if(e)e.textContent='الإجمالي المحسوب: '+formatMoney(n);}
 function addPurchaseEditRow(){const h=document.getElementById('pe-rows');if(h){h.insertAdjacentHTML('beforeend',purchaseEditRowHtml(null));h.querySelectorAll('input,select').forEach(x=>x.addEventListener('input',calcPurchaseEdit));calcPurchaseEdit();}}
 function closePurchaseEditor(){document.getElementById('pe-overlay')?.remove();}
+let purchaseEditPaidState=null;
+function getPurchaseEditPaidState(inv){
+ const links=cloudSupplierPaymentAllocations.filter(a=>String(a.invoice_id)===String(inv.id));
+ const allocated=links.reduce((n,a)=>n+Number(a.amount||0),0);
+ const ids=[...new Set(links.map(a=>String(a.payment_id)))];
+ const payment=ids.length===1?cloudSupplierPayments.find(p=>String(p.id)===ids[0]):null;
+ const paymentLinks=payment?cloudSupplierPaymentAllocations.filter(a=>String(a.payment_id)===String(payment.id)):[];
+ const unallocated=cloudSupplierPayments.some(p=>{
+  if(String(p.supplier_id)!==String(inv.supplier_id)||accountCurrencyKey(p.currency)!==accountCurrencyKey(inv.currency))return false;
+  const used=cloudSupplierPaymentAllocations.filter(a=>String(a.payment_id)===String(p.id)).reduce((z,a)=>z+Number(a.amount||0),0);
+  return Number(p.amount||0)-used>0.000001;
+ });
+ return {links,allocated,payment,safe:links.length===1&&!!payment&&paymentLinks.length===1&&String(payment.supplier_id)===String(inv.supplier_id)&&accountCurrencyKey(payment.currency)===accountCurrencyKey(inv.currency),unallocated};
+}
 function editCloudPurchase(id){
  const inv=cloudPurchaseInvoices.find(x=>String(x.id)===String(id));if(!inv){alert('لم يتم العثور على الفاتورة.');return;}
  if(!cloudItems.length){alert('قائمة الأصناف فارغة.');return;}
  const rows=cloudPurchases.filter(x=>String(x.id)===String(id)&&x.itemId);
  const suppliers=cloudPeople.filter(x=>x.type==='مورد');
+ const paidState=getPurchaseEditPaidState(inv);purchaseEditPaidState={state:paidState,originalSupplier:String(inv.supplier_id),originalCurrency:accountCurrencyKey(inv.currency)};
+ const paidEditable=paidState.safe&&!paidState.unallocated;
+ const paidHelp=paidEditable?'يمكن تعديل الدفعة المرتبطة بهذه الفاتورة فقط.':paidState.links.length||paidState.unallocated?'توجد تخصيصات أو دفعات غير مباشرة؛ التعديل معطّل حفاظاً على أرصدة باقي الفواتير.':'لا توجد دفعة مباشرة قابلة للتعديل.';
  const supplierOpts=suppliers.map(x=>'<option value="'+esc(x.id)+'" '+(String(x.id)===String(inv.supplier_id)?'selected':'')+'>'+esc(x.name)+'</option>').join('');
  const el=document.createElement('div');el.id='pe-overlay';el.style.cssText='position:fixed;inset:0;background:#0009;z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px';
- el.innerHTML='<div style="background:#f8fbfa;width:min(900px,100%);max-height:94vh;overflow:auto;padding:18px;border-radius:15px"><div style="display:flex;justify-content:space-between"><h2>تعديل فاتورة المشتريات</h2><button class="light" onclick="closePurchaseEditor()">إغلاق</button></div><div class="grid"><div><label>التاريخ</label><input id="purchase-edit-date" type="date" lang="en-GB" dir="ltr" value="'+esc(inv.invoice_date||'')+'"></div><div><label>رقم الفاتورة (يمكن تصحيحه)</label><input id="pe-no" type="text" autocomplete="off" placeholder="اكتب رقم فاتورة المورد الصحيح" value="'+esc(inv.invoice_no||'')+'"></div><div><label>المورد</label><select id="pe-supplier">'+supplierOpts+'</select></div><div><label>العملة</label><select id="purchase-edit-currency"><option value="SYP" '+(inv.currency==='SYP'?'selected':'')+'>ليرة سورية</option><option value="USD" '+(inv.currency==='USD'?'selected':'')+'>دولار أمريكي</option></select></div></div><h3>أصناف الفاتورة <button type="button" class="light" onclick="addPurchaseEditRow()">＋ إضافة صنف</button></h3><div id="pe-rows">'+(rows.length?rows.map(purchaseEditRowHtml).join(''):purchaseEditRowHtml(null))+'</div><strong id="pe-total"></strong><p class="muted">اختر الصنف من القائمة وعدّل الكمية وسعر الوحدة. الدفعات المسجلة لن تتأثر.</p><button class="action" onclick="saveCloudPurchaseEdit(\''+esc(id)+'\')">حفظ التعديلات</button> <button class="light" onclick="closePurchaseEditor()">إلغاء</button></div>';
+ el.innerHTML='<div style="background:#f8fbfa;width:min(900px,100%);max-height:94vh;overflow:auto;padding:18px;border-radius:15px"><div style="display:flex;justify-content:space-between"><h2>تعديل فاتورة المشتريات</h2><button class="light" onclick="closePurchaseEditor()">إغلاق</button></div><div class="grid"><div><label>التاريخ</label><input id="purchase-edit-date" type="date" lang="en-GB" dir="ltr" value="'+esc(inv.invoice_date||'')+'"></div><div><label>رقم الفاتورة (يمكن تصحيحه)</label><input id="pe-no" type="text" autocomplete="off" placeholder="اكتب رقم فاتورة المورد الصحيح" value="'+esc(inv.invoice_no||'')+'"></div><div><label>المورد</label><select id="pe-supplier">'+supplierOpts+'</select></div><div><label>العملة</label><select id="purchase-edit-currency"><option value="SYP" '+(inv.currency==='SYP'?'selected':'')+'>ليرة سورية</option><option value="USD" '+(inv.currency==='USD'?'selected':'')+'>دولار أمريكي</option></select></div><div style="grid-column:1/-1;border:1px solid var(--line);border-radius:10px;padding:12px"><label>المبلغ المدفوع من هذه الفاتورة</label><input id="pe-paid" type="number" min="0.01" step="0.01" value="'+(paidEditable?paidState.allocated.toFixed(2):'0.00')+'" '+(paidEditable?'':'disabled')+' style="width:100%;box-sizing:border-box"><small style="display:block;margin-top:6px">المدفوع المسجل مباشرة: '+formatMoney(paidState.allocated)+' — '+esc(paidHelp)+'</small></div></div><h3>أصناف الفاتورة <button type="button" class="light" onclick="addPurchaseEditRow()">＋ إضافة صنف</button></h3><div id="pe-rows">'+(rows.length?rows.map(purchaseEditRowHtml).join(''):purchaseEditRowHtml(null))+'</div><strong id="pe-total"></strong><p class="muted">اختر الصنف من القائمة وعدّل الكمية وسعر الوحدة. الدفعات المسجلة لن تتأثر.</p><button class="action" onclick="saveCloudPurchaseEdit(\''+esc(id)+'\')">حفظ التعديلات</button> <button class="light" onclick="closePurchaseEditor()">إلغاء</button></div>';
  document.body.appendChild(el);el.querySelectorAll('input,select').forEach(x=>x.addEventListener('input',calcPurchaseEdit));calcPurchaseEdit();
 }
 async function saveCloudPurchaseEdit(id){
@@ -1257,7 +1274,10 @@ async function saveCloudPurchaseEdit(id){
   if(!lines.length){alert('أضف صنفاً واحداً على الأقل.');return;}
   for(const r of lines){const product_id=r.querySelector('.pe-product').value,quantity=Number(r.querySelector('.pe-qty').value),unit_price=Number(r.querySelector('.pe-price').value);if(!product_id||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unit_price)||unit_price<0){alert('راجع الصنف والكمية والسعر في كل سطر.');return;}items.push({item_id:r.dataset.itemId||null,product_id,quantity,unit_price,total:Number((quantity*unit_price).toFixed(2))});}
   const total=Number(items.reduce((n,x)=>n+x.total,0).toFixed(2));
-  if(!confirm('حفظ الفاتورة بإجمالي '+formatMoney(total)+' '+currency+'؟ لن نحذف أي دفعة.'))return;
+  const paidEl=document.getElementById('pe-paid'),paid=paidEl&&!paidEl.disabled?Number(paidEl.value):null;
+  if(paid!==null&&(!Number.isFinite(paid)||paid<=0||paid>total+0.000001)){alert('المبلغ المدفوع يجب أن يكون أكبر من صفر وألا يتجاوز إجمالي الفاتورة.');return;}
+  if(paid!==null&&(String(supplier_id)!==purchaseEditPaidState.originalSupplier||accountCurrencyKey(currency)!==purchaseEditPaidState.originalCurrency)){alert('لا يمكن تغيير المورد أو العملة مع تعديل الدفعة في نفس العملية.');return;}
+  if(!confirm('حفظ الفاتورة بإجمالي '+formatMoney(total)+' '+currency+(paid!==null?'، والمدفوع '+formatMoney(paid)+' '+currency:'')+'؟'))return;
   try{
    const {data:u,error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!u?.user?.id)throw new Error('انتهت جلسة الدخول.');
    const keptIds=[];
@@ -1275,7 +1295,13 @@ async function saveCloudPurchaseEdit(id){
    const removeIds=(existing||[]).map(x=>x.id).filter(itemId=>!keptIds.includes(itemId));
    if(removeIds.length){const {error}=await supabaseClient.from('purchase_items').delete().in('id',removeIds);if(error)throw error;}
    const {error}=await supabaseClient.from('purchases').update({supplier_id,invoice_date:date,invoice_no:invoice_no||null,currency,total}).eq('id',id);if(error)throw error;
-   closePurchaseEditor();await loadCloudData();msg('pMsg','تم تعديل الفاتورة وأصنافها وحفظها في السحابة.');
+   if(paid!==null){
+    const state=purchaseEditPaidState.state,link=state.links[0],payment=state.payment;
+    const {error:ae}=await supabaseClient.from('supplier_payment_allocations').update({amount:paid}).eq('id',link.id).eq('invoice_id',id);if(ae)throw ae;
+    const {error:pe}=await supabaseClient.from('supplier_payments').update({amount:paid}).eq('id',payment.id);
+    if(pe){await supabaseClient.from('supplier_payment_allocations').update({amount:state.allocated}).eq('id',link.id);throw new Error('تعذر تعديل سند المورد؛ أُعيد تخصيص الفاتورة لقيمته السابقة. '+pe.message);}
+   }
+   closePurchaseEditor();await loadCloudData();msg('pMsg',paid!==null?'تم تعديل الفاتورة والدفعة وتحديث رصيد المورد.':'تم تعديل الفاتورة وأصنافها وحفظها في السحابة.');
   }catch(e){console.error(e);alert('تعذر إكمال التعديل: '+(e.message||'تحقق من الاتصال والصلاحيات. إذا ظهرت رسالة خطأ، لا تكرر الحفظ قبل فحص الفاتورة.'));}
  }
 
