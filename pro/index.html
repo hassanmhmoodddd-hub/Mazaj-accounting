@@ -489,6 +489,21 @@ img,canvas,svg,iframe{max-width:100%}
   .tablewrap::-webkit-scrollbar-thumb{background:#9bbab1;border-radius:8px}
 }
 
+/* Strict auth visibility: never expose accounting screens before a valid session */
+body:not(.mazaj-authenticated) #appLayout{display:none!important}
+body.mazaj-authenticated #loginPanel{display:none!important}
+/* Tablet portrait and landscape: compact navigation and content fit */
+@media (min-width:721px) and (max-width:1400px){
+ html{font-size:14px!important}
+ #appLayout{grid-template-columns:minmax(0,1fr)!important}
+ #appLayout>nav{position:relative;top:auto;width:100%;height:auto;max-height:none;overflow:visible;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:9px;border-left:0;border-bottom:1px solid var(--line);box-shadow:none}
+ #appLayout>nav button{width:100%;min-width:0;min-height:40px;padding:8px 6px;font-size:12px;line-height:1.4;white-space:normal;overflow-wrap:anywhere;text-align:center}
+ #appLayout>main{width:100%;min-width:0;max-width:none;padding:14px!important}
+ .view{width:100%;min-width:0}
+ .tablewrap{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch!important;direction:rtl}
+ .tablewrap table{width:max-content!important;min-width:100%!important;max-width:none!important;table-layout:auto!important}
+ .tablewrap th,.tablewrap td{max-width:190px;min-width:72px;padding:8px 9px!important;font-size:12px!important;white-space:normal!important;overflow-wrap:anywhere!important;vertical-align:middle}
+}
 </style>
 </head>
 <body>
@@ -738,6 +753,7 @@ async function checkMazajSession(){
  catch(error){console.error('Mazaj session error:',error);showApp(false);$('loginMsg').textContent='تعذر الاتصال: '+(error&&error.message?error.message:'تحقق من الإنترنت.');}
 }
 function showApp(isLoggedIn){
+ document.body.classList.toggle('mazaj-authenticated',!!isLoggedIn);
  $('loginPanel').style.display=isLoggedIn?'none':'block';
  $('appLayout').style.display=isLoggedIn?'grid':'none';
  $('logoutBtn').style.display=isLoggedIn?'inline-block':'none';
