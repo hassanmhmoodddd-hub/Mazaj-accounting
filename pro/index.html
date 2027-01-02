@@ -3099,18 +3099,28 @@ async function saveCloudPurchaseEdit(id){
  if(!date||!supplier_id||!['SYP','USD'].includes(currency)){alert('تأكد من التاريخ والمورد والعملة.');return;}
  const lines=[...document.querySelectorAll('#pe-rows .pe-row')],items=[];
  if(!lines.length){alert('أضف صنفاً واحداً على الأقل.');return;}
- for(const r of lines){
-  const product_id=r.querySelector('.pe-product').value,quantity=Number(r.querySelector('.pe-qty').value),unit_price=Number(r.querySelector('.pe-price').value);
-  if(!product_id||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unit_price)||unit_price<0){alert('راجع الصنف والكمية والسعر في كل سطر.');return;}
-  const product=cloudItems.find(x=>String(x.id)===String(product_id));items.push({product_id,quantity,unit_price,total:Number((quantity*unit_price).toFixed(2)),unit:product?.unit||'كغ'});
- }
- const total=Number(items.reduce((n,x)=>n+x.total,0).toFixed(2));
- if(!confirm('حفظ الفاتورة بإجمالي '+formatMoney(total)+' '+currency+'؟ سيبقى سجل الدفعات محفوظاً، ولن يسمح النظام بتغيير المورد أو العملة إذا كانت الدفعات مرتبطة بها.'))return;
+ for(const r of lines){const product_id=r.querySelector('.pe-product').value,quantity=Number(r.querySelector('.pe-qty').value),unit_price=Number(r.querySelector('.pe-price').value);if(!product_id||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unit_price)||unit_price<0){alert('راجع الصنف والكمية والسعر في كل سطر.');return;}const product=cloudItems.find(x=>String(x.id)===String(product_id));items.push({product_id,quantity,unit_price,total:Number((quantity*unit_price).toFixed(2)),unit:product?.unit||'كغ'});}
+ const total=Number(items.reduce((n,x)=>n+x.total,0).toFixed(2)),paidEl=document.getElementById('pe-paid'),paid=paidEl&&!paidEl.disabled?Number(paidEl.value):null;
+ if(paid!==null&&(!Number.isFinite(paid)||paid<=0||paid>total+0.000001)){alert('المبلغ المدفوع يجب أن يكون أكبر من صفر وألا يتجاوز إجمالي الفاتورة.');return;}
+ if(paid!==null&&(String(supplier_id)!==purchaseEditPaidState.originalSupplier||accountCurrencyKey(currency)!==purchaseEditPaidState.originalCurrency)){alert('لا يمكن تغيير المورد أو العملة مع تعديل الدفعة في نفس العملية.');return;}
+ if(paid!==null&&(!purchaseEditPaidState?.state?.safe||purchaseEditPaidState.state.unallocated)){alert('تعذر التحقق من ارتباط الدفعة بشكل آمن. لم يتم تعديل أي شيء.');return;}
+ if(!confirm('حفظ الفاتورة بإجمالي '+formatMoney(total)+' '+currency+(paid!==null?'، والمبلغ المدفوع '+formatMoney(paid)+' '+currency:'')+'؟'))return;
  try{
-  const {error}=await supabaseClient.rpc('update_purchase_atomic',{p_purchase_id:id,p_supplier_id:supplier_id,p_invoice_date:date,p_invoice_no:invoice_no||null,p_currency:currency,p_items:items});
-  if(error)throw error;
-  closePurchaseEditor();await loadCloudData();msg('pMsg','تم تعديل الفاتورة وأصنافها كوحدة واحدة، وتم تحديث بيانات المخزون.');
- }catch(e){console.error(e);alert('لم يتم تعديل الفاتورة: '+(e.message||'لم تُحفظ تغييرات جزئية.'));}
+  const {error}=await supabaseClient.rpc('update_purchase_atomic',{p_purchase_id:id,p_supplier_id:supplier_id,p_invoice_date:date,p_invoice_no:invoice_no||null,p_currency:currency,p_items:items});if(error)throw error;
+  if(paid!==null){
+   const state=purchaseEditPaidState.state,link=state.links[0],payment=state.payment,oldPaid=Number(state.allocated||0);
+   if(paid>Number(payment.amount||0)){
+    const {error:pe}=await supabaseClient.from('supplier_payments').update({amount:paid}).eq('id',payment.id);if(pe)throw pe;
+    const {error:ae}=await supabaseClient.from('supplier_payment_allocations').update({amount:paid}).eq('id',link.id).eq('invoice_id',id);
+    if(ae){await supabaseClient.from('supplier_payments').update({amount:payment.amount}).eq('id',payment.id);throw ae;}
+   }else{
+    const {error:ae}=await supabaseClient.from('supplier_payment_allocations').update({amount:paid}).eq('id',link.id).eq('invoice_id',id);if(ae)throw ae;
+    const {error:pe}=await supabaseClient.from('supplier_payments').update({amount:paid}).eq('id',payment.id);
+    if(pe){await supabaseClient.from('supplier_payment_allocations').update({amount:oldPaid}).eq('id',link.id);throw pe;}
+   }
+  }
+  closePurchaseEditor();await loadCloudData();msg('pMsg',paid!==null?'تم تعديل الفاتورة والدفعة وتحديث رصيد المورد.':'تم تعديل الفاتورة وأصنافها كوحدة واحدة، وتم تحديث بيانات المخزون.');
+ }catch(e){console.error(e);alert('تعذر إكمال التعديل: '+(e.message||'تحقق من الاتصال والصلاحيات. إذا تم حفظ الفاتورة دون الدفعة، راجع قسم الدفعات قبل إعادة المحاولة.'));}
 }
 async function deleteCloudPurchase(id){
  const invoice=cloudPurchaseInvoices.find(x=>String(x.id)===String(id));if(!invoice){alert('لم يتم العثور على فاتورة الشراء.');return;}
