@@ -22,7 +22,7 @@ async function loadDistribution(skipCloudLoad=false){
   while(true){const a=await supabaseClient.from('distribution_trips').select('*').eq('vehicle_id',distributionVehicle.id).order('trip_date',{ascending:false}).range(tripOffset,tripOffset+499);if(a.error)throw a.error;const page=a.data||[];allTrips.push(...page);if(page.length<500)break;tripOffset+=500;}
   const ids=new Set(allTrips.map(x=>String(x.id)));let allMoves=[],offset=0;
   while(true){const b=await supabaseClient.from('distribution_stock_movements').select('*').order('created_at',{ascending:false}).range(offset,offset+999);if(b.error)throw b.error;const page=b.data||[];allMoves.push(...page);if(page.length<1000)break;offset+=1000;}
-  distributionTrips=allTrips;distributionMovements=allMoves.filter(x=>ids.has(String(x.trip_id)));distributionMovementsCache=allMoves;renderDistribution();distributionMsg('تم تحديث بيانات السيارة.');
+  distributionTrips=allTrips;distributionMovements=allMoves.filter(x=>ids.has(String(x.trip_id)));distributionMovementsCache=allMoves;renderExpenseTripOptions();renderDistribution();distributionMsg('تم تحديث بيانات السيارة.');
  }catch(e){distributionMsg('تعذر تحميل بيانات السيارة: '+e.message);}
 }
 function activeDistributionTrip(){const open=distributionTrips.filter(x=>x.status==='open'),selected=$('distActiveTripSelect')?.value;return open.find(x=>String(x.id)===String(selected))||open[0]||null;}
@@ -202,16 +202,18 @@ function renderDistributionTripProfit(trip,vehicleWide=false){
    }
   }
  }
+ const tripExpenses=cloudExpenses.filter(e=>tripIds.has(String(e.distribution_trip_id)));const expenseTotals={'ليرة سورية':0,'دولار أمريكي':0};for(const e of tripExpenses){const cur=expenseCurrencyLabel(e.currency);if(Object.prototype.hasOwnProperty.call(expenseTotals,cur))expenseTotals[cur]+=Number(e.amount||0);}
  const damage={'ليرة سورية':0,'دولار أمريكي':0};let unpricedDamage=false;
  for(const p of cloudItems){const val=getInventoryValuation(p);for(const tripId of tripIds){const byTrip=val.distributionDamageByTrip?.[tripId];if(byTrip)currencies.forEach(cur=>damage[cur]+=Number(byTrip[cur]||0));if(Number(val.uncostedDistributionDamageByTrip?.[tripId]||0)>0)unpricedDamage=true;}}
  const cards=rows.filter(x=>x.count||x.sales).map(x=>{
-  const complete=x.unpriced<=0.000001&&x.foreign<=0.000001,gross=x.sales-x.cost;
+  const complete=x.unpriced<=0.000001&&x.foreign<=0.000001,gross=x.sales-x.cost,tripExpense=expenseTotals[x.currency]||0,net=gross-tripExpense;
   if(!complete)warnings.add('تكلفة بعض فواتير '+x.currency+' غير مكتملة؛ الربح المعروض غير نهائي.');
-  return '<div class="card"><small>الربح الإجمالي — '+x.currency+'</small><strong>'+profitMoney(gross)+'</strong><small>المبيعات: '+profitMoney(x.sales)+' · تكلفة البضاعة: '+profitMoney(x.cost)+'</small><small>المقبوض المخصص: '+profitMoney(x.collected)+' · المتبقي: '+profitMoney(Math.max(0,x.sales-x.collected))+'</small><small>الهامش: '+(x.sales>0?(gross/x.sales*100).toFixed(2):'0.00')+'% · الفواتير: '+x.count+'</small></div>';
+  return '<div class="card"><small>صافي ربح '+(vehicleWide?'السيارة':'الجولة')+' — '+x.currency+'</small><strong>'+profitMoney(net)+'</strong><small>المبيعات: '+profitMoney(x.sales)+' · تكلفة البضاعة: '+profitMoney(x.cost)+'</small><small>المصروفات المرتبطة: '+profitMoney(tripExpense)+' · الربح قبل المصروفات: '+profitMoney(gross)+'</small><small>المقبوض المخصص: '+profitMoney(x.collected)+' · المتبقي: '+profitMoney(Math.max(0,x.sales-x.collected))+'</small><small>الهامش بعد المصروفات: '+(x.sales>0?(net/x.sales*100).toFixed(2):'0.00')+'% · الفواتير: '+x.count+'</small></div>';
  }).join('');
+ const expenseHtml=tripExpenses.length?'<div class="box"><b>المصروفات المرتبطة بالجولة</b><div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th><th>العملة</th></tr></thead><tbody>'+tripExpenses.map(e=>'<tr><td>'+esc(e.date||'—')+'</td><td>'+esc(e.type||'مصروف')+'</td><td>'+formatMoney(e.amount)+'</td><td>'+esc(e.currency||'—')+'</td></tr>').join('')+'</tbody></table></div></div>':'<p class="muted">لا توجد مصروفات مرتبطة بهذه الجولة.</p>';
  const damageHtml=currencies.some(cur=>damage[cur]>0)?'<p class="muted">تكلفة التالف المنسوبة لهذه الجولة: '+currencies.filter(cur=>damage[cur]>0).map(cur=>cur+': '+profitMoney(damage[cur])).join(' — ')+'</p>':'<p class="muted">لا توجد تكلفة تالف مسجلة لهذه الجولة.</p>';
  if(unpricedDamage)warnings.add('يوجد تالف غير مسعّر في سجلات المخزون؛ لم يُخصم من نتيجة الجولة.');
- return '<div class="box" style="margin-top:14px"><h3 style="margin-top:0">'+(vehicleWide?'ربح السيارة الإجمالي حسب العملة':'ربح الجولة حسب العملة')+'</h3>'+(cards?'<div class="cards">'+cards+'</div>':'<p class="muted">لا توجد فواتير مبيعات مرتبطة بهذه الجولة بعد.</p>')+damageHtml+'<p class="muted">الربح الإجمالي = المبيعات − تكلفة البضاعة FIFO. تكلفة التالف معروضة منفصلة بعملة طبقة المخزون، ولا تُطرح من الربح بعملة أخرى دون سعر صرف موثّق. لا تُنسب الدفعات غير المخصصة ولا المصروفات العامة للجولة.</p>'+(warnings.size?'<div class="notice">'+[...warnings].map(esc).join('؛ ')+'</div>':'')+'</div>';
+ return '<div class="box" style="margin-top:14px"><h3 style="margin-top:0">'+(vehicleWide?'ربح السيارة الإجمالي حسب العملة':'ربح الجولة حسب العملة')+'</h3>'+(cards?'<div class="cards">'+cards+'</div>':'<p class="muted">لا توجد فواتير مبيعات مرتبطة بهذه الجولة بعد.</p>')+damageHtml+expenseHtml+'<p class="muted">صافي الربح = المبيعات − تكلفة البضاعة FIFO − المصروفات المرتبطة بهذه الجولة فقط. المصروفات العامة لا تدخل في التقرير، وتُعرض كل عملة مستقلة دون خلط أو تحويل غير موثّق. تكلفة التالف معروضة منفصلة بعملة طبقة المخزون.</p>'+(warnings.size?'<div class="notice">'+[...warnings].map(esc).join('؛ ')+'</div>':'')+'</div>';
 }
 function renderDistribution(){
  if(!distributionVehicle)return;$('distVehicleName').textContent=distributionVehicle.name;
@@ -661,7 +663,7 @@ body.mazaj-authenticated #loginPanel{display:none!important}
 <div><label>بيان / نوع المصروف</label><input id="eType" maxlength="120" placeholder="كهرباء، أجور، نقل، صيانة..."></div>
 <div><label>المبلغ</label><input id="eAmount" type="number" min="0.01" step="0.01" placeholder="0.00"></div>
 <div><label>العملة</label><select id="eCurrency"><option>ليرة سورية</option><option>دولار أمريكي</option></select></div>
-<div style="grid-column:1/-1"><label>ملاحظات / تفاصيل</label><textarea id="eNote" rows="2" placeholder="تفاصيل إضافية اختيارية"></textarea></div></div>
+<div><label>ربط المصروف بجولة السيارة (اختياري)</label><select id="eDistributionTrip" onchange="renderExpenses()"><option value="">مصروف عام — غير مرتبط بجولة</option></select><small class="muted">اختر الجولة إذا كان المصروف للسيارة مثل البنزين أو التصليح أو الغسيل أو غيره.</small></div><div style="grid-column:1/-1"><label>ملاحظات / تفاصيل</label><textarea id="eNote" rows="2" placeholder="تفاصيل إضافية اختيارية"></textarea></div></div>
 <div class="expense-actions"><button class="action" id="expenseSaveBtn" type="button" onclick="addExpense()">حفظ المصروف</button><button class="light" id="expenseCancelBtn" type="button" onclick="cancelExpenseEdit()" style="display:none">إلغاء التعديل</button></div><p id="expenseMsg" class="muted" role="status"></p></div>
 <div class="box"><h3 style="margin-top:0">سجل المصروفات</h3><div class="expense-tools">
 <input id="expenseSearch" type="search" placeholder="بحث بالبيان أو الملاحظات" oninput="renderExpenses()">
@@ -768,6 +770,7 @@ let cloudPeople=[],cloudItems=[],cloudCashTransactions=[],cashAuditRows=[],cashO
 function expenseCurrencyCode(value){return value==='دولار أمريكي'||value==='USD'?'USD':'SYP';}
 function expenseCurrencyLabel(value){return expenseCurrencyCode(value)==='USD'?'دولار أمريكي':'ليرة سورية';}
 function mapCloudExpense(row){return {...row,date:row.expense_date,type:row.title,amount:Number(row.amount||0),currency:expenseCurrencyLabel(row.currency),note:row.notes||''};}
+function renderExpenseTripOptions(){const el=$('eDistributionTrip');if(!el)return;const keep=el.value;el.innerHTML='<option value="">مصروف عام — غير مرتبط بجولة</option>'+distributionTrips.slice().sort((a,b)=>String(b.trip_date||'').localeCompare(String(a.trip_date||''))).map(t=>'<option value="'+esc(t.id)+'">جولة '+esc(t.trip_date||'')+' — '+(t.status==='open'?'مفتوحة':'مغلقة')+' — '+esc(String(t.id).slice(0,8))+'</option>').join('');if(distributionTrips.some(t=>String(t.id)===String(keep)))el.value=keep;}
 function saveExpenseCache(){try{localStorage.setItem('mazaj_expenses',JSON.stringify(db.expenses));}catch(error){console.warn('Mazaj expense cache update failed:',error);}}
 async function migrateLocalExpensesOnce(userId){
  const flag='mazaj_expenses_migrated_'+userId;
@@ -808,7 +811,7 @@ async function loadCloudDataNow(){
    if(userError)throw userError;
    if(!user)throw new Error('تعذر تحديد المستخدم الحالي.');
    await migrateLocalExpensesOnce(user.id);
-   const {data:expenseData,error:expenseQueryError}=await supabaseClient.from('expenses').select('id,user_id,local_id,expense_date,title,amount,currency,notes,created_at,updated_at').order('expense_date',{ascending:false});
+   const {data:expenseData,error:expenseQueryError}=await supabaseClient.from('expenses').select('id,user_id,local_id,expense_date,title,amount,currency,notes,distribution_trip_id,created_at,updated_at').order('expense_date',{ascending:false});
    if(expenseQueryError)throw expenseQueryError;
    expenseRows=expenseData||[];
    cloudExpenses=expenseRows.map(mapCloudExpense);cloudExpensesLoaded=true;cloudExpensesLoadError='';
@@ -1989,7 +1992,7 @@ async function addProduction(){
   await loadCloudData();renderAll();alert('تم حفظ تشغيلة الإنتاج. تم احتساب تكلفة الكيلو وإدخال استهلاك الخام والناتج في المخزون وسجل الحركة.');
  }catch(error){console.error('Mazaj production save error:',error);alert('لم يتم حفظ التشغيلة: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}finally{addProduction.saving=false;const saveBtn=$('productionSaveBtn');if(saveBtn)saveBtn.disabled=false;}
 }
-function cancelExpenseEdit(){$('eEditId').value='';$('eDate').value=new Date().toISOString().slice(0,10);$('eType').value='';$('eAmount').value='';$('eCurrency').value='ليرة سورية';$('eNote').value='';$('expenseFormTitle').textContent='تسجيل مصروف جديد';$('expenseSaveBtn').textContent='حفظ المصروف';$('expenseCancelBtn').style.display='none';}
+function cancelExpenseEdit(){$('eEditId').value='';$('eDate').value=new Date().toISOString().slice(0,10);$('eType').value='';$('eAmount').value='';$('eCurrency').value='ليرة سورية';if($('eDistributionTrip'))$('eDistributionTrip').value='';$('eNote').value='';$('expenseFormTitle').textContent='تسجيل مصروف جديد';$('expenseSaveBtn').textContent='حفظ المصروف';$('expenseCancelBtn').style.display='none';}
 async function addExpense(){
  const id=$('eEditId').value,date=v('eDate')||new Date().toISOString().slice(0,10),type=v('eType').trim(),amount=num('eAmount'),currency=v('eCurrency'),note=v('eNote').trim();
  if(!date||!type||!Number.isFinite(amount)||amount<=0||!['ليرة سورية','دولار أمريكي'].includes(currency)){msg('expenseMsg','أدخل التاريخ والبيان ومبلغاً أكبر من صفر واختر العملة.');return;}
@@ -1999,7 +2002,7 @@ async function addExpense(){
   if(!cloudExpensesLoaded){msg('expenseMsg','جارٍ تحميل المصروفات السحابية…');await loadCloudData();}
   if(!cloudExpensesLoaded)throw new Error(cloudExpensesLoadError||'لم يكتمل تحميل المصروفات السحابية. حدّث الصفحة وحاول مجدداً.');
   const {data:{user},error:userError}=await supabaseClient.auth.getUser();if(userError)throw userError;if(!user)throw new Error('انتهت جلسة الدخول، سجّل الدخول مجدداً.');
-  const payload={expense_date:date,title:type,amount,currency:expenseCurrencyCode(currency),notes:note||null};
+  const tripId=v('eDistributionTrip')||null;const payload={expense_date:date,title:type,amount,currency:expenseCurrencyCode(currency),notes:note||null,distribution_trip_id:tripId};
   let saved;
   if(id){const {data,error}=await supabaseClient.from('expenses').update(payload).eq('id',id).eq('user_id',user.id).select('id,user_id,local_id,expense_date,title,amount,currency,notes,created_at,updated_at').single();if(error)throw error;saved=mapCloudExpense(data);cloudExpenses=cloudExpenses.map(x=>String(x.id)===String(id)?saved:x);}
   else{payload.user_id=user.id;payload.local_id=crypto.randomUUID?crypto.randomUUID():('xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);}));const {data,error}=await supabaseClient.from('expenses').insert(payload).select('id,user_id,local_id,expense_date,title,amount,currency,notes,created_at,updated_at').single();if(error)throw error;saved=mapCloudExpense(data);cloudExpenses=[saved,...cloudExpenses];}
@@ -2007,7 +2010,7 @@ async function addExpense(){
  }catch(error){console.error('Mazaj expense save error:',error);msg('expenseMsg','لم يتم حفظ المصروف: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}
  finally{saveBtn.disabled=false;}
 }
-function editExpense(id){try{const key=String(id??'');const row=[...cloudExpenses,...(db.expenses||[])].find(x=>String(x.id??'')===key||String(x.local_id??'')===key);if(!row){msg('expenseMsg','لم أتمكن من تحديد المصروف المطلوب تعديله. حدّث الصفحة وحاول مجدداً.');return;}const editId=String(row.id||'');if(!editId){msg('expenseMsg','هذا المصروف لا يحمل رقم السجل السحابي؛ أعد تحميل المصروفات ثم حاول.');return;}$('eEditId').value=editId;$('eDate').value=row.date||row.expense_date||'';$('eType').value=row.type||row.title||'';$('eAmount').value=Number(row.amount||0);$('eCurrency').value=expenseCurrencyLabel(row.currency||'SYP');$('eNote').value=row.note||row.notes||'';$('expenseFormTitle').textContent='تعديل المصروف';$('expenseSaveBtn').textContent='حفظ التعديلات';$('expenseCancelBtn').style.display='inline-block';$('expenseFormTitle').scrollIntoView({block:'start',behavior:'smooth'});}catch(error){console.error('Mazaj edit expense error:',error);msg('expenseMsg','تعذر فتح تعديل المصروف: '+(error.message||'خطأ غير معروف'));}}window.editExpense=editExpense;
+function editExpense(id){try{const key=String(id??'');const row=[...cloudExpenses,...(db.expenses||[])].find(x=>String(x.id??'')===key||String(x.local_id??'')===key);if(!row){msg('expenseMsg','لم أتمكن من تحديد المصروف المطلوب تعديله. حدّث الصفحة وحاول مجدداً.');return;}const editId=String(row.id||'');if(!editId){msg('expenseMsg','هذا المصروف لا يحمل رقم السجل السحابي؛ أعد تحميل المصروفات ثم حاول.');return;}$('eEditId').value=editId;$('eDate').value=row.date||row.expense_date||'';$('eType').value=row.type||row.title||'';$('eAmount').value=Number(row.amount||0);$('eCurrency').value=expenseCurrencyLabel(row.currency||'SYP');renderExpenseTripOptions();$('eDistributionTrip').value=row.distribution_trip_id||'';$('eNote').value=row.note||row.notes||'';$('expenseFormTitle').textContent='تعديل المصروف';$('expenseSaveBtn').textContent='حفظ التعديلات';$('expenseCancelBtn').style.display='inline-block';$('expenseFormTitle').scrollIntoView({block:'start',behavior:'smooth'});}catch(error){console.error('Mazaj edit expense error:',error);msg('expenseMsg','تعذر فتح تعديل المصروف: '+(error.message||'خطأ غير معروف'));}}window.editExpense=editExpense;
 async function deleteExpense(id){const row=cloudExpenses.find(x=>String(x.id)===String(id));if(!row){msg('expenseMsg','لم أتمكن من تحديد المصروف السحابي للحذف. حدّث الصفحة وحاول مجدداً.');return;}if(!confirm('هل تريد حذف المصروف «'+(row.type||'بدون بيان')+'» بقيمة '+formatMoney(row.amount)+' '+(row.currency||'')+'؟ لا يمكن التراجع عن الحذف.'))return;
  try{const {data:{user},error:userError}=await supabaseClient.auth.getUser();if(userError)throw userError;if(!user)throw new Error('انتهت جلسة الدخول.');const {error}=await supabaseClient.from('expenses').delete().eq('id',id).eq('user_id',user.id);if(error)throw error;cloudExpenses=cloudExpenses.filter(x=>String(x.id)!==String(id));db.expenses=cloudExpenses.map(x=>({...x}));saveExpenseCache();renderExpenses();msg('expenseMsg','تم حذف المصروف من السجل السحابي.');}
  catch(error){console.error('Mazaj expense delete error:',error);msg('expenseMsg','تعذر حذف المصروف: '+(error.message||'تحقق من الاتصال.'));}
