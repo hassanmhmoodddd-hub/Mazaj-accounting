@@ -134,6 +134,35 @@ async function closeDistributionTrip(id){
   distributionMsg('تم إنهاء الجولة وإغلاقها بنجاح.');
  }catch(e){distributionMsg('تعذر إنهاء الجولة: '+(e.message||'حدّث بيانات السيارة وراجع أرصدتها ثم حاول مجدداً.'));}
 }
+async function editDistributionLoadBatch(batchId){
+ const rows=distributionMovements.filter(m=>m.movement_type==='load'&&String(m.load_batch_id)===String(batchId));
+ if(!rows.length){alert('لم يتم العثور على سند التحميل.');return;}
+ const trip=distributionTrips.find(t=>String(t.id)===String(rows[0].trip_id));
+ if(!trip||trip.status!=='open'){alert('لتعديل سند تحميل جولة مغلقة، يجب إعادة فتح الجولة أولاً.');return;}
+ const oldDate=String(rows[0].created_at||'').slice(0,10);
+ const date=prompt('تاريخ سند تحميل السيارة YYYY-MM-DD:',oldDate);
+ if(date===null)return;
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date+'T12:00:00Z'))){alert('صيغة التاريخ غير صحيحة.');return;}
+ const changes=[];
+ for(const m of rows){
+  const unit=m.movement_unit||'kg',oldCount=Number(m.unit_quantity||m.quantity||0);
+  const raw=prompt('الكمية الجديدة للصنف '+(cloudItems.find(p=>String(p.id)===String(m.product_id))?.name||'')+' بوحدة '+distributionUnitName(unit)+':',String(oldCount));
+  if(raw===null)return;
+  const count=Number(raw),kg=distributionUnitToKg(unit,count,Number(m.package_weight_g),Number(m.box_weight_g),Number(m.carton_weight_kg));
+  if(!Number.isFinite(kg)||kg<=0){alert('الكمية غير صحيحة. لم يتم حفظ أي تعديل.');return;}
+  changes.push({id:m.id,unit_quantity:count,quantity:kg});
+ }
+ if(!confirm('تأكيد تعديل تاريخ وكميات سند التحميل؟ سيتم تعديل السند فقط دون تغيير فواتير البيع.'))return;
+ try{
+  const stamp=new Date(date+'T12:00:00Z').toISOString();
+  for(const c of changes){
+   const z=await supabaseClient.from('distribution_stock_movements').update({created_at:stamp,unit_quantity:c.unit_quantity,quantity:c.quantity}).eq('id',c.id).select('id');
+   if(z.error)throw z.error;if(!z.data?.length)throw new Error('لم يُسمح بتعديل أحد أصناف السند أو لم يتأثر أي سجل.');
+  }
+  await loadDistribution();await loadCloudData();renderAll();
+  distributionMsg('تم تعديل تاريخ وكميات سند تحميل السيارة بنجاح.');
+ }catch(e){alert('تعذر إكمال تعديل السند: '+e.message+' راجع السند قبل إعادة المحاولة.');await loadDistribution();}
+}
 async function editDistributionMovement(id){
  const m=distributionMovements.find(x=>String(x.id)===String(id));if(!m)return;
  if(m.movement_type==='sale'){alert('تعديل البيع يتم من فاتورة البيع نفسها حتى تبقى حسابات الزبون والمخزون والأرباح متطابقة.');return;}
@@ -170,7 +199,7 @@ function renderDistributionMovementRows(logs,trip){
    const controls=m.movement_type==='sale'?'من فاتورة البيع':trip.status==='open'?'<button class="light" type="button" onclick="editDistributionMovement(\''+m.id+'\')">تعديل</button> <button class="light" type="button" onclick="deleteDistributionMovement(\''+m.id+'\')">حذف</button>':'—';
    return '<div>'+name+' — '+Number(m.unit_quantity||m.quantity).toLocaleString('ar-SY')+' '+distributionUnitName(m.movement_unit||'kg')+' ('+Number(m.quantity).toFixed(3)+' كغ) — '+(m.movement_type==='return'?'سليم للمحمصة':m.movement_type==='damage'?'تالف':'')+' <span class="muted">'+controls+'</span></div>';
   }).join('');
-  return '<tr><td>'+new Date(g.created_at).toLocaleString('ar-SY')+'</td><td>'+detail+'</td><td>'+(g.batchType==='load'?'سند تحميل موحّد':g.batchType==='return'?'سند مرتجعات موحّد':labels[g.movement_type])+'</td><td>'+g.quantity.toFixed(3)+' كغ</td></tr>';
+  return '<tr><td>'+new Date(g.created_at).toLocaleString('ar-SY')+'</td><td>'+detail+'</td><td>'+(g.batchType==='load'?'سند تحميل موحّد'+(trip.status==='open'?' <button class="light" type="button" onclick="editDistributionLoadBatch(\''+g.items[0].load_batch_id+'\')">تعديل السند والتاريخ</button>':''):g.batchType==='return'?'سند مرتجعات موحّد':labels[g.movement_type])+'</td><td>'+g.quantity.toFixed(3)+' كغ</td></tr>';
  }).join('');
 }
 
