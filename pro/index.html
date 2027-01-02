@@ -259,8 +259,7 @@ h1{font-size:22px;color:var(--dark);margin:0 0 16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 label{display:block;font-size:13px;font-weight:bold;margin:8px 0 6px}
 input,select,textarea{width:100%;padding:11px;border:1px solid #cbdad6;border-radius:9px;font:inherit;background:white}
-input[type=date]{direction:ltr!important;unicode-bidi:isolate!important;text-align:left!important;}
-input[type=date]::-webkit-datetime-edit, input[type=date]::-webkit-datetime-edit-fields-wrapper{direction:ltr!important;text-align:left!important;}
+input[type=date]{direction:ltr!important;unicode-bidi:isolate!important;text-align:left!important;}\ninput[type=date]::-webkit-datetime-edit, input[type=date]::-webkit-datetime-edit-fields-wrapper{direction:ltr!important;text-align:left!important;}
 button.action{background:var(--teal);color:white;border:0;padding:11px 16px;border-radius:9px;font-weight:bold;cursor:pointer;margin-top:12px}
 button.light{background:var(--mint);color:var(--dark);border:0;padding:9px 12px;border-radius:8px;cursor:pointer}
 .tablewrap{overflow:auto;background:white;border:1px solid var(--line);border-radius:12px;margin-top:14px}
@@ -1019,8 +1018,7 @@ async function addSale(){
   if(!Number.isFinite(x.price)||x.price<0)problems.push('السعر في السطر '+row);
   if(x.unit!=='كغ'&&(!Number.isFinite(x.weight)||x.weight<=0))problems.push((x.unit==='كرتونة'?'وزن الكرتونة بالكيلو':x.unit==='علبة'?'وزن العلبة الصافي بالغرام':'وزن الظرف بالغرام')+' في السطر '+row);
  });
- if(!Number.isFinite(discount)||discount<0)problems.push('حسم الفاتورة: أدخل صفراً أو مبلغاً موجباً');else if(discount>grossTotal)problems.push('حسم الفاتورة أكبر من إجمالي الأصناف');
- if(!Number.isFinite(paid)||paid<0)problems.push('المقبوض: أدخل صفراً أو مبلغاً موجباً');
+ if(!Number.isFinite(discount)||discount<0)problems.push('حسم الفاتورة: أدخل صفراً أو مبلغاً موجباً');else if(discount>grossTotal)problems.push('حسم الفاتورة أكبر من إجمالي الأصناف');\n if(!Number.isFinite(paid)||paid<0)problems.push('المقبوض: أدخل صفراً أو مبلغاً موجباً');
  else if(paid>total-discount)problems.push('المقبوض أكبر من الإجمالي بعد الحسم');
  if(problems.length){msg('sMsg','لم تُحفظ الفاتورة. راجع: '+problems.join('، ')+'.');return;}
  const saveButton=document.querySelector('#sales .box .action');if(saveButton)saveButton.disabled=true;
@@ -1150,8 +1148,7 @@ async function deleteCloudSale(id){
  if(allocated>0.000001){alert('لا يمكن حذف هذه الفاتورة لأنها مرتبطة بدفعات مخصصة بقيمة '+allocated.toLocaleString('en-US')+'. أزل تخصيص الدفعات أولاً من قسم الدفعات.');return;}
  const rows=cloudSales.filter(x=>String(x.id)===String(id)),sale=rows[0];
  const label=sale?.no||invoice.invoice_no||'بدون رقم';
- if(!confirm('حذف فاتورة المبيعات '+label+'؟
-سيتم حذف تفاصيل الأصناف معها إذا سمحت قاعدة البيانات بذلك. لا يمكن التراجع عن الحذف.'))return;
+ if(!confirm('حذف فاتورة المبيعات '+label+'؟\nسيتم حذف تفاصيل الأصناف معها إذا سمحت قاعدة البيانات بذلك. لا يمكن التراجع عن الحذف.'))return;
  const button=[...document.querySelectorAll('#salesTable button')].find(b=>b.getAttribute('onclick')?.includes('deleteCloudSale')&&b.getAttribute('onclick')?.includes(String(id)));
  if(button)button.disabled=true;
  try{
@@ -1267,11 +1264,8 @@ async function deleteCloudPurchase(id){
  if(!invoice){alert('لم يتم العثور على فاتورة الشراء.');return;}
  const rows=cloudPurchases.filter(x=>String(x.id)===String(id));
  const hasPayment=(cloudSupplierPayments||[]).some(p=>String(p.supplier_id)===String(invoice.supplier_id)&&p.notes&&p.notes.includes('دفعة على فاتورة '+(invoice.invoice_no||'')));
- const warning=hasPayment?'
-
-تنبيه: توجد دفعة مرتبطة بالمورد قد تكون مسجلة على هذه الفاتورة. حذف الفاتورة لن يحذف الدفعة تلقائياً، وستبقى ضمن حساب المورد.':'';
- if(!confirm('هل أنت متأكد من حذف فاتورة الشراء '+(invoice.invoice_no||'بدون رقم')+'؟ سيتم حذف تفاصيل أصنافها أيضاً.'+warning+'
-لا يمكن التراجع عن الحذف.'))return;
+ const warning=hasPayment?'\n\nتنبيه: توجد دفعة مرتبطة بالمورد قد تكون مسجلة على هذه الفاتورة. حذف الفاتورة لن يحذف الدفعة تلقائياً، وستبقى ضمن حساب المورد.':'';
+ if(!confirm('هل أنت متأكد من حذف فاتورة الشراء '+(invoice.invoice_no||'بدون رقم')+'؟ سيتم حذف تفاصيل أصنافها أيضاً.'+warning+'\nلا يمكن التراجع عن الحذف.'))return;
  try{
   msg('pMsg','جارٍ حذف فاتورة الشراء...');
   const {error:itemError}=await supabaseClient.from('purchase_items').delete().eq('purchase_id',id);
@@ -1293,7 +1287,7 @@ function renderPurchaseDraftItems(){
  const total=purchaseDraftItems.reduce((sum,x)=>sum+x.total,0);$('purchaseDraftTotal').textContent='إجمالي الفاتورة: '+formatMoney(total)+' '+(v('pCurrency')==='USD'?'دولار أمريكي':'ليرة سورية');
 }
 function normalizePurchaseProductName(value){
- return String(value||'').normalize('NFC').replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/\s+/g,' ').trim();
+ return String(value||'').normalize('NFC').replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/\\s+/g,' ').trim();
 }
 function addPurchaseDraftItem(){
  try{
@@ -1765,10 +1759,7 @@ async function saveInventoryAdjustment(){
  const inv=openingInventory.filter(x=>String(x.product_id)===String(id)).sort((a,b)=>String(b.count_date||'').localeCompare(String(a.count_date||'')))[0]||null,system=getCurrentItemStock(p,inv),diff=counted-system;
  if(Math.abs(diff)<0.0000001){alert('الكمية مطابقة للنظام؛ لا توجد تسوية.');return;}
  let unitCost=null,currency=null;if(diff>0&&costRaw!==''){unitCost=Number(costRaw);currency=costCurrency;if(!Number.isFinite(unitCost)||unitCost<0){alert('تكلفة الوحدة غير صحيحة.');return;}if(!['ليرة سورية','دولار أمريكي'].includes(currency)){alert('اختر عملة تكلفة الزيادة.');return;}}
- if(!confirm('تأكيد تسوية الصنف '+p.name+'؟\
-كمية النظام: '+system+'\
-الكمية الفعلية: '+counted+'\
-الفرق: '+diff))return;
+ if(!confirm('تأكيد تسوية الصنف '+p.name+'؟\\nكمية النظام: '+system+'\\nالكمية الفعلية: '+counted+'\\nالفرق: '+diff))return;
  try{const {error}=await supabaseClient.from('inventory_adjustments').insert({product_id:p.id,adjustment_date:date,system_quantity:system,counted_quantity:counted,quantity_change:diff,unit_cost:unitCost,currency,notes});if(error)throw error;await loadCloudData();showInventoryAdjustment();alert('تم حفظ تسوية الجرد وتحديث المخزون.');}
  catch(error){alert('تعذر حفظ التسوية: '+(error.message||'تحقق من الاتصال والصلاحيات.'));}
 }
@@ -1837,9 +1828,7 @@ async function deleteProductionBatch(id){
   if(shortage){alert('لا يمكن حذف التشغيلة؛ سيصبح مخزون «'+shortage.name+'» سالباً بعد الحذف.');return;}
  }
  const warning=b.is_test===true?'هذه تشغيلة تجريبية ولن تؤثر على المخزون.':'سيُعاد احتساب رصيد المخزون وتكلفة FIFO بعد الحذف.';
- if(!confirm('هل أنت متأكد من حذف التشغيلة رقم '+(b.batch_no||'—')+'؟
-'+warning+'
-لا يمكن التراجع عن هذه العملية.'))return;
+ if(!confirm('هل أنت متأكد من حذف التشغيلة رقم '+(b.batch_no||'—')+'؟\n'+warning+'\nلا يمكن التراجع عن هذه العملية.'))return;
  try{
   const {error}=await supabaseClient.from('production_batches').delete().eq('id',id);
   if(error)throw error;
@@ -1878,8 +1867,7 @@ function exportProductionReport(){
   const p=cloudItems.find(x=>String(x.id)===String(b.raw_product_id)),raw=Number(b.raw_quantity||0),out=Number(b.roasted_quantity||0),rawCost=Number(b.raw_total_cost??b.raw_cost??0),ops=Number(b.operating_cost||0),labor=Number(b.labor_cost||0),energy=Number(b.energy_cost||0),packaging=Number(b.packaging_cost||0),total=rawCost+ops+labor+energy+packaging;
   return [b.production_date,b.batch_no,p?.name||'صنف غير موجود',raw,out,raw-out,rawCost,ops,labor,energy,packaging,total,out>0?total/out:0,raw>0?out/raw*100:0,b.roast_level,b.start_time,b.end_time,b.quality_result,b.quality_notes,b.currency,b.notes].map(quote).join(',');
  });
- const csv='\uFEFF'+[headers.map(quote).join(','),...data].join('\r
-');
+ const csv='\uFEFF'+[headers.map(quote).join(','),...data].join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='mazaj-production-report'+(from?'_'+from:'')+(to?'_'+to:'')+'.csv';
@@ -1954,8 +1942,7 @@ window.deleteExpense=deleteExpense;
 function getFilteredExpenses(){const from=$('expenseFrom')?.value||'',to=$('expenseTo')?.value||'',currency=$('expenseCurrencyFilter')?.value||'',q=($('expenseSearch')?.value||'').trim().toLocaleLowerCase('ar');if(from&&to&&from>to)return {error:'تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.',rows:[]};const source=cloudExpensesLoaded?cloudExpenses:db.expenses;const rows=source.map((x,index)=>({x,index})).filter(({x})=>(!from||String(x.date||'')>=from)&&(!to||String(x.date||'')<=to)&&(!currency||x.currency===currency)&&(!q||[x.type,x.title,x.note,x.notes].some(z=>String(z||'').toLocaleLowerCase('ar').includes(q))));rows.sort((a,b)=>String(b.x.date||'').localeCompare(String(a.x.date||''))||b.index-a.index);return {error:'',rows};}
 function renderExpenses(){const host=$('expensesTable');if(!host)return;if(!document.documentElement.dataset.mazajExpenseActionsBound){document.documentElement.dataset.mazajExpenseActionsBound='1';document.addEventListener('click',event=>{const button=event.target.closest&&event.target.closest('#expensesTable button[data-expense-id][data-expense-action]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();const id=button.getAttribute('data-expense-id'),action=button.getAttribute('data-expense-action');if(!id){msg('expenseMsg','تعذر تحديد رقم المصروف. حدّث الصفحة وحاول.');return;}if(action==='edit'){editExpense(id);}else if(action==='delete'){deleteExpense(id);}},true);}const all=cloudExpensesLoaded?cloudExpenses:db.expenses,month=new Date().toISOString().slice(0,7),totals=['ليرة سورية','دولار أمريكي'].map(currency=>({currency,total:all.filter(x=>x.currency===currency).reduce((n,x)=>n+Number(x.amount||0),0),count:all.filter(x=>x.currency===currency).length,monthTotal:all.filter(x=>x.currency===currency&&String(x.date||'').startsWith(month)).reduce((n,x)=>n+Number(x.amount||0),0)}));$('expenseStats').innerHTML=totals.map(x=>'<div class="expense-stat"><small>إجمالي المصروفات — '+esc(x.currency)+'</small><strong>'+formatMoney(x.total)+'</strong><small>'+x.count+' حركة مسجلة</small><small>هذا الشهر: '+formatMoney(x.monthTotal)+'</small></div>').join('')+'<div class="expense-stat"><small>عدد المصروفات الكلي</small><strong>'+all.length+'</strong><small>عدد الحركات المسجلة</small><small>'+(cloudExpensesLoaded?'متزامن مع السحابة':'عرض نسخة الجهاز مؤقتاً')+'</small></div>';const result=getFilteredExpenses(),rows=result.rows;if(result.error){host.innerHTML='<p class="notice">'+esc(result.error)+'</p>';return;}if(!rows.length){host.innerHTML='<p class="muted">لا توجد مصروفات مطابقة للفلاتر.</p>';return;}host.innerHTML='<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>بيان المصروف</th><th>المبلغ</th><th>العملة</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody>'+rows.map(({x})=>'<tr><td>'+esc(x.date||'—')+'</td><td><strong>'+esc(x.type||x.title||'—')+'</strong></td><td>'+formatMoney(x.amount)+'</td><td>'+esc(x.currency||'—')+'</td><td>'+esc(x.note||x.notes||'—')+'</td><td><button class="light" type="button" data-expense-id="'+esc(x.id||'')+'" data-expense-action="edit">تعديل</button> <button class="light" type="button" data-expense-id="'+esc(x.id||'')+'" data-expense-action="delete">حذف</button></td></tr>').join('')+'</tbody></table></div><p class="muted">عدد النتائج: '+rows.length+'</p>';}
 function resetExpenseFilters(){['expenseSearch','expenseFrom','expenseTo','expenseCurrencyFilter'].forEach(id=>$(id).value='');renderExpenses();}
-function exportExpensesReport(){const result=getFilteredExpenses();if(result.error){alert(result.error);return;}if(!result.rows.length){alert('لا توجد مصروفات للتصدير.');return;}const quote=x=>'"'+String(x??'').replace(/"/g,'""')+'"',data=[['التاريخ','بيان المصروف','المبلغ','العملة','ملاحظات'],...result.rows.map(({x})=>[x.date,x.type||x.title,x.amount,x.currency,x.note||x.notes])];const csv='\uFEFF'+data.map(row=>row.map(quote).join(',')).join('\r
-'),blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mazaj-expenses.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}
+function exportExpensesReport(){const result=getFilteredExpenses();if(result.error){alert(result.error);return;}if(!result.rows.length){alert('لا توجد مصروفات للتصدير.');return;}const quote=x=>'"'+String(x??'').replace(/"/g,'""')+'"',data=[['التاريخ','بيان المصروف','المبلغ','العملة','ملاحظات'],...result.rows.map(({x})=>[x.date,x.type||x.title,x.amount,x.currency,x.note||x.notes])];const csv='\uFEFF'+data.map(row=>row.map(quote).join(',')).join('\r\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mazaj-expenses.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}
 function printExpensesReport(){const result=getFilteredExpenses();if(result.error){alert(result.error);return;}if(!result.rows.length){alert('لا توجد مصروفات للطباعة.');return;}const rows=result.rows.map(({x})=>'<tr><td>'+esc(x.date||'')+'</td><td>'+esc(x.type||x.title||'')+'</td><td>'+formatMoney(x.amount)+'</td><td>'+esc(x.currency||'')+'</td><td>'+esc(x.note||x.notes||'')+'</td></tr>').join('');const w=window.open('','_blank','width=900,height=700');if(!w){alert('اسمح بالنوافذ المنبثقة للطباعة.');return;}w.document.write('<html lang="ar" dir="rtl"><meta charset="utf-8"><title>تقرير مصروفات مزاج</title><style>body{font-family:Tahoma,Arial;padding:24px;color:#183b37}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border:1px solid #ccd9d5;padding:9px;text-align:right}th{background:#eaf4f1}</style><h2>محمصة مزاج — تقرير المصروفات</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th><th>العملة</th><th>ملاحظات</th></tr></thead><tbody>'+rows+'</tbody></table></html>');w.document.close();w.focus();w.print();}
 async function saveCashOpeningBalances(){
  const syp=Number($('cashOpeningSYP').value||0),usd=Number($('cashOpeningUSD').value||0),date=$('cashOpeningDate').value||new Date().toISOString().slice(0,10),notes=$('cashOpeningNotes').value.trim();
@@ -2096,8 +2083,7 @@ function getFilteredCashRows(){
 function exportCashReport(){
  const rows=getFilteredCashRows();if(!rows)return;if(!rows.length){alert('كشف الصندوق فارغ ضمن الفترة والعملة المحددتين. سجّل حركة قبض أو دفع أولاً، ثم أعد التصدير.');return;}
  const data=[['التاريخ','النوع','البيان','المبلغ','العملة','ملاحظات'],...rows.map(x=>[String(x.created_at||'').slice(0,10),x.transaction_type==='income'?'قبض':'دفع',x.description||'',x.amount,x.currency,x.notes||''])];
- const csv='\uFEFF'+data.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r
-');
+ const csv='\uFEFF'+data.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mazaj-cash-report.csv';a.click();URL.revokeObjectURL(url);
 }
 function printCashReport(){
@@ -2143,8 +2129,7 @@ function renderPaymentMovementReport(){
 function exportPaymentMovementReport(){
  const rows=getFilteredPaymentReportRows();if(!rows.length){alert('لا توجد حركات لتصديرها.');return;}
  const data=[['التاريخ','الحركة','الاسم','المبلغ','العملة','ملاحظات'],...rows.map(x=>[x.date,x.kind==='customer'?'قبض':'دفع',x.person,x.amount,x.currency,x.notes])];
- const csv='\uFEFF'+data.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r
-');
+ const csv='\uFEFF'+data.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mazaj-payment-movements.csv';a.click();URL.revokeObjectURL(url);
 }
 function printPaymentMovementReport(){
@@ -2240,8 +2225,7 @@ function exportStatementCsv(){
  if(rows.length<2){alert('لا توجد حركات لتصديرها.');return;}
  const person=$('statementPerson')?.selectedOptions?.[0]?.textContent||'حساب';
  const kind=$('statementKind')?.value==='customer'?'زبون':'مورد';
- const csv='\uFEFF'+['كشف حساب محمصة مزاج','الاسم: '+person,'النوع: '+kind,'',...rows].join('\r
-');
+ const csv='\uFEFF'+['كشف حساب محمصة مزاج','الاسم: '+person,'النوع: '+kind,'',...rows].join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='mazaj-statement-'+person.replace(/[\\/:*?"<>|]+/g,'-')+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -2495,8 +2479,7 @@ function exportSalesReport(){
   const inv=g.invoice,total=Number(inv?.total??g.h.total??0),remaining=inv?invoiceOutstanding('customer',inv):total,paid=Math.max(0,total-remaining);
   g.items.forEach((r,i)=>data.push([g.h.date,g.h.no,g.h.person,g.h.type,r.item,r.qty,r.unit||'كغ',r.packageWeight,r.boxWeight,r.cartonWeight,r.unitPrice,r.lineTotal??r.total??(Number(r.qty||0)*Number(r.unitPrice||0)),i===0?total:'',i===0?paid:'',i===0?remaining:'',g.h.currency,g.h.notes].map(quote).join(',')));
  });
- const csv='\uFEFF'+[headers.map(quote).join(','),...data].join('\r
-');
+ const csv='\uFEFF'+[headers.map(quote).join(','),...data].join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  const from=$('salesFromDate')?.value||'',to=$('salesToDate')?.value||'';
  a.href=url;a.download='mazaj-invoices'+(from?'_'+from:'')+(to?'_'+to:'')+'.csv';
@@ -2516,7 +2499,7 @@ function printSalesInvoicesBulk(){
    const weight=unit==='ظرف'?'وزن الظرف '+w+' غ — '+(q*w/1000).toFixed(3)+' كغ':unit==='علبة'?'وزن العلبة '+Number(x.boxWeight||0)+' غ — '+(q*Number(x.boxWeight||0)/1000).toFixed(3)+' كغ':unit==='كرتونة'?'وزن الكرتونة '+Number(x.cartonWeight||0)+' كغ — '+(q*Number(x.cartonWeight||0)).toFixed(3)+' كغ':'—';
    return '<tr><td>'+e(x.item)+'</td><td>'+e(q+' '+unit)+'</td><td>'+e(weight)+'</td><td>'+money(x.unitPrice)+'</td><td>'+money(x.lineTotal??x.total??q*x.unitPrice)+'</td></tr>';
   }).join('');
-  const discountMatch=String(g.h.notes||'').match(/(?:^|\s\\|\s)حسم الفاتورة:\s*([\d.]+)/),discount=discountMatch?Number(discountMatch[1])||0:0;
+  const discountMatch=String(g.h.notes||'').match(/(?:^|\s\|\s)حسم الفاتورة:\s*([\d.]+)/),discount=discountMatch?Number(discountMatch[1])||0:0;
   return '<section class="invoice"><header><h1>محمصة مزاج</h1><h2>فاتورة مبيعات</h2></header><div class="meta"><div>رقم الفاتورة: '+e(g.h.no||'—')+'</div><div>التاريخ: '+e(date(g.h.date))+'</div><div>الزبون: '+e(g.h.person||'—')+'</div><div>الهاتف: '+e(person?.phone||'—')+'</div><div>نوع البيع: '+e(g.h.type||'—')+'</div><div>العملة: '+e(g.h.currency||'—')+'</div></div><table><thead><tr><th>الصنف</th><th>الكمية</th><th>تفاصيل الوزن</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead><tbody>'+lines+'</tbody></table><div class="totals"><p>الإجمالي قبل الحسم: '+money(total+discount)+'</p>'+(discount?'<p>حسم الفاتورة: -'+money(discount)+'</p>':'')+'<strong>الإجمالي النهائي: '+money(total)+' '+e(g.h.currency)+'</strong><p>المدفوع المطبق: '+money(paid)+' — المتبقي: '+money(remaining)+'</p></div><footer>شكراً لتعاملكم مع محمصة مزاج</footer></section>';
  }).join('');
  const win=window.open('','_blank','width=950,height=750');if(!win){alert('اسمح بالنوافذ المنبثقة حتى تفتح صفحة الفواتير.');return;}
@@ -2575,8 +2558,7 @@ function exportSalesAnalysisReport(){
  const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  const headers=['الاسم','عدد الفواتير','الكمية بالكغ','إجمالي المبيعات','العملة'];
  const rows=result.data.map(x=>[x.name,x.invoices.size,x.kg.toFixed(3),x.total.toFixed(2),x.currency].map(quote).join(','));
- const csv='\uFEFF'+[headers.map(quote).join(','),...rows].join('\r
-');
+ const csv='\uFEFF'+[headers.map(quote).join(','),...rows].join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='mazaj-sales-analysis.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -2653,8 +2635,7 @@ function renderProfitReport(){
 function exportProfitReport(){
  const d=getProfitReportData();if(d.error){alert(d.error);return;}if(!d.rows.length){alert('لا توجد بيانات للتصدير.');return;}
  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',headers=['التاريخ','رقم الفاتورة','العملة','المبيعات','تكلفة المبيع','الربح','هامش الربح %','حالة التكلفة'],lines=d.rows.map(x=>[x.date,x.no,x.currency,x.revenue.toFixed(2),x.complete?x.cost.toFixed(2):'',x.complete?x.gross.toFixed(2):'',x.complete?x.margin.toFixed(2):'',x.complete?'مكتملة':'تحتاج مراجعة — مستبعدة من الإجمالي'].map(q).join(','));
- const blob=new Blob(['\uFEFF'+[headers.map(q).join(','),...lines].join('\r
-')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mazaj-profit-report.csv';a.click();URL.revokeObjectURL(url);
+ const blob=new Blob(['\uFEFF'+[headers.map(q).join(','),...lines].join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mazaj-profit-report.csv';a.click();URL.revokeObjectURL(url);
 }
 function printProfitReport(){const d=getProfitReportData();if(d.error){alert(d.error);return;}const w=window.open('','_blank');if(!w){alert('اسمح بفتح نافذة الطباعة.');return;}w.document.write('<html dir="rtl"><meta charset="utf-8"><title>تقرير أرباح مزاج</title><body style="font-family:Tahoma,Arial;padding:24px"><h1>تقرير أرباح محمصة مزاج</h1><p>الفترة: '+esc($('profitFrom').value||'البداية')+' — '+esc($('profitTo').value||'حتى اليوم')+'</p>'+d.totals.map(x=>'<h3>'+esc(x.currency)+'</h3><p>المبيعات: '+profitMoney(x.sales)+' | تكلفة المبيع: '+profitMoney(x.cost)+' | الربح الإجمالي: '+profitMoney(x.gross)+' ('+x.margin.toFixed(2)+'%) | المصروفات: '+profitMoney(x.expenses)+' | تالف السيارة: '+profitMoney(x.distributionDamage)+' | صافي الربح: '+profitMoney(x.net)+'</p>').join('')+$('profitInvoices').innerHTML+'</body></html>');w.document.close();w.print();}
 
@@ -3102,11 +3083,8 @@ async function saveCloudPurchaseEdit(id){
 async function deleteCloudPurchase(id){
  const invoice=cloudPurchaseInvoices.find(x=>String(x.id)===String(id));if(!invoice){alert('لم يتم العثور على فاتورة الشراء.');return;}
  const allocated=(cloudSupplierPaymentAllocations||[]).filter(a=>String(a.invoice_id)===String(id)).reduce((n,a)=>n+Number(a.amount||0),0);
- const warning=allocated>0?'
-
-يوجد دفعات مخصصة بقيمة '+formatMoney(allocated)+' '+(invoice.currency||'')+'. سيُلغى تخصيصها من الفاتورة، لكن سجلات الدفعات نفسها ستبقى في حساب المورد.':'';
- if(!confirm('هل أنت متأكد من حذف فاتورة الشراء '+(invoice.invoice_no||'بدون رقم')+'؟ سيتم حذف تفاصيل الأصناف وتحرير أي تخصيصات دفعات مرتبطة بها.'+warning+'
-لا يمكن التراجع عن الحذف.'))return;
+ const warning=allocated>0?'\n\nيوجد دفعات مخصصة بقيمة '+formatMoney(allocated)+' '+(invoice.currency||'')+'. سيُلغى تخصيصها من الفاتورة، لكن سجلات الدفعات نفسها ستبقى في حساب المورد.':'';
+ if(!confirm('هل أنت متأكد من حذف فاتورة الشراء '+(invoice.invoice_no||'بدون رقم')+'؟ سيتم حذف تفاصيل الأصناف وتحرير أي تخصيصات دفعات مرتبطة بها.'+warning+'\nلا يمكن التراجع عن الحذف.'))return;
  try{
   msg('pMsg','جارٍ حذف فاتورة الشراء بأمان...');
   const {error}=await supabaseClient.rpc('delete_purchase_atomic',{p_purchase_id:id});if(error)throw error;
